@@ -366,6 +366,7 @@ schedule_gui_t::schedule_gui_t(schedule_t* schedule_, player_t* player_, convoih
 	lb_max_speed("Max speed of line"),
 	lb_tbgr_waiting_time("Additional goods routing waiting time"),
 	lb_max_load("Max load"),
+	lb_max_freight_weight("Max freight weight (t)"),
 	lb_length_coupling_done("Convoys length coupling done"),
 	stats(new schedule_gui_stats_t() ),
 	scrolly(stats)
@@ -695,6 +696,22 @@ void schedule_gui_t::init(schedule_t* schedule_, player_t* player, convoihandle_
 		bt_max_load_all_stops.set_tooltip("rewrite all stops' values of maximum loading ratio");
 		bt_max_load_all_stops.add_listener(this);
 		add_component(&bt_max_load_all_stops);
+
+		// maximum freight weight
+		add_component(&lb_max_freight_weight);
+		lb_max_freight_weight.set_tooltip("set maximum freight weight in tonnes (0: no limit)");
+
+		numimp_max_freight_weight.set_width( 60 );
+		numimp_max_freight_weight.set_value( schedule->get_current_entry().max_freight_weight );
+		numimp_max_freight_weight.set_limits( 0, 0xFFFF );
+		numimp_max_freight_weight.set_increment_mode( 10 );
+		numimp_max_freight_weight.add_listener(this);
+		add_component(&numimp_max_freight_weight);
+
+		bt_max_freight_weight_all_stops.init(button_t::roundbox, "for all stops");
+		bt_max_freight_weight_all_stops.set_tooltip("rewrite all stops' values of maximum freight weight");
+		bt_max_freight_weight_all_stops.add_listener(this);
+		add_component(&bt_max_freight_weight_all_stops);
 	}
 	end_table();
 
@@ -1093,6 +1110,9 @@ void schedule_gui_t::update_selection()
 	numimp_max_load.disable();
 	numimp_max_load.set_value(100);
 	bt_max_load_all_stops.disable();
+	numimp_max_freight_weight.disable();
+	numimp_max_freight_weight.set_value(0);
+	bt_max_freight_weight_all_stops.disable();
 	bt_no_overtake.disable();
 	bt_start_shipped.disable();
 	bt_max_speed_kmh_of_convoi.disable();
@@ -1218,6 +1238,7 @@ void schedule_gui_t::update_selection()
 			lb_load.set_color( SYSCOL_TEXT );
 			numimp_load.enable();
 			numimp_max_load.enable();
+			numimp_max_freight_weight.enable();
 			bt_wait_full_load.enable();
 			if(  schedule->at(current_stop).minimum_loading==0  ) {
 				bt_wait_full_load.set_text("wait for full load");
@@ -1228,6 +1249,7 @@ void schedule_gui_t::update_selection()
 				bt_wait_full_load.set_tooltip("reset full load (set 0%)");
 			}
 			bt_max_load_all_stops.enable();
+			bt_max_freight_weight_all_stops.enable();
 			if(  schedule->at(current_stop).minimum_loading>0  ||  schedule->at(current_stop).is_wait_for_coupling() ) {
 				bt_wait_load.enable();
 				uint16 wait = schedule->at(current_stop).waiting_time_shift;
@@ -1255,6 +1277,7 @@ void schedule_gui_t::update_selection()
 			numimp_spacing_shift.set_value( schedule->at(current_stop).spacing_shift );
 			numimp_delay_tolerance.set_value( schedule->at(current_stop).delay_tolerance );
 			numimp_max_load.set_value(  schedule->at(current_stop).maximum_loading  );
+			numimp_max_freight_weight.set_value(  schedule->at(current_stop).max_freight_weight  );
 			update_labels();
 		}
 	}
@@ -1781,6 +1804,21 @@ dbg->message("schedule_gui_t::action_triggered()","comp=%p combo=%p",comp,&line_
 			update_selection();
 		}
 	} 
+	else if(comp == &numimp_max_freight_weight) {
+		if(!schedule->empty()) {
+			schedule->at(schedule->get_current_stop()).max_freight_weight = (uint16)p.i;
+			update_selection();
+		}
+	}
+	else if(comp == &bt_max_freight_weight_all_stops) {
+		if(!schedule->empty()) {
+			uint16 const accept_value = schedule->at(schedule->get_current_stop()).max_freight_weight;
+			for(uint8 i=0; i<schedule->get_count(); i++) {
+				schedule->at(i).max_freight_weight = accept_value;
+			}
+			update_selection();
+		}
+	}
 	else if(comp == &bt_load_before_departure) {
 		if (!schedule->empty()) {
 			schedule->at(schedule->get_current_stop()).set_load_before_departure(bt_load_before_departure.pressed);
@@ -2291,6 +2329,9 @@ void schedule_gui_t::extract_loading_settings(bool yesno) {
 	lb_max_load.set_visible(yesno);
 	numimp_max_load.set_visible(yesno);
 	bt_max_load_all_stops.set_visible(yesno);
+	lb_max_freight_weight.set_visible(yesno);
+	numimp_max_freight_weight.set_visible(yesno);
+	bt_max_freight_weight_all_stops.set_visible(yesno);
 	bt_no_go_no_users_section_start.set_visible(yesno);
 	bt_no_go_no_users_section_end.set_visible(yesno);
 	bt_temp_load.set_visible(yesno);
