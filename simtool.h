@@ -352,8 +352,8 @@ protected:
 	bool is_elevated_layer_select() const;
 	/// fixed height mode: height of the way when started at @p start
 	sint8 calc_fixed_height(const koord3d &start) const;
-	/// shift pressed: a start on an existing elevated way refers to the ground below it (selects its layer)
-	void adjust_elevated_start(koord3d &new_start) const;
+	/// shift pressed: the existing elevated ground at @p pos (selects its layer), else NULL
+	const grund_t *get_selected_elevated_ground(const koord3d &pos) const;
 	void start_at( koord3d &new_start ) OVERRIDE;
 
 public:

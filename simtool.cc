@@ -3246,23 +3246,25 @@ waytype_t tool_build_way_t::get_waytype() const
 	return invalid_wt;
 }
 
-void tool_build_way_t::adjust_elevated_start( koord3d &new_start ) const
+const grund_t *tool_build_way_t::get_selected_elevated_ground( const koord3d &pos ) const
 {
-	if(  is_elevated_layer_select()  ) {
-		grund_t *gr=welt->lookup(new_start);
-		// also on an elevated way of another waytype (to build a closed diagonal there)
-		if(  gr  &&  (gr->get_weg( desc->get_waytype() )  ||  (gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege()))  ) {
-			new_start.z -= welt->get_settings().get_way_height_clearance();
-		}
+	if(  !is_elevated_layer_select()  ) {
+		return NULL;
 	}
+	const grund_t *gr = welt->lookup(pos);
+	// also an elevated way of another waytype (to build a closed diagonal there)
+	if(  gr  &&  gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege()  ) {
+		return gr;
+	}
+	return NULL;
 }
 
 void tool_build_way_t::start_at( koord3d &new_start )
 {
-	// elevated ways with SHIFT will select the current layer, when already on an elevated way
-	// (also when keeping the height: with SHIFT the way continues at the height of that elevated way,
-	// without SHIFT the elevated way is the start tile and the new way is built above it)
-	adjust_elevated_start( new_start );
+	// elevated ways with SHIFT will select the current layer, when already on an elevated way:
+	// the clicked elevated tile is kept as start, calc_route() continues at its real height
+	// (whatever height offset it was built with, also when crossing over another elevated way)
+	// Without SHIFT the elevated way is the start tile and the new way is built above it.
 	two_click_tool_t::start_at( new_start );
 }
 
@@ -3289,11 +3291,7 @@ uint8 tool_build_way_t::is_valid_pos( player_t *player, const koord3d &pos, cons
 		if(  elevated  ) {
 			if(  fixed_height  ) {
 				// the height is defined by the start tile (by this tile on the first click)
-				koord3d fixed_start = start;
-				if(  fixed_start==koord3d::invalid  ) {
-					fixed_start = pos;
-					adjust_elevated_start( fixed_start );
-				}
+				const koord3d fixed_start = start==koord3d::invalid ? pos : start;
 				gr = welt->lookup( koord3d( pos.get_2d(), calc_fixed_height(fixed_start) ) );
 			}
 			else {
@@ -3374,6 +3372,10 @@ bool tool_build_way_t::is_elevated_layer_select() const
 
 sint8 tool_build_way_t::calc_fixed_height(const koord3d &start) const
 {
+	if(  get_selected_elevated_ground(start)  ) {
+		// SHIFT on an existing elevated way: continue at its height
+		return start.z;
+	}
 	// start height + usual height of an elevated way above it + height offset
 	const grund_t *gr = welt->lookup(start);
 	return (sint8)( start.z + welt->get_settings().get_way_height_clearance() + get_effective_height_offset() + (gr ? gr->get_bridge_slope_extra_height() : 0) );
@@ -3382,6 +3384,7 @@ sint8 tool_build_way_t::calc_fixed_height(const koord3d &start) const
 bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start, const koord3d &end )
 {
 	bool route_reversed = false;
+	koord3d my_start = start;
 	// recalc type of construction
 	way_builder_t::bautyp_t bautyp = (way_builder_t::bautyp_t)desc->get_wtyp();
 	if(desc->is_tram()) {
@@ -3394,6 +3397,15 @@ bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start,
 		if(  is_fixed_height_mode()  ) {
 			// keep height: the whole way is built flat at the height defined by the start tile
 			bauigel.set_fixed_height( calc_fixed_height(start) );
+		}
+		else if(  get_selected_elevated_ground(start)  ) {
+			// SHIFT on an existing elevated way: start from the surface below it and use the
+			// height offset this elevated way was built with, so the route search finds it
+			// (it may be built with another height offset, or cross over another elevated way)
+			const grund_t *kb = welt->lookup_kartenboden(start.get_2d());
+			const sint8 hf = (sint8)( start.z - kb->get_hoehe() - welt->get_settings().get_way_height_clearance() - kb->get_bridge_slope_extra_height() );
+			bauigel.set_height_offset( hf );
+			my_start = kb->get_pos();
 		}
 	}
 
@@ -3422,23 +3434,26 @@ bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start,
 	koord3d my_end = end;
 	// ending point is applied that elevated ways with SHIFT selects the current layer, when already on an elevated way
 	// (when keeping the height, only the 2D position of the end matters)
-	if(  is_elevated_layer_select()  &&  !bauigel.is_fixed_height()  ) {
-		grund_t *gr=welt->lookup(my_end);
-		// also on an elevated way of another waytype (to build a closed diagonal there)
-		if(  gr  &&  (gr->get_weg( desc->get_waytype() )  ||  (gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege()))  ) {
-			// find the base ground this elevated way was built above; this accounts for the
-			// extra height added on bridge ramp connection tiles (see grund_t::get_bridge_slope_extra_height)
+	if(  !bauigel.is_fixed_height()  &&  get_selected_elevated_ground(my_end)  ) {
+		// the route search ends at the base ground below the elevated tile (for the height offset in use)
+		grund_t *kb = welt->lookup_kartenboden(my_end.get_2d());
+		if(  kb->get_hoehe() + bauigel.get_way_height_offset(kb) == my_end.z  ) {
+			// prefer the surface, as the start does
+			my_end = kb->get_pos();
+		}
+		else {
+			// e.g. built above another elevated way or a bridge
 			grund_t *base_gr = bauigel.find_base_for_elevated(my_end);
-			my_end = base_gr ? base_gr->get_pos() : my_end - koord3d(0, 0, welt->get_settings().get_way_height_clearance());
+			my_end = base_gr ? base_gr->get_pos() : kb->get_pos();
 		}
 	}
 	// and continue as normal ...
 	if(  is_ctrl_pressed()  ||  (env_t::straight_way_without_control  &&  !env_t::networkmode  &&  !is_scripted())  ) {
 		DBG_MESSAGE("tool_build_way_t()", "try straight route");
-		bauigel.calc_straight_route(start,my_end);
+		bauigel.calc_straight_route(my_start,my_end);
 	}
 	else {
-		route_reversed = bauigel.calc_route(start,my_end);
+		route_reversed = bauigel.calc_route(my_start,my_end);
 	}
 	DBG_MESSAGE("tool_build_way_t()", "builder found route with %d squares length.", bauigel.get_count());
 	return route_reversed;
@@ -3489,12 +3504,9 @@ void tool_build_way_t::mark_tiles(  player_t *player, const koord3d &start, cons
 	bool route_reversed = calc_route( bauigel, start, end );
 	bool keep_city_roads = is_shift_pressed()  &&  desc->get_styp() == type_flat  &&  desc->get_wtyp() == road_wt;
 
-	const sint8 hf = get_effective_height_offset();
-
 	bool is_elevated = desc->get_styp() == type_elevated  &&  desc->get_wtyp() != air_wt;
 	// fixed height mode: the route already holds the positions of the elevated tiles
 	const bool fixed_height = is_elevated  &&  bauigel.is_fixed_height();
-	uint8 offset = is_elevated  &&  !fixed_height ? welt->get_settings().get_way_height_clearance() + hf : 0;
 
 	bool const single_tile_way = !prohibit_one_tile_way  &&  start == end  &&  is_ctrl_pressed()  &&  bauigel.get_count() == 1;
 	if(  bauigel.get_count()>1  ||  single_tile_way  ) {
@@ -3505,8 +3517,9 @@ void tool_build_way_t::mark_tiles(  player_t *player, const koord3d &start, cons
 		for(  uint32 j=0;  j<bauigel.get_count();  j++   ) {
 			koord3d base_pos = bauigel.get_route()[j];
 			grund_t *base_gr = welt->lookup( base_pos );
-			sint8 extra_h = (is_elevated  &&  !fixed_height  &&  base_gr) ? base_gr->get_bridge_slope_extra_height() : 0;
-			koord3d pos = base_pos + koord3d(0,0,offset+extra_h);
+			// same height as the builder uses (its height offset may come from an elevated way selected with SHIFT)
+			const sint8 offset = (is_elevated  &&  !fixed_height) ? bauigel.get_way_height_offset(base_gr) : 0;
+			koord3d pos = base_pos + koord3d(0,0,offset);
 			grund_t *gr = welt->lookup( pos );
 			if( !gr ) {
 				gr = new monorailboden_t(pos, 0);
