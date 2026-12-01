@@ -614,9 +614,10 @@ bool way_builder_t::check_fixed_height_clearance(const grund_t *gr, koord zv, si
 	for(  uint32 i=0;  i<plan->get_boden_count();  i++  ) {
 		const grund_t *g = plan->get_boden_bei(i);
 		const sint8 gz = g->get_pos().z;
-		if(  gz==z  ||  g->ist_tunnel()  ) {
+		if(  gz==z  ||  g->ist_im_tunnel()  ) {
 			// the ground at our height is checked by is_fixed_height_ground_usable();
-			// tunnels are below the surface and therefore below us
+			// grounds inside tunnels are below the surface and therefore below us
+			// (tunnel portals are surface grounds and are checked like any other ground)
 			continue;
 		}
 		if(  gz > z  ) {
