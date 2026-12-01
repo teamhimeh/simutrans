@@ -3111,6 +3111,7 @@ const char* tool_build_way_t::get_default_param(player_t *player) const
 	sint8 hf = height_offset;
 	sint8 vo = vehicle_offset;
 	bool acd = allow_closed_diagonal;
+	bool kh = keep_height;
 	// user setting of this client, not of the tool
 	bool const pow = env_t::prohibit_one_tile_way;
 	if (look_toolbar) {
@@ -3121,10 +3122,11 @@ const char* tool_build_way_t::get_default_param(player_t *player) const
 			hf = toolbar_tool->get_height_offset();
 			vo = toolbar_tool->vehicle_offset;
 			acd = toolbar_tool->get_allow_closed_diagonal();
+			kh = toolbar_tool->get_keep_height();
 		}
 	}
 	static char buf[300];
-	sprintf(buf, "%s,%d,%d,%d,%d,%d,%d", way_name ? way_name : "", (int)mode, (int)flag, (int)hf, (int)vo, (int)acd, (int)pow);
+	sprintf(buf, "%s,%d,%d,%d,%d,%d,%d,%d", way_name ? way_name : "", (int)mode, (int)flag, (int)hf, (int)vo, (int)acd, (int)pow, (int)kh);
 	return buf;
 }
 
@@ -3170,13 +3172,13 @@ bool tool_build_way_t::init( player_t *player, bool called_from_move )
 		return false;
 	}
 
-	// Parse field values from default_param (format: "way_name,mode,flag,height,vehicle[,allow_closed_diagonal[,prohibit_one_tile_way]]")
+	// Parse field values from default_param (format: "way_name,mode,flag,height,vehicle[,allow_closed_diagonal[,prohibit_one_tile_way[,keep_height]]]")
 	bool params_parsed = false;
 	if (default_param) {
 		const char* comma = strchr(default_param, ',');
 		if (comma) {
-			int mode, flag, hf, vo, acd = 0, pow = 0;
-			if (sscanf(comma + 1, "%d,%d,%d,%d,%d,%d", &mode, &flag, &hf, &vo, &acd, &pow) >= 4) {
+			int mode, flag, hf, vo, acd = 0, pow = 0, kh = 0;
+			if (sscanf(comma + 1, "%d,%d,%d,%d,%d,%d,%d", &mode, &flag, &hf, &vo, &acd, &pow, &kh) >= 4) {
 				overtaking_mode = (overtaking_mode_t)mode;
 				street_flag = (uint8)flag;
 				height_offset = (sint8)hf;
@@ -3185,6 +3187,8 @@ bool tool_build_way_t::init( player_t *player, bool called_from_move )
 				allow_closed_diagonal = acd!=0;
 				// missing (older format) => one tile ways allowed (old behaviour)
 				prohibit_one_tile_way = pow!=0;
+				// missing (older format) => elevated ways follow the ground (old behaviour)
+				keep_height = kh!=0;
 				params_parsed = true;
 			}
 		}
@@ -3223,6 +3227,10 @@ void tool_build_way_t::draw_after(scr_coord k, bool dirty) const
 				sprintf(offset_str, "%d", height_offset);
 				display_proportional_rgb( k.x+28, k.y+4, offset_str, ALIGN_RIGHT, color_idx_to_rgb(COL_YELLOW), true );
 			}
+			// show a mark when the elevated way keeps its height
+			if(  desc->get_styp()==type_elevated  &&  keep_height  ) {
+				display_proportional_rgb( k.x+28, k.y+16, "=", ALIGN_RIGHT, color_idx_to_rgb(COL_YELLOW), true );
+			}
 		}
 	} else {
 		two_click_tool_t::draw_after(k,dirty);
@@ -3238,9 +3246,9 @@ waytype_t tool_build_way_t::get_waytype() const
 	return invalid_wt;
 }
 
-void tool_build_way_t::adjust_fixed_height_start( koord3d &new_start ) const
+void tool_build_way_t::adjust_elevated_start( koord3d &new_start ) const
 {
-	if(  is_fixed_height_mode()  ) {
+	if(  is_elevated_layer_select()  ) {
 		grund_t *gr=welt->lookup(new_start);
 		// also on an elevated way of another waytype (to build a closed diagonal there)
 		if(  gr  &&  (gr->get_weg( desc->get_waytype() )  ||  (gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege()))  ) {
@@ -3251,8 +3259,10 @@ void tool_build_way_t::adjust_fixed_height_start( koord3d &new_start ) const
 
 void tool_build_way_t::start_at( koord3d &new_start )
 {
-	// elevated ways with SHIFT (fixed height) started on an elevated way continue at its height
-	adjust_fixed_height_start( new_start );
+	// elevated ways with SHIFT will select the current layer, when already on an elevated way
+	// (also when keeping the height: with SHIFT the way continues at the height of that elevated way,
+	// without SHIFT the elevated way is the start tile and the new way is built above it)
+	adjust_elevated_start( new_start );
 	two_click_tool_t::start_at( new_start );
 }
 
@@ -3260,7 +3270,7 @@ uint8 tool_build_way_t::is_valid_pos( player_t *player, const koord3d &pos, cons
 {
 	error = NULL;
 	grund_t *gr=welt->lookup(pos);
-	// fixed height elevated ways (shift) ignore the slope of the ground below
+	// elevated ways keeping their height ignore the slope of the ground below
 	const bool fixed_height = is_fixed_height_mode();
 	if(  gr  &&  (fixed_height  ||  slope_t::is_way(gr->get_weg_hang()))  ) {
 		// ignore tunnel tiles (except road tunnel for tram track building ..)
@@ -3282,7 +3292,7 @@ uint8 tool_build_way_t::is_valid_pos( player_t *player, const koord3d &pos, cons
 				koord3d fixed_start = start;
 				if(  fixed_start==koord3d::invalid  ) {
 					fixed_start = pos;
-					adjust_fixed_height_start( fixed_start );
+					adjust_elevated_start( fixed_start );
 				}
 				gr = welt->lookup( koord3d( pos.get_2d(), calc_fixed_height(fixed_start) ) );
 			}
@@ -3346,6 +3356,19 @@ sint8 tool_build_way_t::get_effective_height_offset() const
 
 bool tool_build_way_t::is_fixed_height_mode() const
 {
+	if(  desc==NULL  ||  desc->get_styp() != type_elevated  ||  desc->get_wtyp() == air_wt  ) {
+		return false;
+	}
+	tool_build_way_t* toolbar_tool;
+	if(  look_toolbar  &&  (toolbar_tool=get_build_way_tool_from_toolbar(desc))!=NULL  ) {
+		// called from a shortcut key: use the setting of the tool in the toolbar
+		return toolbar_tool->get_keep_height();
+	}
+	return keep_height;
+}
+
+bool tool_build_way_t::is_elevated_layer_select() const
+{
 	return  is_shift_pressed()  &&  desc  &&  desc->get_styp() == type_elevated  &&  desc->get_wtyp() != air_wt;
 }
 
@@ -3369,7 +3392,7 @@ bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start,
 		bautyp |= way_builder_t::elevated_flag;
 		bauigel.set_height_offset( get_effective_height_offset() );
 		if(  is_fixed_height_mode()  ) {
-			// shift: the whole way is built flat at the height defined by the start tile
+			// keep height: the whole way is built flat at the height defined by the start tile
 			bauigel.set_fixed_height( calc_fixed_height(start) );
 		}
 	}
@@ -3396,8 +3419,19 @@ bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start,
 		bauigel.set_keep_city_roads(true);
 	}
 
-	// with shift (fixed height mode) only the 2D position of the end matters
-	const koord3d my_end = end;
+	koord3d my_end = end;
+	// ending point is applied that elevated ways with SHIFT selects the current layer, when already on an elevated way
+	// (when keeping the height, only the 2D position of the end matters)
+	if(  is_elevated_layer_select()  &&  !bauigel.is_fixed_height()  ) {
+		grund_t *gr=welt->lookup(my_end);
+		// also on an elevated way of another waytype (to build a closed diagonal there)
+		if(  gr  &&  (gr->get_weg( desc->get_waytype() )  ||  (gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege()))  ) {
+			// find the base ground this elevated way was built above; this accounts for the
+			// extra height added on bridge ramp connection tiles (see grund_t::get_bridge_slope_extra_height)
+			grund_t *base_gr = bauigel.find_base_for_elevated(my_end);
+			my_end = base_gr ? base_gr->get_pos() : my_end - koord3d(0, 0, welt->get_settings().get_way_height_clearance());
+		}
+	}
 	// and continue as normal ...
 	if(  is_ctrl_pressed()  ||  (env_t::straight_way_without_control  &&  !env_t::networkmode  &&  !is_scripted())  ) {
 		DBG_MESSAGE("tool_build_way_t()", "try straight route");

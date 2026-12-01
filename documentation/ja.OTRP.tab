@@ -1268,3 +1268,7 @@ allow closed diagonal
 斜めの併設を許可
 Allow building closed diagonals (two ways on the opposite diagonals of a tile). The same waytype also needs Ctrl pressed.
 1マスの向かい合う斜めに2本の道を併設できるようにします. 同じ種類の道ではCtrlも押してください.
+keep height
+高さを維持
+Build the whole elevated way at the same height (start tile height + usual height + height offset), regardless of the ground below.
+地面の高さに関係なく, 高架全体を同じ高さ(始点の高さ + 通常の高架の高さ + 高度のオフセット)で建設します.
