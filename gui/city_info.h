@@ -68,6 +68,7 @@ private:
 	/// writes the current city position into move_param (parameter of the move cityhall tool)
 	void update_move_param();
 	static char move_param[32];
+	static stadt_t* move_city; ///< the only city whose cityhall is currently being moved (nullptr: none)
 
 	void init();
 public:
