@@ -599,14 +599,16 @@ public:
 		uint32 acc_walked;     // destination within walking distance
 		uint32 acc_unhappy;    // overcrowded start or route
 		uint32 acc_noroute;    // no stop or no route
-		uint64 acc_cost;       // sum of pax * route weight * 16 / distance (routed only)
+		uint32 acc_car;        // travelled by private car (incl. return trips to this town)
+		uint64 acc_cost;       // sum of pax * journey time [ticks] * 16 / distance (routed only)
 		uint32 acc_transfers;  // sum of pax * transfers (routed only)
 		uint32 acc_crowded;    // routed passengers passing an overcrowded stop
 
 		// results of the last month
 		sint32 served_percent;      // (routed + walked) / total
 		sint32 unhappy_percent;     // unhappy / total
-		sint32 cost_per_tile;       // average route weight per tile of distance * 16
+		sint32 car_percent;         // car / total
+		sint32 cost_per_tile;       // average journey time [ticks] per tile of distance * 16
 		sint32 transfers_x100;      // average transfers per routed passenger * 100
 		sint32 crowded_percent;     // crowded / routed
 
@@ -634,7 +636,10 @@ private:
 	// count passengers for the wellness statistics
 	// route_result is a haltestelle_t route result, or -1 when there was no usable start stop
 	// (overcrowded_start: a start stop exists but it is overcrowded)
-	void book_wellness( int route_result, bool overcrowded_start, uint32 pax, koord origin, koord dest, uint32 weight, uint16 legs, bool crowded );
+	void book_wellness( int route_result, bool overcrowded_start, uint32 pax, koord origin, koord dest, uint32 journey_time, uint16 legs, bool crowded );
+
+	// number of passengers (of pax) who travel by private car instead (uses simrand)
+	uint32 calc_car_pax( uint32 pax, bool has_route, uint32 journey_time, uint16 legs, bool crowded, koord origin, koord dest, const stadt_t *dest_city ) const;
 
 public:
 	const wellness_t &get_wellness() const { return wellness; }

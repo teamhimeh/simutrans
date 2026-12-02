@@ -478,8 +478,9 @@ void city_info_t::update_labels()
 		lb_road_wellness.buf().clear();
 	}
 	else {
-		lb_road_wellness.buf().printf( "%s: %d%% %s, %d%% %s, %d km/h, %.2f %s",
+		lb_road_wellness.buf().printf( "%s: %d%% %s, %d%% %s, %d%% %s, %d km/h, %.2f %s",
 			translator::translate("Road"),
+			w.car_percent, translator::translate("by car"),
 			w.road_reachable_percent, translator::translate("towns reachable"),
 			w.road_density_percent, translator::translate("density"),
 			w.road_avg_speed,

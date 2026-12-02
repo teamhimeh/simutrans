@@ -265,9 +265,11 @@ public:
 		bool is_foot_path;
 		/// the line or convoy which has the schedule to get to the halt with the best weight
 		traveler_t best_weight_traveler;
+		/// journey time [ticks] of the best weight connection (also without time based routing)
+		uint32 journey_time;
 
-		connection_t() : weight(0), is_transfer(false), is_foot_path(false), best_weight_traveler(linehandle_t()) { }
-		connection_t(halthandle_t _halt, uint32 _weight, traveler_t _best_weight_traveler) : halt(_halt), weight(_weight), is_transfer(false), is_foot_path(false), best_weight_traveler(_best_weight_traveler) { }
+		connection_t() : weight(0), is_transfer(false), is_foot_path(false), best_weight_traveler(linehandle_t()), journey_time(0) { }
+		connection_t(halthandle_t _halt, uint32 _weight, traveler_t _best_weight_traveler, uint32 _journey_time=0) : halt(_halt), weight(_weight), is_transfer(false), is_foot_path(false), best_weight_traveler(_best_weight_traveler), journey_time(_journey_time) { }
 
 		bool operator == (const connection_t &other) const { return halt == other.halt; }
 		bool operator != (const connection_t &other) const { return halt != other.halt; }
@@ -659,10 +661,11 @@ public:
 		bool valid;       // a route was found (ROUTE_OK or ROUTE_OVERCROWDED with a route, or ROUTE_WALK)
 		bool time_based;  // weight is a journey time in ticks
 		uint32 weight;    // total weight of the route (including walking costs)
+		uint32 journey_time; // [ticks] rides (incl. waiting) and walking to/from the stops, also without time based routing
 		uint16 legs;      // number of rides (0 for ROUTE_WALK); transfers = legs-1
 		bool crowded;     // the start halt, a transfer halt or the end halt is overcrowded
 
-		route_info_t() : valid(false), time_based(false), weight(0), legs(0), crowded(false) {}
+		route_info_t() : valid(false), time_based(false), weight(0), journey_time(0), legs(0), crowded(false) {}
 	};
 
 	static int search_route( const halthandle_t *const start_halts, const uint32 start_halt_count, const bool no_routing_over_overcrowding, ware_t &ware, ware_t *const return_ware=NULL, const koord start_pos=koord::invalid, route_info_t *const route_info=NULL );

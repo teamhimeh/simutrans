@@ -2016,10 +2016,11 @@ sint32 haltestelle_t::rebuild_connections()
 
 					// either add a new connection or update the weight of an existing connection where necessary
 					const uint32 aggregate_weight = welt->get_settings().get_time_based_routing_enabled(catg_index) ? aggregate_weight_jt : aggregate_weight_rc;
-					connection_t *const existing_connection = staged_all_links[catg_index].connections.insert_unique_ordered( connection_t( current_halt, aggregate_weight, traveler ), connection_t::compare );
+					connection_t *const existing_connection = staged_all_links[catg_index].connections.insert_unique_ordered( connection_t( current_halt, aggregate_weight, traveler, aggregate_weight_jt ), connection_t::compare );
 					if(  existing_connection  &&  aggregate_weight<existing_connection->weight  ) {
 						existing_connection->weight = aggregate_weight;
 						existing_connection->best_weight_traveler = traveler;
+						existing_connection->journey_time = aggregate_weight_jt;
 					}
 				}
 			}
@@ -2122,7 +2123,7 @@ sint32 haltestelle_t::rebuild_connections()
 			if(  !fc.halt->covers_any_tile_of( self )  ) { continue; }
 			const uint32 dist = (uint32)(fc.walk_d > 0 ? fc.walk_d : 1u) + fc.z_diff;
 			const uint32 aggregate_weight = time_based ? base_jt * dist : base_rc * dist;
-			connection_t foot_conn(fc.halt, aggregate_weight, linehandle_t());
+			connection_t foot_conn(fc.halt, aggregate_weight, linehandle_t(), base_jt * dist);
 			foot_conn.is_foot_path = true;
 			connection_t *const existing = staged_all_links[goods_manager_t::INDEX_PAS].connections.insert_unique_ordered(
 				foot_conn, connection_t::compare);
@@ -2132,11 +2133,13 @@ sint32 haltestelle_t::rebuild_connections()
 				existing->weight              = aggregate_weight;
 				existing->is_foot_path         = true;
 				existing->best_weight_traveler = linehandle_t();
+				existing->journey_time         = base_jt * dist;
 			}
 			// Never let a walking leg overwrite an already-known, actively-served vehicle
 			// connection between this pair of halts, even if the walk cost looks cheaper.
 			else if(  existing  &&  existing->is_foot_path  &&  aggregate_weight < existing->weight  ) {
 				existing->weight = aggregate_weight;
+				existing->journey_time = base_jt * dist;
 			}
 		}
 
@@ -2680,9 +2683,29 @@ int haltestelle_t::search_route( const halthandle_t *const start_halts, const ui
 				// start halt, transfer halts and end halt
 				const halthandle_t start_halt = halt_data[ first_transfer_halt.get_id() ].transfer;
 				bool crowded = start_halt.is_bound()  &&  start_halt->is_overcrowded( ware_idx );
+				// journey time: walking to the start halt, all rides, walking from the end halt
+				const uint32 foot_ticks = welt->get_settings().get_foot_path_time_ticks();
+				uint32 journey_time = 0;
+				if(  start_pos != koord::invalid  &&  start_halt.is_bound()  ) {
+					journey_time += koord_distance( start_pos, start_halt->get_init_pos() ) * foot_ticks;
+				}
+				halthandle_t prev_halt = start_halt;
 				FOR(vector_tpl<halthandle_t>, const& th, transit_halts) {
 					crowded |= th.is_bound()  &&  th->is_overcrowded( ware_idx );
+					if(  prev_halt.is_bound()  &&  th.is_bound()  ) {
+						FOR(vector_tpl<connection_t>, const& c, prev_halt->all_links[ware_catg_idx].connections) {
+							if(  c.halt == th  ) {
+								journey_time += c.journey_time;
+								break;
+							}
+						}
+					}
+					prev_halt = th;
 				}
+				if(  current_node.halt.is_bound()  ) {
+					journey_time += koord_distance( current_node.halt->get_init_pos(), ware.get_zielpos() ) * foot_ticks;
+				}
+				route_info->journey_time = journey_time;
 				route_info->crowded = crowded;
 			}
 			return current_halt_data.overcrowded ? ROUTE_OVERCROWDED : ROUTE_OK;

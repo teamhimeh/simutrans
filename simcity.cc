@@ -1640,7 +1640,9 @@ void stadt_t::city_growth_get_factors(city_growth_factor_t(&factors)[GROWTH_FACT
 
 	// passenger growth factors
 	factors[index  ].demand   = h[HIST_PAS_GENERATED];
-	factors[index++].supplied = h[HIST_PAS_TRANSPORTED] + h[HIST_PAS_WALKED];
+	factors[index++].supplied = h[HIST_PAS_TRANSPORTED] + h[HIST_PAS_WALKED]
+		// car trips count partly as supplied (only the current month is known)
+		+ ( month == 0  &&  !welt->get_settings().is_no_consider_citycar() ? ( (sint64)wellness.acc_car * welt->get_settings().get_car_growth_credit() ) / 100 : 0 );
 
 	// mail growth factors
 	factors[index  ].demand   = h[HIST_MAIL_GENERATED];
@@ -1919,10 +1921,10 @@ void stadt_t::step_grow_city( bool new_town )
 
 void stadt_t::wellness_t::clear()
 {
-	acc_total = acc_routed = acc_walked = acc_unhappy = acc_noroute = 0;
+	acc_total = acc_routed = acc_walked = acc_unhappy = acc_noroute = acc_car = 0;
 	acc_cost = 0;
 	acc_transfers = acc_crowded = 0;
-	served_percent = unhappy_percent = 0;
+	served_percent = unhappy_percent = car_percent = 0;
 	cost_per_tile = transfers_x100 = crowded_percent = 0;
 	served_ema = unhappy_ema = -1;
 	road_network = 0;
@@ -1939,11 +1941,12 @@ void stadt_t::wellness_t::new_month()
 		const sint32 served_pm  = (sint32)( ( (uint64)(acc_routed + acc_walked) * 1000 ) / acc_total );
 		const sint32 unhappy_pm = (sint32)( ( (uint64)acc_unhappy * 1000 ) / acc_total );
 		// moving average over about 12 months
+		car_percent     = (sint32)( ( (uint64)acc_car * 100 ) / acc_total );
 		served_ema  = served_ema  < 0 ? served_pm  : ( served_ema  * 11 + served_pm  + 6 ) / 12;
 		unhappy_ema = unhappy_ema < 0 ? unhappy_pm : ( unhappy_ema * 11 + unhappy_pm + 6 ) / 12;
 	}
 	else {
-		served_percent = unhappy_percent = 0;
+		served_percent = unhappy_percent = car_percent = 0;
 	}
 	if(  acc_routed > 0  ) {
 		const uint64 cost = acc_cost / acc_routed;
@@ -1954,7 +1957,7 @@ void stadt_t::wellness_t::new_month()
 	else {
 		cost_per_tile = transfers_x100 = crowded_percent = 0;
 	}
-	acc_total = acc_routed = acc_walked = acc_unhappy = acc_noroute = 0;
+	acc_total = acc_routed = acc_walked = acc_unhappy = acc_noroute = acc_car = 0;
 	acc_cost = 0;
 	acc_transfers = acc_crowded = 0;
 }
@@ -1968,6 +1971,7 @@ void stadt_t::wellness_t::rdwr(loadsave_t *file)
 		file->rdwr_long( acc_walked );
 		file->rdwr_long( acc_unhappy );
 		file->rdwr_long( acc_noroute );
+		file->rdwr_long( acc_car );
 		sint64 cost = (sint64)acc_cost;
 		file->rdwr_longlong( cost );
 		acc_cost = (uint64)cost;
@@ -1975,6 +1979,7 @@ void stadt_t::wellness_t::rdwr(loadsave_t *file)
 		file->rdwr_long( acc_crowded );
 		file->rdwr_long( served_percent );
 		file->rdwr_long( unhappy_percent );
+		file->rdwr_long( car_percent );
 		file->rdwr_long( cost_per_tile );
 		file->rdwr_long( transfers_x100 );
 		file->rdwr_long( crowded_percent );
@@ -1993,7 +1998,7 @@ void stadt_t::wellness_t::rdwr(loadsave_t *file)
 }
 
 
-void stadt_t::book_wellness( int route_result, bool overcrowded_start, uint32 pax, koord origin, koord dest, uint32 weight, uint16 legs, bool crowded )
+void stadt_t::book_wellness( int route_result, bool overcrowded_start, uint32 pax, koord origin, koord dest, uint32 journey_time, uint16 legs, bool crowded )
 {
 	wellness.acc_total += pax;
 	switch(  route_result  ) {
@@ -2003,7 +2008,7 @@ void stadt_t::book_wellness( int route_result, bool overcrowded_start, uint32 pa
 				// a route was found (it may pass an overcrowded stop)
 				wellness.acc_routed += pax;
 				const uint32 dist = max( shortest_distance( origin, dest ), 1u );
-				wellness.acc_cost += ( (uint64)weight * 16 / dist ) * pax;
+				wellness.acc_cost += ( (uint64)journey_time * 16 / dist ) * pax;
 				wellness.acc_transfers += (uint32)(legs - 1) * pax;
 				if(  crowded  ||  route_result == haltestelle_t::ROUTE_OVERCROWDED  ) {
 					wellness.acc_crowded += pax;
@@ -2033,6 +2038,84 @@ void stadt_t::book_wellness( int route_result, bool overcrowded_start, uint32 pa
 			}
 			break;
 	}
+}
+
+
+uint32 stadt_t::calc_car_pax( uint32 pax, bool has_route, uint32 journey_time, uint16 legs, bool crowded, koord origin, koord dest, const stadt_t *dest_city ) const
+{
+	const settings_t &s = welt->get_settings();
+	const sint16 year = (sint16)( welt->get_current_month() / 12 );
+
+	// maximum share by year [%]
+	const sint64 availability = s.get_car_availability( year );
+	if(  availability <= 0  ||  pax == 0  ) {
+		return 0;
+	}
+	// town size [%]
+	const sint64 size_factor =
+		bev < s.get_growthfactor_small_limit()  ? s.get_car_factor_villages() :
+		bev < s.get_growthfactor_medium_limit() ? s.get_car_factor_cities() :
+		s.get_car_factor_capitals();
+	// road connection to the destination town [%]
+	const bool connected = dest_city == NULL  ||  dest_city == this  ||
+		( wellness.road_network != 0  &&  dest_city->wellness.road_network == wellness.road_network );
+	const sint64 connect_factor = connected ? 100 : s.get_car_unconnected_factor();
+
+	// car share without considering public transport [per mille]
+	sint64 share_pm = availability * size_factor * connect_factor / 1000;
+
+	if(  has_route  ) {
+		// compare public transport and car, both in tiles of driving (*16)
+		const uint32 dist = max( shortest_distance( origin, dest ), 1u );
+		const sint32 car_kmh32 = s.get_car_speed( year ) > 0 ? s.get_car_speed( year ) : 1;
+		const sint64 car_kmh = car_kmh32;
+		const sint64 car_speed = kmh_to_speed( car_kmh32 ) > 0 ? kmh_to_speed( car_kmh32 ) : 1;
+		sint64 car_ticks_per_tile = ( (sint64)1 << (VEHICLE_STEPS_PER_TILE_SHIFT + YARDS_PER_VEHICLE_STEP_SHIFT) ) / car_speed;
+		if(  car_ticks_per_tile < 1  ) {
+			car_ticks_per_tile = 1;
+		}
+
+		// roads limit the car speed
+		sint64 road_kmh = 0;
+		sint32 road_count = 0;
+		sint64 traffic_x100 = 0;
+		const stadt_t *towns[2] = { this, dest_city ? dest_city : this };
+		for(  int i = 0;  i < 2;  i++  ) {
+			if(  towns[i]->wellness.road_avg_speed > 0  ) {
+				road_kmh += towns[i]->wellness.road_avg_speed;
+				road_count++;
+			}
+			traffic_x100 += towns[i]->wellness.road_traffic_x100;
+		}
+		sint64 eff_kmh = car_kmh;
+		if(  road_count > 0  &&  road_kmh / road_count < eff_kmh  ) {
+			eff_kmh = road_kmh / road_count;
+		}
+		if(  eff_kmh < 1  ) {
+			eff_kmh = 1;
+		}
+		// congestion [%] of extra time
+		const sint64 congestion = (sint64)s.get_car_congestion_factor() * ( traffic_x100 / 2 ) / ( (sint64)s.get_car_congestion_reference() * 100 );
+
+		const sint64 car_cost16 = (sint64)dist * 16 * car_kmh / eff_kmh * ( 100 + congestion ) / 100 + (sint64)s.get_car_fixed_cost_tiles() * 16;
+		const sint64 pt_cost16 = (sint64)journey_time * 16 / car_ticks_per_tile
+			+ (sint64)s.get_car_transfer_penalty_tiles() * 16 * ( legs > 0 ? legs - 1 : 0 )
+			+ ( crowded ? (sint64)s.get_car_crowd_penalty_tiles() * 16 : 0 );
+
+		// smooth choice: x>0 when public transport is worse; 500 per mille at equal cost
+		sint64 scale = car_cost16 * s.get_car_choice_scale() / 100;
+		if(  scale < 1  ) {
+			scale = 1;
+		}
+		const sint64 x_pm = ( pt_cost16 - car_cost16 ) * 1000 / scale;
+		const sint64 choice_pm = 500 + 500 * x_pm / ( 1000 + ( x_pm < 0 ? -x_pm : x_pm ) );
+		share_pm = share_pm * choice_pm / 1000;
+	}
+	share_pm = clamp( share_pm, (sint64)0, (sint64)1000 );
+
+	// random rounding (deterministic in network games)
+	const uint32 car_pax = (uint32)( ( (sint64)pax * share_pm + simrand(1000) ) / 1000 );
+	return min( car_pax, pax );
 }
 
 
@@ -2167,17 +2250,38 @@ void stadt_t::step_passagiere()
 			haltestelle_t::route_info_t route_info;
 			int const route_result = haltestelle_t::search_route( &start_halts[0], start_halts.get_count(), welt->get_settings().is_no_routing_over_overcrowding(), pax, &return_pax, origin_pos, ispass ? &route_info : NULL );
 			halthandle_t start_halt = return_pax.get_ziel();
-			if(  ispass  ) {
-				book_wellness( route_result, false, pax_left_to_do, origin_pos, dest_pos, route_info.valid ? route_info.weight : 0, route_info.valid ? route_info.legs : 0, route_info.crowded );
+
+			// some passengers may take their car instead
+			uint32 car_pax = 0;
+			if(  ispass  &&  !welt->get_settings().is_no_consider_citycar()  &&  route_result != haltestelle_t::ROUTE_WALK  ) {
+				const bool has_route = route_info.valid  &&  route_info.legs > 0;
+				car_pax = calc_car_pax( pax_left_to_do, has_route, route_info.journey_time, route_info.legs, route_info.crowded, origin_pos, dest_pos, dest_city );
 			}
-			if(  route_result==haltestelle_t::ROUTE_OK  ) {
+			const uint32 transit_pax = pax_left_to_do - car_pax;
+			pax.menge = transit_pax;
+			if(  car_pax > 0  ) {
+				wellness.acc_total += car_pax;
+				wellness.acc_car += car_pax;
+				if(  factory_entry  ) {
+					// commuters by car arrive at the factory
+					factory_entry->factory->liefere_an(wtyp, car_pax);
+				}
+			}
+			if(  ispass  &&  transit_pax > 0  ) {
+				book_wellness( route_result, false, transit_pax, origin_pos, dest_pos, route_info.valid ? route_info.journey_time : 0, route_info.valid ? route_info.legs : 0, route_info.crowded );
+			}
+
+			if(  transit_pax == 0  ) {
+				// everybody went by car
+			}
+			else if(  route_result==haltestelle_t::ROUTE_OK  ) {
 				// so we have happy traveling passengers
 				start_halt->starte_mit_route(pax);
 				start_halt->add_pax_happy(pax.menge);
 
 				// people were transported so are logged
-				city_history_year[0][history_type + HIST_OFFSET_TRANSPORTED] += pax_left_to_do;
-				city_history_month[0][history_type + HIST_OFFSET_TRANSPORTED] += pax_left_to_do;
+				city_history_year[0][history_type + HIST_OFFSET_TRANSPORTED] += transit_pax;
+				city_history_month[0][history_type + HIST_OFFSET_TRANSPORTED] += transit_pax;
 
 				// destination logged
 				merke_passagier_ziel(dest_pos, color_idx_to_rgb(COL_YELLOW));
@@ -2185,15 +2289,15 @@ void stadt_t::step_passagiere()
 			else if(  route_result==haltestelle_t::ROUTE_WALK  ) {
 				if(  factory_entry  ) {
 					// workers and mail delivered instantly to factory
-					factory_entry->factory->liefere_an(wtyp, pax_left_to_do);
+					factory_entry->factory->liefere_an(wtyp, transit_pax);
 				}
 
 				// log walked at stop
-				start_halt->add_pax_walked(pax_left_to_do);
+				start_halt->add_pax_walked(transit_pax);
 
 				// people who walk or deliver by hand logged as walking
-				city_history_year[0][history_type + HIST_OFFSET_WALKED] += pax_left_to_do;
-				city_history_month[0][history_type + HIST_OFFSET_WALKED] += pax_left_to_do;
+				city_history_year[0][history_type + HIST_OFFSET_WALKED] += transit_pax;
+				city_history_month[0][history_type + HIST_OFFSET_WALKED] += transit_pax;
 
 				// probably not a good idea to mark them as player only cares about remote traffic
 				//merke_passagier_ziel(dest_pos, color_idx_to_rgb(COL_YELLOW));
@@ -2202,12 +2306,12 @@ void stadt_t::step_passagiere()
 				// overcrowded routes cause unhappiness to be logged
 
 				if(  start_halt.is_bound()  ) {
-					start_halt->add_pax_unhappy(pax_left_to_do);
+					start_halt->add_pax_unhappy(transit_pax);
 				}
 				else {
 					// all routes to goal are overcrowded -> register at first stop (closest)
 					FOR(vector_tpl<halthandle_t>, const s, start_halts) {
-						s->add_pax_unhappy(pax_left_to_do);
+						s->add_pax_unhappy(transit_pax);
 						merke_passagier_ziel(dest_pos, color_idx_to_rgb(COL_ORANGE));
 						break;
 					}
@@ -2219,7 +2323,7 @@ void stadt_t::step_passagiere()
 			else if (  route_result == haltestelle_t::NO_ROUTE  ) {
 				// since there is no route from any start halt -> register no route at first halts (closest)
 				FOR(vector_tpl<halthandle_t>, const s, start_halts) {
-					s->add_pax_no_route(pax_left_to_do);
+					s->add_pax_no_route(transit_pax);
 					break;
 				}
 				merke_passagier_ziel(dest_pos, color_idx_to_rgb(COL_DARK_ORANGE));
@@ -2249,8 +2353,22 @@ void stadt_t::step_passagiere()
 					factory_entry->factory->book_stat(pax_return, (ispass ? FAB_PAX_GENERATED : FAB_MAIL_GENERATED));
 				}
 
+				// who came by car returns by car
+				const uint32 return_car = pax_left_to_do > 0 ? (uint32)( (uint64)pax_return * car_pax / pax_left_to_do ) : 0;
+				if(  return_car > 0  ) {
+					dest_city->wellness.acc_total += return_car;
+					dest_city->wellness.acc_car += return_car;
+					if(  factory_entry  ) {
+						factory_entry->factory->book_stat(return_car, ispass ? FAB_PAX_DEPARTED : FAB_MAIL_DEPARTED);
+					}
+					pax_return -= return_car;
+				}
+
 				// route type specific logic
-				if(  route_result == haltestelle_t::ROUTE_OK  ) {
+				if(  pax_return == 0  ) {
+					// everybody returns by car
+				}
+				else if(  route_result == haltestelle_t::ROUTE_OK  ) {
 					// send return packet
 					halthandle_t return_halt = pax.get_ziel();
 					if(  !return_halt->is_overcrowded(wtyp->get_index())  ) {
@@ -2349,8 +2467,15 @@ void stadt_t::step_passagiere()
 		factory_entry_t *factory_entry = NULL;
 		stadt_t *dest_city = NULL;
 		const koord ziel = find_destination(target_factories, city_history_month[0][history_type + HIST_OFFSET_GENERATED], &will_return, factory_entry, dest_city);
-		if(  ispass  ) {
-			book_wellness( -1, is_there_any_stop, num_pax, origin_pos, ziel, 0, 0, false );
+		// some passengers may take their car instead
+		uint32 car_pax = 0;
+		if(  ispass  &&  !welt->get_settings().is_no_consider_citycar()  ) {
+			car_pax = calc_car_pax( num_pax, false, 0, 0, false, origin_pos, ziel, dest_city );
+			wellness.acc_total += car_pax;
+			wellness.acc_car += car_pax;
+		}
+		if(  ispass  &&  num_pax > car_pax  ) {
+			book_wellness( -1, is_there_any_stop, num_pax - car_pax, origin_pos, ziel, 0, 0, false );
 		}
 		if(  factory_entry  ) {
 			// consider at most 1 packet's amount as factory-going
@@ -2363,6 +2488,10 @@ void stadt_t::step_passagiere()
 			}
 			target_factories.total_generated += amount;
 			factory_entry->factory->book_stat( amount, ( ispass ? FAB_PAX_GENERATED : FAB_MAIL_GENERATED ) );
+			if(  car_pax > 0  &&  amount > 0  ) {
+				// commuters by car arrive at the factory
+				factory_entry->factory->liefere_an( wtyp, min( (sint32)car_pax, amount ) );
+			}
 		}
 
 
@@ -2383,6 +2512,14 @@ void stadt_t::step_passagiere()
 			// factories generate return traffic
 			if (  factory_entry  ) {
 				factory_entry->factory->book_stat(pax_return, (ispass ? FAB_PAX_GENERATED : FAB_MAIL_GENERATED));
+			}
+
+			// who came by car returns by car
+			const uint32 return_car = num_pax > 0 ? (uint32)( (uint64)pax_return * car_pax / num_pax ) : 0;
+			if(  return_car > 0  ) {
+				dest_city->wellness.acc_total += return_car;
+				dest_city->wellness.acc_car += return_car;
+				pax_return -= return_car;
 			}
 
 			// passengers with no route will be added to the first stops near destination (might be none)
