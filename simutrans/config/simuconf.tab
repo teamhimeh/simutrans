@@ -141,6 +141,63 @@ tourist_percentage = 16
 locality_factor[0]=1835,1
 locality_factor[1]=2050,2500
 
+# Passenger production extensions (OTRP)
+# Each function has a "no_..." flag. With the flag set to 1 (default)
+# passengers are produced like before.
+# Year dependent values: up to ten entries name[i]=year,value
+# with linear interpolation between the years.
+
+# Landmarks (tourist attractions) close after their retire date,
+# at the latest landmark_max_years_obsolete years later
+no_retire_landmark = 1
+landmark_max_years_obsolete = 30
+
+# A part of the passengers travel by private car instead of public transport.
+# The car share depends on the year, the town size, the road connection to
+# the destination town, road congestion and the quality of the transit route.
+no_consider_citycar = 1
+# percentage of car trips counted as transported for town growth
+car_growth_credit = 25
+# maximum car share in percent
+car_availability[0]=1900,0
+car_availability[1]=2000,60
+# car speed in km/h
+car_speed[0]=1900,30
+car_speed[1]=2000,80
+# fixed car cost (parking etc.) and transit penalties, in tiles of driving
+car_fixed_cost_tiles = 10
+car_transfer_penalty_tiles = 5
+car_crowd_penalty_tiles = 20
+# steepness of the transit/car choice in percent of the car cost (smaller = sharper)
+car_choice_scale = 30
+# car share factor in percent for villages, cities and capitals
+# (sizes as maximum_village_size and maximum_city_size)
+car_factor_villages = 100
+car_factor_cities = 100
+car_factor_capitals = 100
+# car share factor in percent when the destination town is not connected by road
+car_unconnected_factor = 10
+# car time increase in percent when the town roads carry car_congestion_reference
+# vehicles per tile and month
+car_congestion_factor = 100
+car_congestion_reference = 100
+
+# Towns lose population (buildings are downgraded) with poor service,
+# overcrowded stops or closed factories.
+no_city_decline = 1
+# service ratio in percent below which towns decline
+expected_service[0]=1900,0
+expected_service[1]=2000,50
+# weights of the decline reasons in percent
+decline_service_weight = 100
+decline_crowd_weight = 50
+# lost population in percent of a closed factory's passenger demand, spread over months
+decline_job_loss_factor = 100
+decline_job_loss_months = 12
+# no decline in the first years of a town and below this population
+decline_grace_years = 10
+decline_min_population = 100
+
 # A factory will be added as worker's destination to a town, if it has either
 # is within factory_worker_radius
 # or has less than factory_worker_minimum_towns next cities added

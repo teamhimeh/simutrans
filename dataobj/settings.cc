@@ -180,6 +180,51 @@ settings_t::settings_t() :
 	// Factory retirement settings
 	factory_max_years_obsolete = 30;
 	close_old_factory = false;
+
+	// passenger production extensions (OTRP v65): all disabled by default
+	no_retire_landmark = true;
+	landmark_max_years_obsolete = 30;
+
+	no_consider_citycar = true;
+	car_growth_credit = 25;
+	for(  int i=0;  i<YEARLY_VALUE_COUNT;  i++  ) {
+		car_availability_per_year[i].year = 0;
+		car_availability_per_year[i].value = 0;
+		car_speed_per_year[i].year = 0;
+		car_speed_per_year[i].value = 0;
+		expected_service_per_year[i].year = 0;
+		expected_service_per_year[i].value = 0;
+	}
+	car_availability_per_year[0].year = 1900;
+	car_availability_per_year[0].value = 0;
+	car_availability_per_year[1].year = 2000;
+	car_availability_per_year[1].value = 60;
+	car_speed_per_year[0].year = 1900;
+	car_speed_per_year[0].value = 30;
+	car_speed_per_year[1].year = 2000;
+	car_speed_per_year[1].value = 80;
+	car_fixed_cost_tiles = 10;
+	car_transfer_penalty_tiles = 5;
+	car_crowd_penalty_tiles = 20;
+	car_choice_scale = 30;
+	car_factor_villages = 100;
+	car_factor_cities = 100;
+	car_factor_capitals = 100;
+	car_unconnected_factor = 10;
+	car_congestion_factor = 100;
+	car_congestion_reference = 100;
+
+	no_city_decline = true;
+	expected_service_per_year[0].year = 1900;
+	expected_service_per_year[0].value = 0;
+	expected_service_per_year[1].year = 2000;
+	expected_service_per_year[1].value = 50;
+	decline_service_weight = 100;
+	decline_crowd_weight = 50;
+	decline_job_loss_factor = 100;
+	decline_job_loss_months = 12;
+	decline_grace_years = 10;
+	decline_min_population = 100;
 	
 
 	/* minimum spacing between two factories */
@@ -1304,12 +1349,102 @@ void settings_t::rdwr(loadsave_t *file)
 			// not saved before v64: use the default
 			prohibit_too_new = true;
 		}
+		if(  file->get_OTRP_version() >= 65  ) {
+			// passenger production extensions
+			file->rdwr_bool( no_retire_landmark );
+			file->rdwr_short( landmark_max_years_obsolete );
+
+			file->rdwr_bool( no_consider_citycar );
+			file->rdwr_short( car_growth_credit );
+			for(  int i=0;  i<YEARLY_VALUE_COUNT;  i++  ) {
+				file->rdwr_short( car_availability_per_year[i].year );
+				file->rdwr_long( car_availability_per_year[i].value );
+			}
+			for(  int i=0;  i<YEARLY_VALUE_COUNT;  i++  ) {
+				file->rdwr_short( car_speed_per_year[i].year );
+				file->rdwr_long( car_speed_per_year[i].value );
+			}
+			file->rdwr_long( car_fixed_cost_tiles );
+			file->rdwr_long( car_transfer_penalty_tiles );
+			file->rdwr_long( car_crowd_penalty_tiles );
+			file->rdwr_short( car_choice_scale );
+			file->rdwr_short( car_factor_villages );
+			file->rdwr_short( car_factor_cities );
+			file->rdwr_short( car_factor_capitals );
+			file->rdwr_short( car_unconnected_factor );
+			file->rdwr_short( car_congestion_factor );
+			file->rdwr_long( car_congestion_reference );
+
+			file->rdwr_bool( no_city_decline );
+			for(  int i=0;  i<YEARLY_VALUE_COUNT;  i++  ) {
+				file->rdwr_short( expected_service_per_year[i].year );
+				file->rdwr_long( expected_service_per_year[i].value );
+			}
+			file->rdwr_short( decline_service_weight );
+			file->rdwr_short( decline_crowd_weight );
+			file->rdwr_short( decline_job_loss_factor );
+			file->rdwr_short( decline_job_loss_months );
+			file->rdwr_short( decline_grace_years );
+			file->rdwr_long( decline_min_population );
+		}
+		else if(  file->is_loading()  ) {
+			// not saved before v65: keep the old passenger production
+			// (the other values stay as read from simuconf.tab)
+			no_retire_landmark = true;
+			no_consider_citycar = true;
+			no_city_decline = true;
+		}
 		// v<56: values were never saved; parse_simuconf already set them from simuconf.tab
 		// otherwise the default values of the last one will be used
 	}
 	// sometimes broken savegames could have no legal direction for take off ...
 	if( !ribi_t::is_single( wind_direction ) ) {
 		wind_direction = ribi_t::west;
+	}
+}
+
+
+/* reads up to YEARLY_VALUE_COUNT entries "name[i]=year,value"
+ * When at least one valid entry is found, the whole list is replaced (sorted by year).
+ * Otherwise the current values are kept.
+ */
+static void parse_yearly_values( tabfileobj_t &contents, const char *name, settings_t::yearly_value_t (&values)[settings_t::YEARLY_VALUE_COUNT], sint32 min_value, sint32 max_value )
+{
+	settings_t::yearly_value_t found[settings_t::YEARLY_VALUE_COUNT];
+	int count = 0;
+	for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+		char key[256];
+		sprintf( key, "%s[%i]", name, i );
+		const vector_tpl<sint64> test = contents.get_sint64s( key );
+		if(  test.empty()  ) {
+			continue;
+		}
+		if(  test.get_count() != 2  ||  test[0] <= 0  ) {
+			dbg->warning( "settings_t::parse_simuconf", "Parameter %s has wrong syntax (Parameter ignored)", key );
+			continue;
+		}
+		// insert sorted by year
+		settings_t::yearly_value_t entry;
+		entry.year = (sint16)test[0];
+		entry.value = (sint32)clamp( test[1], (sint64)min_value, (sint64)max_value );
+		int k = count;
+		while(  k > 0  &&  found[k-1].year > entry.year  ) {
+			found[k] = found[k-1];
+			k--;
+		}
+		found[k] = entry;
+		count++;
+	}
+	if(  count > 0  ) {
+		for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+			if(  i < count  ) {
+				values[i] = found[i];
+			}
+			else {
+				values[i].year = 0;
+				values[i].value = 0;
+			}
+		}
 	}
 }
 
@@ -1959,6 +2094,34 @@ void settings_t::parse_simuconf( tabfile_t& simuconf, sint16& disp_width, sint16
 	close_old_factory			   = contents.get_int("close_old_factory", close_old_factory) != 0;
 	factory_max_years_obsolete = contents.get_int("max_years_obsolete", factory_max_years_obsolete);
 
+	// passenger production extensions (OTRP v65)
+	no_retire_landmark          = contents.get_int( "no_retire_landmark", no_retire_landmark ) != 0;
+	landmark_max_years_obsolete = contents.get_int_clamped( "landmark_max_years_obsolete", landmark_max_years_obsolete, 0, 1000 );
+
+	no_consider_citycar        = contents.get_int( "no_consider_citycar", no_consider_citycar ) != 0;
+	car_growth_credit          = contents.get_int_clamped( "car_growth_credit",          car_growth_credit,          0, 100 );
+	parse_yearly_values( contents, "car_availability", car_availability_per_year, 0, 100 );
+	parse_yearly_values( contents, "car_speed",        car_speed_per_year,        1, 10000 );
+	car_fixed_cost_tiles       = contents.get_int_clamped( "car_fixed_cost_tiles",       car_fixed_cost_tiles,       0, 100000 );
+	car_transfer_penalty_tiles = contents.get_int_clamped( "car_transfer_penalty_tiles", car_transfer_penalty_tiles, 0, 100000 );
+	car_crowd_penalty_tiles    = contents.get_int_clamped( "car_crowd_penalty_tiles",    car_crowd_penalty_tiles,    0, 100000 );
+	car_choice_scale           = contents.get_int_clamped( "car_choice_scale",           car_choice_scale,           1, 1000 );
+	car_factor_villages        = contents.get_int_clamped( "car_factor_villages",        car_factor_villages,        0, 1000 );
+	car_factor_cities          = contents.get_int_clamped( "car_factor_cities",          car_factor_cities,          0, 1000 );
+	car_factor_capitals        = contents.get_int_clamped( "car_factor_capitals",        car_factor_capitals,        0, 1000 );
+	car_unconnected_factor     = contents.get_int_clamped( "car_unconnected_factor",     car_unconnected_factor,     0, 100 );
+	car_congestion_factor      = contents.get_int_clamped( "car_congestion_factor",      car_congestion_factor,      0, 10000 );
+	car_congestion_reference   = contents.get_int_clamped( "car_congestion_reference",   car_congestion_reference,   1, 32767 );
+
+	no_city_decline         = contents.get_int( "no_city_decline", no_city_decline ) != 0;
+	parse_yearly_values( contents, "expected_service", expected_service_per_year, 0, 100 );
+	decline_service_weight  = contents.get_int_clamped( "decline_service_weight",  decline_service_weight,  0, 10000 );
+	decline_crowd_weight    = contents.get_int_clamped( "decline_crowd_weight",    decline_crowd_weight,    0, 10000 );
+	decline_job_loss_factor = contents.get_int_clamped( "decline_job_loss_factor", decline_job_loss_factor, 0, 10000 );
+	decline_job_loss_months = contents.get_int_clamped( "decline_job_loss_months", decline_job_loss_months, 1, 1200 );
+	decline_grace_years     = contents.get_int_clamped( "decline_grace_years",     decline_grace_years,     0, 1000 );
+	decline_min_population  = contents.get_int_clamped( "decline_min_population",  decline_min_population,  0, INT_MAX );
+
 	cst_kw_per_credit		   = contents.get_int_clamped( "cst_kw_per_credit", cst_kw_per_credit, 1, 10000);
 
 	env_t::just_in_time = contents.get_int_clamped("just_in_time", env_t::just_in_time, 0, 2);
@@ -2214,6 +2377,29 @@ sint64 settings_t::get_starting_money(sint16 const year) const
 		}
 
 	}
+}
+
+
+// linear interpolation between the entries; before the first / after the last entry the value is constant
+sint32 settings_t::get_yearly_value( const yearly_value_t (&values)[YEARLY_VALUE_COUNT], sint16 const year )
+{
+	if(  values[0].year == 0  ) {
+		// no entry at all
+		return values[0].value;
+	}
+	if(  year <= values[0].year  ) {
+		return values[0].value;
+	}
+	int i;
+	for(  i=1;  i<YEARLY_VALUE_COUNT  &&  values[i].year != 0;  i++  ) {
+		if(  year < values[i].year  ) {
+			const sint64 dy = values[i].year - values[i-1].year;
+			const sint64 dv = (sint64)values[i].value - values[i-1].value;
+			return values[i-1].value + (sint32)( dv * (year - values[i-1].year) / dy );
+		}
+	}
+	// after the last entry
+	return values[i-1].value;
 }
 
 
