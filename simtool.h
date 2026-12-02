@@ -1693,6 +1693,7 @@ public:
 /* move or rebuild the townhall of a city; default_param is "<city x>,<city y>" (position of the city label)
  * the clicked tile becomes the top-left tile of the new townhall; public player only */
 class tool_move_cityhall_t : public tool_t {
+	cbuffer_t param_buf; ///< keeps default_param up to date with the city position after moving
 public:
 	tool_move_cityhall_t() : tool_t(TOOL_MOVE_CITYHALL | GENERAL_TOOL) {}
 	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("move cityhall"); }

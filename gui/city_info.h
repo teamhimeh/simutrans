@@ -65,6 +65,10 @@ private:
 
 	void update_labels();
 
+	/// writes the current city position into move_param (parameter of the move cityhall tool)
+	void update_move_param();
+	static char move_param[32];
+
 	void init();
 public:
 	city_info_t(stadt_t *city = NULL);

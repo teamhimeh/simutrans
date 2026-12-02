@@ -12301,7 +12301,14 @@ char const* tool_move_cityhall_t::work(player_t *player, koord3d pos)
 		}
 	}
 	if(  city == NULL  ) {
-		return "";
+		return "City not found.";
 	}
-	return city->move_townhall(pos.get_2d());
+	const char *err = city->move_townhall(pos.get_2d());
+	if(  err == NULL  ) {
+		// the city position changed: keep the selected cityhall valid for the next click
+		param_buf.clear();
+		param_buf.printf("%hi,%hi", city->get_pos().x, city->get_pos().y);
+		set_default_param( param_buf );
+	}
+	return err;
 }
