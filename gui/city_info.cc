@@ -215,6 +215,13 @@ void city_info_t::init()
 		highlight.pressed = false;
 		highlight.add_listener( this );
 		add_component(&highlight);
+
+		// tool to move or rebuild the cityhall
+		move_cityhall.init( button_t::box_state_automatic | button_t::flexible, "move cityhall");
+		move_cityhall.set_tooltip( "Click on the map to place the cityhall (top-left tile). Click on the old place to rebuild it." );
+		move_cityhall.pressed = false;
+		move_cityhall.add_listener( this );
+		add_component(&move_cityhall);
 		end_table();
 
 		pax_map = new_component<gui_city_minimap_t>(city);
@@ -492,6 +499,10 @@ void city_info_t::draw(scr_coord pos, scr_size size)
 
 	// update pressed if hightlighted city is this->city
 	highlight.pressed = highlighted_city == city;
+	// release the button if another tool got selected
+	if(  move_cityhall.pressed  &&  welt->get_tool(welt->get_active_player_nr())  !=  tool_t::general_tool[TOOL_MOVE_CITYHALL]  ) {
+		move_cityhall.pressed = false;
+	}
 }
 
 
@@ -522,6 +533,20 @@ bool city_info_t::action_triggered( gui_action_creator_t *comp,value_t /* */)
 		welt->set_background_dirty();
 		welt->set_tool( citybuilding_tool, welt->get_public_player());
 
+		return true;
+	}
+	if(  comp==&move_cityhall  ) {
+		if(  move_cityhall.pressed  ) {
+			static char mparam[32];
+			sprintf(mparam, "%hi,%hi", city->get_pos().x, city->get_pos().y);
+			tool_t *tool = tool_t::general_tool[TOOL_MOVE_CITYHALL];
+			tool->set_default_param( mparam );
+			welt->set_dirty();
+			welt->set_tool( tool, welt->get_public_player());
+		}
+		else {
+			welt->set_tool( tool_t::general_tool[TOOL_QUERY], welt->get_public_player());
+		}
 		return true;
 	}
 	else if (  comp==&highlight && !highlight.pressed  ) {

@@ -1690,4 +1690,15 @@ public:
 	char const* work(player_t*, koord3d) OVERRIDE;
 };
 
+/* move or rebuild the townhall of a city; default_param is "<city x>,<city y>" (position of the city label)
+ * the clicked tile becomes the top-left tile of the new townhall; public player only */
+class tool_move_cityhall_t : public tool_t {
+public:
+	tool_move_cityhall_t() : tool_t(TOOL_MOVE_CITYHALL | GENERAL_TOOL) {}
+	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("move cityhall"); }
+	bool init(player_t*) OVERRIDE;
+	char const* work(player_t*, koord3d) OVERRIDE;
+	bool is_init_network_safe() const OVERRIDE { return true; }
+};
+
 #endif

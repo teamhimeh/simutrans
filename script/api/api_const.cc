@@ -120,6 +120,8 @@ void export_global_constants(HSQUIRRELVM vm)
 	enum_slot(vm, "tool_remove_pillar", TOOL_REMOVE_PILLAR | GENERAL_TOOL);
 	/// choose an automatic or fixed railway switch image
 	enum_slot(vm, "tool_set_switch_image", TOOL_SET_SWITCH_IMAGE | GENERAL_TOOL);
+	/// move or rebuild the townhall of a city
+	enum_slot(vm, "tool_move_cityhall", TOOL_MOVE_CITYHALL | GENERAL_TOOL);
 
 	// simple tools
 	/// increase industry density

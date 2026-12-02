@@ -222,8 +222,11 @@ void planquadrat_t::boden_ersetzen(grund_t *alt, grund_t *neu)
 	// transfer text and delete
 	if(alt) {
 		if(alt->get_flag(grund_t::has_text)) {
-			neu->set_flag(grund_t::has_text);
-			alt->clear_flag(grund_t::has_text);
+			// texts are stored by position, which may differ (height): copy to the new key
+			char *txt = strdup( alt->get_text() );
+			alt->set_text(NULL);
+			neu->set_text(txt);
+			free(txt);
 		}
 		// transfer all objects
 		while(  alt->get_top()>0  ) {
@@ -280,8 +283,10 @@ void planquadrat_t::rdwr(loadsave_t *file, koord pos )
 				// show normal ground here
 				grund_t *neu = new boden_t(pos, 0);
 				if(gr->get_flag(grund_t::has_text)) {
-					neu->set_flag(grund_t::has_text);
-					gr->clear_flag(grund_t::has_text);
+					char *txt = strdup( gr->get_text() );
+					gr->set_text(NULL);
+					neu->set_text(txt);
+					free(txt);
 				}
 				// transfer all objects
 				while(  gr->get_top()>0  ) {

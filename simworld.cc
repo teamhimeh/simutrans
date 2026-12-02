@@ -5656,6 +5656,9 @@ DBG_MESSAGE("karte_t::load()", "%d factories loaded", fab_list.get_count());
 		}
 	}
 
+	// repair broken labels (cities and halts are complete now)
+	grund_t::fix_broken_texts();
+
 	ls.set_progress( (get_size().y*3)/2+256+(get_size().y*3)/8 );
 
 	// adding lines and other stuff for convois

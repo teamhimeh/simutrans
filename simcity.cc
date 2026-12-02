@@ -2963,6 +2963,175 @@ void stadt_t::check_bau_townhall(bool new_town)
 }
 
 
+const char *stadt_t::move_townhall(koord target)
+{
+	grund_t *old_gr = welt->lookup_kartenboden(pos);
+	gebaeude_t *old_gb = old_gr ? old_gr->find<gebaeude_t>() : NULL;
+	if(  old_gb == NULL  ||  !old_gb->is_townhall()  ||  old_gb->get_stadt() != this  ) {
+		return "No townhall found.";
+	}
+	old_gb = old_gb->get_first_tile();
+	const building_desc_t *desc_old = old_gb->get_tile()->get_desc();
+	const int old_layout = old_gb->get_tile()->get_layout();
+	const koord old_origin = old_gb->get_pos().get_2d() - old_gb->get_tile()->get_offset();
+	const sint8 old_z = old_gr->get_pos().z;
+	const koord old_size = desc_old->get_size(old_layout);
+
+	grund_t *tgt = welt->lookup_kartenboden(target);
+	if(  tgt == NULL  ) {
+		return "";
+	}
+	const sint8 base_z = tgt->get_pos().z;
+
+	const building_desc_t *desc = hausbauer_t::get_special(bev, building_desc_t::townhall, welt->get_timeline_year_month(), false, welt->get_climate(target));
+	if(  desc == NULL  ) {
+		desc = desc_old;
+	}
+	const int layout = old_layout % desc->get_all_layouts();
+	const koord size = desc->get_size(layout);
+	const uint8 dir = ribi_t::layout_to_ribi[layout & 3];
+
+	// road strip (in front of the building)
+	koord road0(0,0), road1(0,0);
+	switch(dir) {
+		case ribi_t::east:  road0 = koord(size.x, 0);   road1 = koord(size.x, size.y-1); break;
+		case ribi_t::north: road0 = koord(0, -1);       road1 = koord(size.x-1, -1);     break;
+		case ribi_t::west:  road0 = koord(-1, 0);       road1 = koord(-1, size.y-1);     break;
+		default:            road0 = koord(0, size.y);   road1 = koord(size.x-1, size.y); break;
+	}
+
+	// ---- check everything before anything is removed ----
+	const climate_bits cl = desc->get_allowed_climate_bits();
+	koord k;
+	for(  k.y = 0;  k.y < size.y;  k.y++  ) {
+		for(  k.x = 0;  k.x < size.x;  k.x++  ) {
+			const koord p = target + k;
+			const grund_t *gr = welt->lookup_kartenboden(p);
+			if(  gr == NULL  ||  ((1 << welt->get_climate(p)) & cl) == 0  ) {
+				return "Cannot build the townhall here.";
+			}
+			const bool in_old = p.x >= old_origin.x  &&  p.y >= old_origin.y  &&  p.x < old_origin.x+old_size.x  &&  p.y < old_origin.y+old_size.y;
+			if(  in_old  ) {
+				// the old townhall will be removed, its ground is restored to natural height there
+				if(  old_z != base_z  ||  gr->get_pos().z != base_z  ) {
+					return "Cannot build the townhall here.";
+				}
+				if(  gr->is_halt()  ||  hausbauer_t::has_way_objects(gr)  ||  welt->lookup_no_dummy( gr->get_pos() + koord3d(0,0,1) )  ) {
+					return "Cannot build the townhall here.";
+				}
+			}
+			else {
+				if(  gr->get_grund_hang() != slope_t::flat  ||  gr->get_pos().z != base_z  ||  !is_tile_ok_for_townhall(gr)  ) {
+					return "Cannot build the townhall here.";
+				}
+			}
+		}
+	}
+	for(  k.y = road0.y;  k.y <= road1.y;  k.y++  ) for(  k.x = road0.x;  k.x <= road1.x;  k.x++  ) {
+		const grund_t *gr = welt->lookup_kartenboden(target + k);
+		if(  gr == NULL  ) {
+			return "Cannot build the townhall here.";
+		}
+		const koord p = target + k;
+		const bool in_old = p.x >= old_origin.x  &&  p.y >= old_origin.y  &&  p.x < old_origin.x+old_size.x  &&  p.y < old_origin.y+old_size.y;
+		if(  in_old  ) {
+			continue;
+		}
+		if(  gr->get_typ() != grund_t::boden  ||  gr->is_halt()  ||  (gr->hat_wege() && !(gr->hat_weg(road_wt) && !gr->has_two_ways()))  ||  gr->kann_alle_obj_entfernen(NULL) != NULL  ) {
+			return "Cannot build the townhall here.";
+		}
+	}
+	// ---- point of no return ----
+
+	// road to reconnect later
+	koord alte_str(koord::invalid);
+	if(  welt->lookup_kartenboden(townhall_road)  &&  welt->lookup_kartenboden(townhall_road)->hat_weg(road_wt)  ) {
+		alte_str = townhall_road;
+	}
+
+	// remove the city label here (the ground may be replaced and change its height; labels are stored by position)
+	plainstring cityname = name;
+	old_gr->set_text(NULL);
+
+	hausbauer_t::remove(NULL, old_gb);
+	has_townhall = false;
+
+	// make footprint flat at the right height
+	for(  k.y = 0;  k.y < size.y;  k.y++  ) {
+		for(  k.x = 0;  k.x < size.x;  k.x++  ) {
+			grund_t *gr = welt->lookup_kartenboden(target + k);
+			if(  gr  &&  gr->ist_natur()  ) {
+				gr->set_grund_hang(slope_t::flat);
+				gr->set_pos( koord3d( target + k, base_z ) );
+			}
+		}
+	}
+
+	gebaeude_t const *new_gb = hausbauer_t::build(owner, target, layout, desc);
+	if(  new_gb == NULL  ) {
+		// should not happen after the checks: restore the old townhall
+		dbg->error("stadt_t::move_townhall", "could not build townhall at (%s), restoring old one", target.get_str());
+		new_gb = hausbauer_t::build(owner, old_origin, old_layout, desc_old);
+		if(  new_gb == NULL  ) {
+			return "Cannot build the townhall here.";
+		}
+		desc = desc_old;
+		target = old_origin;
+		road0 = koord::invalid;
+	}
+	add_gebaeude_to_stadt(new_gb);
+
+	const koord new_pos = new_gb->get_pos().get_2d() - new_gb->get_tile()->get_offset();
+	pos = new_pos;
+	welt->lookup_kartenboden(pos)->set_text( cityname );
+
+	if(  road0 != koord::invalid  ) {
+		bool has_existing_road = false;
+		for(  k.y = road0.y;  k.y <= road1.y  &&  !has_existing_road;  k.y++  ) for(  k.x = road0.x;  k.x <= road1.x  &&  !has_existing_road;  k.x++  ) {
+			if(  grund_t *gr = welt->lookup_kartenboden(target + k)  ) {
+				has_existing_road = gr->hat_weg(road_wt);
+			}
+		}
+		if(  !has_existing_road  ) {
+			if(  road0 != road1  ) {
+				way_builder_t bauigel(NULL);
+				bauigel.init_builder(way_builder_t::strasse, welt->get_city_road(), NULL, NULL);
+				bauigel.set_build_sidewalk(true);
+				bauigel.calc_straight_route(welt->lookup_kartenboden(target + road0)->get_pos(), welt->lookup_kartenboden(target + road1)->get_pos());
+				bauigel.set_overtaking_mode(twoway_mode);
+				bauigel.build();
+			}
+			else {
+				build_road(target + road0, NULL, true);
+			}
+		}
+		townhall_road = target + road0;
+		if(  alte_str != koord::invalid  &&  alte_str != townhall_road  &&  welt->lookup_kartenboden(townhall_road)  ) {
+			way_builder_t bauer(NULL);
+			bauer.init_builder(way_builder_t::strasse | way_builder_t::terraform_flag, welt->get_city_road());
+			bauer.calc_route(welt->lookup_kartenboden(alte_str)->get_pos(), welt->lookup_kartenboden(townhall_road)->get_pos());
+			bauer.build();
+		}
+	}
+
+	// fill the free part of the old townhall area with normal city buildings
+	for(  k.y = 0;  k.y < old_size.y;  k.y++  ) {
+		for(  k.x = 0;  k.x < old_size.x;  k.x++  ) {
+			const koord p = old_origin + k;
+			grund_t *gr = welt->lookup_kartenboden(p);
+			if(  gr  &&  gr->ist_natur()  &&  gr->kann_alle_obj_entfernen(NULL) == NULL  &&
+				  (  gr->get_grund_hang() == slope_t::flat  ||  welt->lookup_no_dummy(koord3d(p, welt->max_hgt(p))) == NULL  )  ) {
+				build_city_building(p);
+			}
+		}
+	}
+
+	recalc_city_size();
+	welt->set_dirty();
+	return NULL;
+}
+
+
 /**
  * eventually adds a new industry
  * so with growing number of inhabitants the industry grows

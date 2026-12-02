@@ -12273,3 +12273,35 @@ char const* tool_set_switch_image_t::work(player_t *player, koord3d pos)
 	gr->calc_image();
 	return NULL;
 }
+
+
+bool tool_move_cityhall_t::init(player_t *player)
+{
+	if(  !player->is_public_service()  ) {
+		open_error_msg_win("This tool must be executed by the public player.");
+		return false;
+	}
+	return true;
+}
+
+char const* tool_move_cityhall_t::work(player_t *player, koord3d pos)
+{
+	if(  !player->is_public_service()  ) {
+		return "This tool must be executed by the public player.";
+	}
+	sint16 cx, cy;
+	if(  !default_param  ||  sscanf(default_param, "%hi,%hi", &cx, &cy) != 2  ) {
+		return "";
+	}
+	stadt_t *city = NULL;
+	FOR(weighted_vector_tpl<stadt_t*>, const c, welt->get_cities()) {
+		if(  c->get_pos() == koord(cx, cy)  ) {
+			city = c;
+			break;
+		}
+	}
+	if(  city == NULL  ) {
+		return "";
+	}
+	return city->move_townhall(pos.get_2d());
+}
