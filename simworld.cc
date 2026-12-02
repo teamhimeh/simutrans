@@ -3548,6 +3548,50 @@ void karte_t::add_attraction(gebaeude_t *gb)
 }
 
 
+void karte_t::close_old_landmarks()
+{
+	if(  settings.is_no_retire_landmark()  ) {
+		return;
+	}
+	const uint16 timeline_month = get_timeline_year_month(); // 0 if timeline is disabled
+	if(  timeline_month == 0  ) {
+		return;
+	}
+
+	// first collect: removing a building changes the attraction list
+	vector_tpl<gebaeude_t*> closed_landmarks;
+	FOR(weighted_vector_tpl<gebaeude_t*>, const gb, attractions) {
+		// the list has every tile of a building: check each building only once (at its origin tile)
+		if(  gb->get_tile()->get_offset() != koord(0,0)  ) {
+			continue;
+		}
+		const building_desc_t *desc = gb->get_tile()->get_desc();
+		const uint16 retire_month = desc->get_retire_year_month();
+		if(  timeline_month <= retire_month  ) {
+			continue;
+		}
+		const uint32 latest_retire_month = retire_month + 12 * settings.get_landmark_max_years_obsolete();
+		const char *name = translator::translate( desc->get_name() );
+		const image_id img = gb->get_tile()->get_background(0, 0, 0);
+		cbuffer_t buf;
+		if(  latest_retire_month <= timeline_month  ||  simrand(latest_retire_month - timeline_month) == 0  ) {
+			closed_landmarks.append( gb );
+			buf.printf( translator::translate("Landmark %s has closed."), name );
+			get_message()->add_message( (const char *)buf, gb->get_pos().get_2d(), message_t::warnings, CITY_KI, img );
+		}
+		else {
+			buf.printf( translator::translate("Landmark %s is retired! Close soon!"), name );
+			get_message()->add_message( (const char *)buf, gb->get_pos().get_2d(), message_t::city, CITY_KI, img );
+		}
+	}
+
+	// then remove (this also removes them from the attraction list and the cities)
+	FOR(vector_tpl<gebaeude_t*>, const gb, closed_landmarks) {
+		hausbauer_t::remove( get_public_player(), gb );
+	}
+}
+
+
 void karte_t::remove_attraction(gebaeude_t *gb)
 {
 	assert(gb != NULL);
@@ -3987,6 +4031,8 @@ void karte_t::new_month()
 		}
 	}
 	INT_CHECK("simworld 1278");
+
+	close_old_landmarks();
 
 
 //	DBG_MESSAGE("karte_t::new_month()","cities");

@@ -1092,6 +1092,10 @@ void gebaeude_t::info(cbuffer_t & buf) const
 		if (h.get_retire_year_month() != DEFAULT_RETIRE_DATE * 12) {
 			buf.printf("%s%u", translator::translate("\nBauzeit bis"), h.get_retire_year_month() / 12);
 		}
+		if(  h.is_attraction()  &&  !welt->get_settings().is_no_retire_landmark()  &&  welt->get_timeline_year_month() > h.get_retire_year_month()  ) {
+			buf.append("\n\n");
+			buf.append(translator::translate("** This Landmark Will Close Soon! **"));
+		}
 
 		buf.append("\n");
 		if(get_owner()==NULL) {

@@ -765,6 +765,12 @@ public:
 	 */
 	vector_tpl<fabrik_t*> closed_factories_this_month;
 
+	/**
+	 * close landmarks (tourist attractions) because too old (like close_old_factory)
+	 * called once a month; does nothing when no_retire_landmark is set
+	 */
+	void close_old_landmarks();
+
 	/// cache the current maximum and minimum height on the map
 	sint8 max_height, min_height;
 
