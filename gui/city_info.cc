@@ -199,6 +199,8 @@ void city_info_t::init()
 		add_component(&lb_border);
 		add_component(&lb_unemployed);
 		add_component(&lb_homeless);
+		add_component(&lb_transit_wellness);
+		add_component(&lb_road_wellness);
 
 		// add "allow city growth" button below city info
 		allow_growth.init( button_t::square_state, "Allow city growth");
@@ -462,6 +464,28 @@ void city_info_t::update_labels()
 
 	lb_unemployed.buf().printf("%s: %d", translator::translate("Unemployed"), c->get_unemployed()); lb_unemployed.update();
 	lb_homeless.buf().printf("%s: %d", translator::translate("Homeless"), c->get_homeless());       lb_homeless.update();
+
+	// transport network wellness (last month)
+	const stadt_t::wellness_t &w = c->get_wellness();
+	lb_transit_wellness.buf().printf( "%s: %d%% %s, %d%% %s, %.2f %s, %d%% %s",
+		translator::translate("Transit"),
+		w.served_percent, translator::translate("served"),
+		w.unhappy_percent, translator::translate("unhappy"),
+		w.transfers_x100 / 100.0, translator::translate("transfers/trip"),
+		w.crowded_percent, translator::translate("crowded") );
+	lb_transit_wellness.update();
+	if(  welt->get_settings().is_no_consider_citycar()  ) {
+		lb_road_wellness.buf().clear();
+	}
+	else {
+		lb_road_wellness.buf().printf( "%s: %d%% %s, %d%% %s, %d km/h, %.2f %s",
+			translator::translate("Road"),
+			w.road_reachable_percent, translator::translate("towns reachable"),
+			w.road_density_percent, translator::translate("density"),
+			w.road_avg_speed,
+			w.road_traffic_x100 / 100.0, translator::translate("vehicles/tile") );
+	}
+	lb_road_wellness.update();
 
 	if (  welt->get_active_player()->is_public_service()  ) {
 		highlight.set_text("Make building belong to");

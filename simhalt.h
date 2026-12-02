@@ -650,7 +650,22 @@ public:
 	 *                   route weight so that nearby stops are preferred over distant ones.
 	 *                   The destination walking cost is derived from ware.get_zielpos() internally.
 	 */
-	static int search_route( const halthandle_t *const start_halts, const uint32 start_halt_count, const bool no_routing_over_overcrowding, ware_t &ware, ware_t *const return_ware=NULL, const koord start_pos=koord::invalid );
+	/**
+	 * Details of the route found by search_route() (only filled when requested).
+	 * weight is in routing weight units: ticks with time based routing, otherwise the usual routing weight.
+	 */
+	struct route_info_t
+	{
+		bool valid;       // a route was found (ROUTE_OK or ROUTE_OVERCROWDED with a route, or ROUTE_WALK)
+		bool time_based;  // weight is a journey time in ticks
+		uint32 weight;    // total weight of the route (including walking costs)
+		uint16 legs;      // number of rides (0 for ROUTE_WALK); transfers = legs-1
+		bool crowded;     // the start halt, a transfer halt or the end halt is overcrowded
+
+		route_info_t() : valid(false), time_based(false), weight(0), legs(0), crowded(false) {}
+	};
+
+	static int search_route( const halthandle_t *const start_halts, const uint32 start_halt_count, const bool no_routing_over_overcrowding, ware_t &ware, ware_t *const return_ware=NULL, const koord start_pos=koord::invalid, route_info_t *const route_info=NULL );
 
 
 	/**

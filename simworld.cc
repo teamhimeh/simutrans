@@ -39,6 +39,7 @@
 #include "simtool-scripted.h"
 #include "gui/simwin.h"
 #include "simworld.h"
+#include "tpl/ptrhashtable_tpl.h"
 #include "sys/simsys.h"
 
 #include "tpl/vector_tpl.h"
@@ -3592,6 +3593,92 @@ void karte_t::close_old_landmarks()
 }
 
 
+void karte_t::update_road_networks()
+{
+	// visited marks: a bitmap for the ground level, a hashtable for bridges and tunnels
+	const uint32 map_tiles = (uint32)get_size().x * (uint32)get_size().y;
+	vector_tpl<uint32> visited( (map_tiles + 31) / 32 );
+	for(  uint32 i = 0;  i < (map_tiles + 31) / 32;  i++  ) {
+		visited.append( 0 );
+	}
+	// townhall road tiles, to find the towns reached by a search
+	vector_tpl<uint32> townhall_marks( (map_tiles + 31) / 32 );
+	for(  uint32 i = 0;  i < (map_tiles + 31) / 32;  i++  ) {
+		townhall_marks.append( 0 );
+	}
+	ptrhashtable_tpl<grund_t *, uint8> visited_above_below;
+
+	auto tile_index = [&]( const koord k ) -> uint32 { return (uint32)k.y * (uint32)get_size().x + (uint32)k.x; };
+	auto is_visited = [&]( grund_t *gr ) -> bool {
+		if(  gr->ist_karten_boden()  ) {
+			const uint32 i = tile_index( gr->get_pos().get_2d() );
+			return ( visited[i >> 5] >> (i & 31) ) & 1;
+		}
+		return visited_above_below.get( gr ) != 0;
+	};
+	auto set_visited = [&]( grund_t *gr ) {
+		if(  gr->ist_karten_boden()  ) {
+			const uint32 i = tile_index( gr->get_pos().get_2d() );
+			visited[i >> 5] |= 1u << (i & 31);
+		}
+		else {
+			visited_above_below.set( gr, 1 );
+		}
+	};
+
+	FOR(weighted_vector_tpl<stadt_t*>, const c, stadt) {
+		c->set_road_network( 0 );
+		const koord k = c->get_townhall_road();
+		if(  is_within_limits( k )  ) {
+			const uint32 i = tile_index( k );
+			townhall_marks[i >> 5] |= 1u << (i & 31);
+		}
+	}
+
+	uint16 next_id = 1;
+	vector_tpl<grund_t *> open( 1024 );
+	FOR(weighted_vector_tpl<stadt_t*>, const start_city, stadt) {
+		if(  start_city->get_wellness().road_network != 0  ) {
+			// already reached from another town
+			continue;
+		}
+		grund_t *start = lookup_kartenboden( start_city->get_townhall_road() );
+		if(  start == NULL  ||  !start->hat_weg( road_wt )  ||  is_visited( start )  ) {
+			continue;
+		}
+		const uint16 id = next_id;
+		next_id = next_id < 0xFFFF ? next_id + 1 : 0xFFFF;
+
+		// flood fill this road network
+		open.clear();
+		open.append( start );
+		set_visited( start );
+		while(  !open.empty()  ) {
+			grund_t *gr = open.pop_back();
+			if(  gr->ist_karten_boden()  ) {
+				const koord k = gr->get_pos().get_2d();
+				const uint32 i = tile_index( k );
+				if(  ( townhall_marks[i >> 5] >> (i & 31) ) & 1  ) {
+					// one or more towns have their townhall road here
+					FOR(weighted_vector_tpl<stadt_t*>, const c, stadt) {
+						if(  c->get_townhall_road() == k  ) {
+							c->set_road_network( id );
+						}
+					}
+				}
+			}
+			for(  int r = 0;  r < 4;  r++  ) {
+				grund_t *to;
+				if(  gr->get_neighbour( to, road_wt, ribi_t::nesw[r] )  &&  !is_visited( to )  ) {
+					set_visited( to );
+					open.append( to );
+				}
+			}
+		}
+	}
+}
+
+
 void karte_t::remove_attraction(gebaeude_t *gb)
 {
 	assert(gb != NULL);
@@ -4033,6 +4120,10 @@ void karte_t::new_month()
 	INT_CHECK("simworld 1278");
 
 	close_old_landmarks();
+
+	if(  !settings.is_no_consider_citycar()  ) {
+		update_road_networks();
+	}
 
 
 //	DBG_MESSAGE("karte_t::new_month()","cities");

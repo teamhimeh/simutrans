@@ -2441,8 +2441,11 @@ uint16 haltestelle_t::last_search_ware_catg_idx = goods_manager_t::INVALID_GOODS
  * if USE_ROUTE_SLIST_TPL is defined, the list template will be used.
  * However, this is about 50% slower.
  */
-int haltestelle_t::search_route( const halthandle_t *const start_halts, const uint32 start_halt_count, const bool no_routing_over_overcrowding, ware_t &ware, ware_t *const return_ware, const koord start_pos )
+int haltestelle_t::search_route( const halthandle_t *const start_halts, const uint32 start_halt_count, const bool no_routing_over_overcrowding, ware_t &ware, ware_t *const return_ware, const koord start_pos, route_info_t *const route_info )
 {
+	if(  route_info  ) {
+		*route_info = route_info_t();
+	}
 	const uint16 ware_catg_idx = ware.get_desc()->get_catg_index();
 	const uint16 ware_idx = ware.get_desc()->get_index();
 
@@ -2495,6 +2498,9 @@ int haltestelle_t::search_route( const halthandle_t *const start_halts, const ui
 						if(  return_ware  ) {
 							return_ware->set_ziel( start_halts[s] );
 							ware.clear_transit_halts();
+						}
+						if(  route_info  ) {
+							route_info->valid = true;
 						}
 						return ROUTE_WALK;
 					}
@@ -2665,6 +2671,19 @@ int haltestelle_t::search_route( const halthandle_t *const start_halts, const ui
 				// return ware's destination halt is the start halt of the forward trip
 				assert( halt_data[ first_transfer_halt.get_id() ].transfer.get_id() );
 				return_ware->set_ziel( halt_data[ first_transfer_halt.get_id() ].transfer );
+			}
+			if(  route_info  ) {
+				route_info->valid      = true;
+				route_info->time_based = welt->get_settings().get_time_based_routing_enabled(ware_catg_idx);
+				route_info->weight     = current_halt_data.best_weight;
+				route_info->legs       = (uint16)current_halt_data.depth;
+				// start halt, transfer halts and end halt
+				const halthandle_t start_halt = halt_data[ first_transfer_halt.get_id() ].transfer;
+				bool crowded = start_halt.is_bound()  &&  start_halt->is_overcrowded( ware_idx );
+				FOR(vector_tpl<halthandle_t>, const& th, transit_halts) {
+					crowded |= th.is_bound()  &&  th->is_overcrowded( ware_idx );
+				}
+				route_info->crowded = crowded;
 			}
 			return current_halt_data.overcrowded ? ROUTE_OVERCROWDED : ROUTE_OK;
 		}

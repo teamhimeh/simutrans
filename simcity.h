@@ -587,6 +587,63 @@ public:
 	inline koord get_pos() const {return pos;}
 	inline koord get_townhall_road() const {return townhall_road;}
 
+	/**
+	 * Transport network wellness statistics (OTRP v65).
+	 * Measured for passengers only; used by the car share and town decline functions.
+	 */
+	struct wellness_t
+	{
+		// accumulated during the current month [passengers]
+		uint32 acc_total;      // all generated passengers
+		uint32 acc_routed;     // with a public transport route (incl. overcrowded routes)
+		uint32 acc_walked;     // destination within walking distance
+		uint32 acc_unhappy;    // overcrowded start or route
+		uint32 acc_noroute;    // no stop or no route
+		uint64 acc_cost;       // sum of pax * route weight * 16 / distance (routed only)
+		uint32 acc_transfers;  // sum of pax * transfers (routed only)
+		uint32 acc_crowded;    // routed passengers passing an overcrowded stop
+
+		// results of the last month
+		sint32 served_percent;      // (routed + walked) / total
+		sint32 unhappy_percent;     // unhappy / total
+		sint32 cost_per_tile;       // average route weight per tile of distance * 16
+		sint32 transfers_x100;      // average transfers per routed passenger * 100
+		sint32 crowded_percent;     // crowded / routed
+
+		// exponential moving averages over about 12 months [per mille], -1 = no data yet
+		sint32 served_ema;
+		sint32 unhappy_ema;
+
+		// road network (updated monthly when the car share is enabled)
+		uint16 road_network;        // road network id of the townhall road, 0 = none
+		uint32 road_tiles;          // road tiles inside the town borders
+		sint32 road_density_percent;// road tiles / town area
+		sint32 road_avg_speed;      // average speed limit [km/h]
+		sint32 road_traffic_x100;   // average vehicles per road tile and month * 100
+		sint32 road_reachable_percent; // weight of destination towns reachable by road
+
+		wellness_t() { clear(); }
+		void clear();
+		void new_month();           // accumulated values -> results
+		void rdwr(loadsave_t *file);
+	};
+
+private:
+	wellness_t wellness;
+
+	// count passengers for the wellness statistics
+	// route_result is a haltestelle_t route result, or -1 when there was no usable start stop
+	// (overcrowded_start: a start stop exists but it is overcrowded)
+	void book_wellness( int route_result, bool overcrowded_start, uint32 pax, koord origin, koord dest, uint32 weight, uint16 legs, bool crowded );
+
+public:
+	const wellness_t &get_wellness() const { return wellness; }
+	void set_road_network( uint16 id ) { wellness.road_network = id; }
+
+	// road statistics inside the town borders and the reachable share of destination towns
+	// (call after karte_t::update_road_networks() and recalc_target_cities())
+	void update_road_statistics();
+
 	inline koord get_linksoben() const { return lo;}
 	inline koord get_rechtsunten() const { return ur;}
 

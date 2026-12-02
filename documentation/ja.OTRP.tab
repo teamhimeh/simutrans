@@ -1316,3 +1316,19 @@ decline_grace_years
 都市の衰退猶予期間[年]
 decline_min_population
 衰退時の最小人口
+Transit
+公共交通
+served
+利用
+unhappy
+不満
+crowded
+混雑経路
+towns reachable
+道路到達可能
+density
+道路密度
+vehicles/tile
+台/マス
+transfers/trip
+乗換回数/人

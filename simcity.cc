@@ -1378,6 +1378,9 @@ void stadt_t::rdwr(loadsave_t* file)
 		next_growth_step = 0;
 	}
 
+	// transport network wellness statistics
+	wellness.rdwr( file );
+
 	if(file->is_loading()) {
 		// Due to some bugs in the special buildings/town hall
 		// placement code, li,re,ob,un could've gotten irregular values
@@ -1745,6 +1748,7 @@ void stadt_t::new_month( bool recalc_destinations )
 
 	city_growth_monthly(0);
 	roll_history();
+	wellness.new_month();
 	target_factories_pax.new_month();
 	target_factories_mail.new_month();
 
@@ -1753,6 +1757,9 @@ void stadt_t::new_month( bool recalc_destinations )
 	target_factories_pax.recalc_generation_ratio( factory_worker_percentage, *city_history_month, MAX_CITY_HISTORY, HIST_PAS_GENERATED);
 	target_factories_mail.recalc_generation_ratio( factory_worker_percentage, *city_history_month, MAX_CITY_HISTORY, HIST_MAIL_GENERATED);
 	recalc_target_cities();
+	if(  !welt->get_settings().is_no_consider_citycar()  ) {
+		update_road_statistics();
+	}
 
 	// center has moved => change attraction weights
 	if(  recalc_destinations  ||  last_center != get_center()  ) {
@@ -1910,6 +1917,169 @@ void stadt_t::step_grow_city( bool new_town )
 }
 
 
+void stadt_t::wellness_t::clear()
+{
+	acc_total = acc_routed = acc_walked = acc_unhappy = acc_noroute = 0;
+	acc_cost = 0;
+	acc_transfers = acc_crowded = 0;
+	served_percent = unhappy_percent = 0;
+	cost_per_tile = transfers_x100 = crowded_percent = 0;
+	served_ema = unhappy_ema = -1;
+	road_network = 0;
+	road_tiles = 0;
+	road_density_percent = road_avg_speed = road_traffic_x100 = road_reachable_percent = 0;
+}
+
+
+void stadt_t::wellness_t::new_month()
+{
+	if(  acc_total > 0  ) {
+		served_percent  = (sint32)( ( (uint64)(acc_routed + acc_walked) * 100 ) / acc_total );
+		unhappy_percent = (sint32)( ( (uint64)acc_unhappy * 100 ) / acc_total );
+		const sint32 served_pm  = (sint32)( ( (uint64)(acc_routed + acc_walked) * 1000 ) / acc_total );
+		const sint32 unhappy_pm = (sint32)( ( (uint64)acc_unhappy * 1000 ) / acc_total );
+		// moving average over about 12 months
+		served_ema  = served_ema  < 0 ? served_pm  : ( served_ema  * 11 + served_pm  + 6 ) / 12;
+		unhappy_ema = unhappy_ema < 0 ? unhappy_pm : ( unhappy_ema * 11 + unhappy_pm + 6 ) / 12;
+	}
+	else {
+		served_percent = unhappy_percent = 0;
+	}
+	if(  acc_routed > 0  ) {
+		const uint64 cost = acc_cost / acc_routed;
+		cost_per_tile   = (sint32)( cost < 0x7FFFFFFFull ? cost : 0x7FFFFFFFull );
+		transfers_x100  = (sint32)( ( (uint64)acc_transfers * 100 ) / acc_routed );
+		crowded_percent = (sint32)( ( (uint64)acc_crowded * 100 ) / acc_routed );
+	}
+	else {
+		cost_per_tile = transfers_x100 = crowded_percent = 0;
+	}
+	acc_total = acc_routed = acc_walked = acc_unhappy = acc_noroute = 0;
+	acc_cost = 0;
+	acc_transfers = acc_crowded = 0;
+}
+
+
+void stadt_t::wellness_t::rdwr(loadsave_t *file)
+{
+	if(  file->get_OTRP_version() >= 65  ) {
+		file->rdwr_long( acc_total );
+		file->rdwr_long( acc_routed );
+		file->rdwr_long( acc_walked );
+		file->rdwr_long( acc_unhappy );
+		file->rdwr_long( acc_noroute );
+		sint64 cost = (sint64)acc_cost;
+		file->rdwr_longlong( cost );
+		acc_cost = (uint64)cost;
+		file->rdwr_long( acc_transfers );
+		file->rdwr_long( acc_crowded );
+		file->rdwr_long( served_percent );
+		file->rdwr_long( unhappy_percent );
+		file->rdwr_long( cost_per_tile );
+		file->rdwr_long( transfers_x100 );
+		file->rdwr_long( crowded_percent );
+		file->rdwr_long( served_ema );
+		file->rdwr_long( unhappy_ema );
+		file->rdwr_short( road_network );
+		file->rdwr_long( road_tiles );
+		file->rdwr_long( road_density_percent );
+		file->rdwr_long( road_avg_speed );
+		file->rdwr_long( road_traffic_x100 );
+		file->rdwr_long( road_reachable_percent );
+	}
+	else if(  file->is_loading()  ) {
+		clear();
+	}
+}
+
+
+void stadt_t::book_wellness( int route_result, bool overcrowded_start, uint32 pax, koord origin, koord dest, uint32 weight, uint16 legs, bool crowded )
+{
+	wellness.acc_total += pax;
+	switch(  route_result  ) {
+		case haltestelle_t::ROUTE_OK:
+		case haltestelle_t::ROUTE_OVERCROWDED:
+			if(  legs > 0  ) {
+				// a route was found (it may pass an overcrowded stop)
+				wellness.acc_routed += pax;
+				const uint32 dist = max( shortest_distance( origin, dest ), 1u );
+				wellness.acc_cost += ( (uint64)weight * 16 / dist ) * pax;
+				wellness.acc_transfers += (uint32)(legs - 1) * pax;
+				if(  crowded  ||  route_result == haltestelle_t::ROUTE_OVERCROWDED  ) {
+					wellness.acc_crowded += pax;
+				}
+				if(  route_result == haltestelle_t::ROUTE_OVERCROWDED  ) {
+					wellness.acc_unhappy += pax;
+				}
+			}
+			else {
+				// every route is overcrowded
+				wellness.acc_unhappy += pax;
+			}
+			break;
+		case haltestelle_t::ROUTE_WALK:
+			wellness.acc_walked += pax;
+			break;
+		case haltestelle_t::NO_ROUTE:
+			wellness.acc_noroute += pax;
+			break;
+		default:
+			// no usable start stop
+			if(  overcrowded_start  ) {
+				wellness.acc_unhappy += pax;
+			}
+			else {
+				wellness.acc_noroute += pax;
+			}
+			break;
+	}
+}
+
+
+void stadt_t::update_road_statistics()
+{
+	// roads inside the town borders
+	uint32 tiles = 0;
+	uint64 speed_sum = 0;
+	uint64 traffic_sum = 0;
+	for(  sint16 y = lo.y;  y <= ur.y;  y++  ) {
+		for(  sint16 x = lo.x;  x <= ur.x;  x++  ) {
+			const grund_t *gr = welt->lookup_kartenboden( koord(x, y) );
+			if(  gr == NULL  ) {
+				continue;
+			}
+			if(  const weg_t *w = gr->get_weg( road_wt )  ) {
+				tiles++;
+				speed_sum += w->get_max_speed();
+				traffic_sum += (uint32)max( w->get_statistics( WAY_STAT_CONVOIS ), 0 );
+			}
+		}
+	}
+	const uint32 area = (uint32)( (ur.x - lo.x + 1) * (ur.y - lo.y + 1) );
+	wellness.road_tiles = tiles;
+	wellness.road_density_percent = area > 0 ? (sint32)( (uint64)tiles * 100 / area ) : 0;
+	wellness.road_avg_speed = tiles > 0 ? (sint32)( speed_sum / tiles ) : 0;
+	wellness.road_traffic_x100 = tiles > 0 ? (sint32)( traffic_sum * 100 / tiles ) : 0;
+
+	// share of the destination towns (by weight) reachable by road
+	uint64 sum_weight = 0, reachable_weight = 0;
+	for(  uint32 i = 0;  i < target_cities.get_count();  i++  ) {
+		const stadt_t *c = target_cities[i];
+		if(  c == this  ) {
+			continue;
+		}
+		// the list stores cumulative weights
+		const uint32 next = ( i + 1 < target_cities.get_count() ) ? target_cities.weight_at(i + 1) : target_cities.get_sum_weight();
+		const uint32 w = next - target_cities.weight_at(i);
+		sum_weight += w;
+		if(  wellness.road_network != 0  &&  c->wellness.road_network == wellness.road_network  ) {
+			reachable_weight += w;
+		}
+	}
+	wellness.road_reachable_percent = sum_weight > 0 ? (sint32)( reachable_weight * 100 / sum_weight ) : 100;
+}
+
+
 /* this creates passengers and mail for everything is is therefore one of the CPU hogs of the machine
  * think trice, before applying optimisation here ...
  */
@@ -1994,8 +2164,12 @@ void stadt_t::step_passagiere()
 			ware_t return_pax(wtyp);
 
 			// now, finally search a route; this consumes most of the time
-			int const route_result = haltestelle_t::search_route( &start_halts[0], start_halts.get_count(), welt->get_settings().is_no_routing_over_overcrowding(), pax, &return_pax, origin_pos);
+			haltestelle_t::route_info_t route_info;
+			int const route_result = haltestelle_t::search_route( &start_halts[0], start_halts.get_count(), welt->get_settings().is_no_routing_over_overcrowding(), pax, &return_pax, origin_pos, ispass ? &route_info : NULL );
 			halthandle_t start_halt = return_pax.get_ziel();
+			if(  ispass  ) {
+				book_wellness( route_result, false, pax_left_to_do, origin_pos, dest_pos, route_info.valid ? route_info.weight : 0, route_info.valid ? route_info.legs : 0, route_info.crowded );
+			}
 			if(  route_result==haltestelle_t::ROUTE_OK  ) {
 				// so we have happy traveling passengers
 				start_halt->starte_mit_route(pax);
@@ -2175,6 +2349,9 @@ void stadt_t::step_passagiere()
 		factory_entry_t *factory_entry = NULL;
 		stadt_t *dest_city = NULL;
 		const koord ziel = find_destination(target_factories, city_history_month[0][history_type + HIST_OFFSET_GENERATED], &will_return, factory_entry, dest_city);
+		if(  ispass  ) {
+			book_wellness( -1, is_there_any_stop, num_pax, origin_pos, ziel, 0, 0, false );
+		}
 		if(  factory_entry  ) {
 			// consider at most 1 packet's amount as factory-going
 			sint32 amount = min(PACKET_SIZE, num_pax);
