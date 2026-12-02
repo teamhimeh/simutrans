@@ -624,9 +624,15 @@ public:
 		sint32 road_traffic_x100;   // average vehicles per road tile and month * 100
 		sint32 road_reachable_percent; // weight of destination towns reachable by road
 
+		// town decline
+		sint32 founded_month;       // month of foundation, -1 = unknown (old town)
+		sint32 job_loss_pool;       // citizens still to lose because of closed factories
+		sint32 job_loss_per_month;  // citizens lost per month from the pool
+
 		wellness_t() { clear(); }
 		void clear();
-		void new_month();           // accumulated values -> results
+		// accumulated values -> results; car_credit [%] counts car trips as served in served_ema
+		void new_month( sint32 car_credit );
 		void rdwr(loadsave_t *file);
 	};
 
@@ -641,8 +647,18 @@ private:
 	// number of passengers (of pax) who travel by private car instead (uses simrand)
 	uint32 calc_car_pax( uint32 pax, bool has_route, uint32 journey_time, uint16 legs, bool crowded, koord origin, koord dest, const stadt_t *dest_city ) const;
 
+	// town decline (OTRP v65)
+	// decline in growth units (CITYGROWTH_PER_CITIZEN based) for one growth step, before month length scaling
+	sint64 calc_decline_growth( sint32 weight_factor ) const;
+	// lose citizens; downgrade buildings when there are too many homes and jobs
+	void shrink_city( sint64 citizens );
+	// downgrade (or remove) one city building; false if no building was changed
+	bool downgrade_city_building();
+
 public:
 	const wellness_t &get_wellness() const { return wellness; }
+	// a factory of this town closed: lose citizens over the next months
+	void add_job_loss( sint32 citizens );
 	void set_road_network( uint16 id ) { wellness.road_network = id; }
 
 	// road statistics inside the town borders and the reachable share of destination towns

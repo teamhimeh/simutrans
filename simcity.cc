@@ -1069,6 +1069,8 @@ stadt_t::stadt_t(player_t* player, koord pos, sint32 citizens) :
 {
 	assert(welt->is_within_limits(pos));
 
+	wellness.founded_month = welt->get_current_month();
+
 	step_count = 0;
 	pax_destinations_new_change = 0;
 	next_step = 0;
@@ -1750,7 +1752,15 @@ void stadt_t::new_month( bool recalc_destinations )
 
 	city_growth_monthly(0);
 	roll_history();
-	wellness.new_month();
+	const settings_t &s = welt->get_settings();
+	wellness.new_month( s.is_no_consider_citycar() ? 0 : s.get_car_growth_credit() );
+
+	// citizens leave because factories closed
+	if(  !s.is_no_city_decline()  &&  allow_citygrowth  &&  wellness.job_loss_pool > 0  ) {
+		const sint32 lost = min( wellness.job_loss_pool, max( wellness.job_loss_per_month, (sint32)1 ) );
+		wellness.job_loss_pool -= lost;
+		unsupplied_city_growth -= (sint64)lost * CITYGROWTH_PER_CITIZEN;
+	}
 	target_factories_pax.new_month();
 	target_factories_mail.new_month();
 
@@ -1885,6 +1895,11 @@ void stadt_t::calc_growth()
 	// The result is that ~ the same monthly growth will occur independent of month length.
 	new_unsupplied_city_growth = welt->inverse_scale_with_month_length( new_unsupplied_city_growth );
 
+	// poor service and overcrowding make the town decline (scaled separately: no shifts of negative values)
+	if(  !welt->get_settings().is_no_city_decline()  ) {
+		new_unsupplied_city_growth -= welt->inverse_scale_with_month_length( calc_decline_growth( weight_factor ) );
+	}
+
 	// Add the computed growth to the growth accumulator.
 	// Future growth scale factors can be applied here.
 	unsupplied_city_growth += new_unsupplied_city_growth;
@@ -1901,6 +1916,12 @@ void stadt_t::step_grow_city( bool new_town )
 	const sint64 growth_steps = unsupplied_city_growth / CITYGROWTH_PER_CITIZEN;
 	if(  growth_steps > 0  ) {
 		unsupplied_city_growth %= CITYGROWTH_PER_CITIZEN;
+	}
+	else if(  growth_steps < 0  ) {
+		// declining town (only possible with no_city_decline = 0)
+		unsupplied_city_growth %= CITYGROWTH_PER_CITIZEN;
+		shrink_city( -growth_steps );
+		return;
 	}
 
 	// let city grow in steps of 1
@@ -1919,6 +1940,146 @@ void stadt_t::step_grow_city( bool new_town )
 }
 
 
+// margin of homes and jobs over citizens before a building is downgraded
+// (buildings are built when bev*2 > won+arb+100)
+static const sint32 DECLINE_MARGIN = 50;
+
+
+sint64 stadt_t::calc_decline_growth( sint32 weight_factor ) const
+{
+	const settings_t &s = welt->get_settings();
+	if(  weight_factor <= 0  ||  (sint64)get_einwohner() <= (sint64)s.get_decline_min_population()  ) {
+		return 0;
+	}
+	const sint32 month = welt->get_current_month();
+	if(  wellness.founded_month >= 0  &&  month < wellness.founded_month + s.get_decline_grace_years() * 12  ) {
+		// young town
+		return 0;
+	}
+	const sint16 year = (sint16)( month / 12 );
+
+	// service below the expected level [per mille]
+	sint64 deficit_pm = 0;
+	if(  wellness.served_ema >= 0  ) {
+		deficit_pm = (sint64)s.get_expected_service( year ) * 10 - wellness.served_ema;
+		if(  deficit_pm < 0  ) {
+			deficit_pm = 0;
+		}
+	}
+	const sint64 unhappy_pm = wellness.unhappy_ema > 0 ? wellness.unhappy_ema : 0;
+
+	// same scale as city_growth_base(): percent * 64
+	const sint64 decline_q6 = ( (sint64)s.get_decline_service_weight() * deficit_pm + (sint64)s.get_decline_crowd_weight() * unhappy_pm ) * 64 / 1000;
+	// same conversion as calc_growth()
+	return ( decline_q6 / weight_factor ) * (CITYGROWTH_PER_CITIZEN / 16);
+}
+
+
+void stadt_t::add_job_loss( sint32 citizens )
+{
+	if(  citizens <= 0  ) {
+		return;
+	}
+	wellness.job_loss_pool += citizens;
+	const sint32 months = max( (sint32)welt->get_settings().get_decline_job_loss_months(), (sint32)1 );
+	wellness.job_loss_per_month = ( wellness.job_loss_pool + months - 1 ) / months;
+}
+
+
+void stadt_t::shrink_city( sint64 citizens )
+{
+	const sint64 min_population = welt->get_settings().get_decline_min_population();
+	for(  sint64 n = 0;  n < citizens;  n++  ) {
+		if(  bev <= 1  ||  (sint64)get_einwohner() <= min_population  ) {
+			// do not decline further
+			unsupplied_city_growth = 0;
+			return;
+		}
+		bev--;
+		// too many homes and jobs: downgrade buildings straight away
+		for(  int i = 0;  i < 4  &&  bev * 2 + DECLINE_MARGIN < won + arb + 100;  i++  ) {
+			if(  !downgrade_city_building()  ) {
+				break;
+			}
+		}
+		INT_CHECK("simcity shrink");
+	}
+}
+
+
+bool stadt_t::downgrade_city_building()
+{
+	if(  buildings.empty()  ) {
+		return false;
+	}
+
+	// choose among some random buildings: prefer low level, far from the center and without a stop
+	const koord center = get_center();
+	gebaeude_t *best = NULL;
+	sint64 best_score = 0;
+	for(  int t = 0;  t < 8;  t++  ) {
+		gebaeude_t *gb = buildings[ simrand( buildings.get_count() ) ];
+		if(  !gb->is_city_building()  ) {
+			continue;
+		}
+		const building_desc_t *desc = gb->get_tile()->get_desc();
+		if(  desc->get_x() != 1  ||  desc->get_y() != 1  ) {
+			// only single tile buildings for now
+			continue;
+		}
+		if(  gb->get_owner() != NULL  &&  !gb->get_owner()->is_public_service()  ) {
+			continue;
+		}
+		const koord k = gb->get_pos().get_2d();
+		const planquadrat_t *plan = welt->access( k );
+		const bool has_stop = plan  &&  plan->get_haltlist_count() > 0;
+		const sint64 score = (sint64)koord_distance( k, center ) * 4 - (sint64)desc->get_level() * 8 + ( has_stop ? 0 : 32 );
+		if(  best == NULL  ||  score > best_score  ) {
+			best = gb;
+			best_score = score;
+		}
+	}
+	if(  best == NULL  ) {
+		return false;
+	}
+
+	const building_desc_t *old_desc = best->get_tile()->get_desc();
+	const int level = old_desc->get_level();
+	const koord k = best->get_pos().get_2d();
+	const building_desc_t *h = hausbauer_t::get_lower_city_building( old_desc->get_type(), level, welt->get_timeline_year_month(), welt->get_climate( k ), old_desc->get_clusters(), koord(1,1) );
+
+	// remove the old homes/jobs
+	switch(  old_desc->get_type()  ) {
+		case building_desc_t::city_res: won -= level * 10; break;
+		case building_desc_t::city_com: arb -= level * 20; break;
+		case building_desc_t::city_ind: arb -= level * 20; break;
+		default: break;
+	}
+
+	if(  h  ) {
+		// downgrade: exchange the building, keep the orientation if possible
+		const uint8 old_layout = best->get_tile()->get_layout();
+		const uint8 rotation = old_layout < h->get_all_layouts() ? old_layout : 0;
+		best->mark_images_dirty();
+		best->set_tile( h->get_tile( rotation, 0, 0 ), false );
+		welt->lookup_kartenboden( k )->calc_image();
+		update_gebaeude_from_stadt( best );
+		switch(  h->get_type()  ) {
+			case building_desc_t::city_res: won += h->get_level() * 10; break;
+			case building_desc_t::city_com: arb += h->get_level() * 20; break;
+			case building_desc_t::city_ind: arb += h->get_level() * 20; break;
+			default: break;
+		}
+	}
+	else {
+		// nothing smaller: the building is abandoned and removed
+		hausbauer_t::remove( welt->get_public_player(), best );
+	}
+	minimap_t::get_instance()->calc_map_pixel( k );
+	return true;
+}
+
+
 void stadt_t::wellness_t::clear()
 {
 	acc_total = acc_routed = acc_walked = acc_unhappy = acc_noroute = acc_car = 0;
@@ -1930,15 +2091,18 @@ void stadt_t::wellness_t::clear()
 	road_network = 0;
 	road_tiles = 0;
 	road_density_percent = road_avg_speed = road_traffic_x100 = road_reachable_percent = 0;
+	founded_month = -1;
+	job_loss_pool = job_loss_per_month = 0;
 }
 
 
-void stadt_t::wellness_t::new_month()
+void stadt_t::wellness_t::new_month( sint32 car_credit )
 {
 	if(  acc_total > 0  ) {
 		served_percent  = (sint32)( ( (uint64)(acc_routed + acc_walked) * 100 ) / acc_total );
 		unhappy_percent = (sint32)( ( (uint64)acc_unhappy * 100 ) / acc_total );
-		const sint32 served_pm  = (sint32)( ( (uint64)(acc_routed + acc_walked) * 1000 ) / acc_total );
+		// car trips count partly as served
+		const sint32 served_pm  = (sint32)( ( (uint64)(acc_routed + acc_walked) * 1000 + (uint64)acc_car * car_credit * 10 ) / acc_total );
 		const sint32 unhappy_pm = (sint32)( ( (uint64)acc_unhappy * 1000 ) / acc_total );
 		// moving average over about 12 months
 		car_percent     = (sint32)( ( (uint64)acc_car * 100 ) / acc_total );
@@ -1991,6 +2155,9 @@ void stadt_t::wellness_t::rdwr(loadsave_t *file)
 		file->rdwr_long( road_avg_speed );
 		file->rdwr_long( road_traffic_x100 );
 		file->rdwr_long( road_reachable_percent );
+		file->rdwr_long( founded_month );
+		file->rdwr_long( job_loss_pool );
+		file->rdwr_long( job_loss_per_month );
 	}
 	else if(  file->is_loading()  ) {
 		clear();

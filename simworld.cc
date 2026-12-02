@@ -4113,6 +4113,30 @@ void karte_t::new_month()
 	{
 		if(fab_list.is_contained(fab))
 		{
+			if(  !settings.is_no_city_decline()  ) {
+				// the workers of this factory leave their towns (split like the passenger demand)
+				const factory_desc_t *fdesc = fab->get_desc();
+				const sint64 workers = ( fdesc->get_pax_demand()==65535 ? fdesc->get_pax_level() : fdesc->get_pax_demand() );
+				sint64 total_demand = 0;
+				FOR(vector_tpl<stadt_t*>, const c, fab->get_target_cities()) {
+					FOR(vector_tpl<stadt_t::factory_entry_t>, const& e, c->access_target_factories_for_pax().get_entries()) {
+						if(  e.factory == fab  ) {
+							total_demand += e.demand;
+						}
+					}
+				}
+				FOR(vector_tpl<stadt_t*>, const c, fab->get_target_cities()) {
+					sint64 city_demand = 0;
+					FOR(vector_tpl<stadt_t::factory_entry_t>, const& e, c->access_target_factories_for_pax().get_entries()) {
+						if(  e.factory == fab  ) {
+							city_demand += e.demand;
+						}
+					}
+					const sint64 share = total_demand > 0 ? workers * city_demand / total_demand : workers / (sint64)fab->get_target_cities().get_count();
+					c->add_job_loss( (sint32)( share * settings.get_decline_job_loss_factor() / 100 ) );
+				}
+			}
+
 			gebaeude_t* gb = lookup_kartenboden( fab->get_pos().get_2d() )->find<gebaeude_t>();
 			hausbauer_t::remove(get_public_player(), gb);
 		}

@@ -1557,6 +1557,58 @@ static const building_desc_t* get_city_building_from_list(const vector_tpl<const
 }
 
 
+const building_desc_t* hausbauer_t::get_lower_city_building(building_desc_t::btype type, int below_level, uint16 time, climate cl, uint32 clusters, koord size)
+{
+	const vector_tpl<const building_desc_t*> *list;
+	switch(  type  ) {
+		case building_desc_t::city_res: list = &city_residential; break;
+		case building_desc_t::city_com: list = &city_commercial;  break;
+		case building_desc_t::city_ind: list = &city_industry;    break;
+		default: return NULL;
+	}
+
+	// the lists are sorted by level: find the highest suitable level below below_level
+	weighted_vector_tpl<const building_desc_t *> selections(16);
+	int found_level = -1;
+	FOR(vector_tpl<building_desc_t const*>, const desc, *list) {
+		const int thislevel = desc->get_level();
+		if(  thislevel >= below_level  ) {
+			break;
+		}
+		if(  !(desc->is_allowed_climate(cl)  ||  cl==MAX_CLIMATES)  ||  desc->get_distribution_weight() == 0  ||  !desc->is_available(time)  ) {
+			continue;
+		}
+		const bool fits = ( desc->get_x() == size.x  &&  desc->get_y() == size.y )  ||  ( desc->get_x() == size.y  &&  desc->get_y() == size.x );
+		if(  !fits  ) {
+			continue;
+		}
+		if(  thislevel > found_level  ) {
+			// a higher level than before: forget the lower ones
+			selections.clear();
+			found_level = thislevel;
+		}
+		int chance = desc->get_distribution_weight();
+		if(  clusters  ) {
+			if(  desc->get_clusters() & clusters  ) {
+				chance *= stadt_t::get_cluster_factor();
+			}
+			else {
+				chance /= stadt_t::get_cluster_factor();
+			}
+		}
+		selections.append( desc, max( chance, 1 ) );
+	}
+
+	if(  selections.empty()  ) {
+		return NULL;
+	}
+	if(  selections.get_count() == 1  ) {
+		return selections.front();
+	}
+	return pick_any_weighted(selections);
+}
+
+
 const building_desc_t* hausbauer_t::get_commercial(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude )
 {
 	return get_city_building_from_list(city_commercial, level, time, cl, clusters, minsize, maxsize, exclude );
