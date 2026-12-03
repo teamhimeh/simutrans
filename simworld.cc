@@ -4839,7 +4839,39 @@ grund_t *karte_t::lookup_no_dummy(const koord3d &pos) const
 }
 
 
-bool karte_t::square_is_free(koord k, sint16 w, sint16 h, int *last_y, climate_bits cl, const building_desc_t *desc) const
+bool karte_t::is_building_clearance_ok(koord k, sint16 w, sint16 h, const building_desc_t *desc, bool ignore_clearance) const
+{
+	// the floor of the building is at the highest corner of all tiles
+	int floor_z = -128;
+	koord kk;
+	for(  kk.y = k.y;  kk.y < k.y+h;  kk.y++  ) {
+		for(  kk.x = k.x;  kk.x < k.x+w;  kk.x++  ) {
+			const grund_t *gr = is_within_limits(kk) ? lookup_kartenboden(kk) : NULL;
+			if(  gr == NULL  ) {
+				return false;
+			}
+			floor_z = max( floor_z, (int)gr->get_hoehe() + slope_t::max_diff(gr->get_grund_hang()) );
+		}
+	}
+	// the ground below the floor is always blocked; above the floor the clearance of the way builder is used
+	const int clearance = (desc  &&  !ignore_clearance) ? desc->get_height_clearance() : 0;
+	const int top_z = min( 127, floor_z + max(clearance-1, 0) );
+
+	for(  kk.y = k.y;  kk.y < k.y+h;  kk.y++  ) {
+		for(  kk.x = k.x;  kk.x < k.x+w;  kk.x++  ) {
+			const grund_t *gr = lookup_kartenboden(kk);
+			for(  int z = gr->get_hoehe()+1;  z <= top_z;  z++  ) {
+				if(  lookup_no_dummy( koord3d(kk, (sint8)z) ) != NULL  ) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
+
+bool karte_t::square_is_free(koord k, sint16 w, sint16 h, int *last_y, climate_bits cl, const building_desc_t *desc, bool ignore_clearance) const
 {
 	if(k.x < 0  ||  k.y < 0  ||  k.x+w > get_size().x || k.y+h > get_size().y) {
 		return false;
@@ -4869,23 +4901,22 @@ bool karte_t::square_is_free(koord k, sint16 w, sint16 h, int *last_y, climate_b
 					test_climate = water_climate;
 				}
 			}
-			// is there an elevated way/bridge above that this building would be too tall to fit under?
-			bool blocked_above = false;
-			if(  desc  &&  desc->get_height_clearance() > 0  ) {
-				for(  uint8 z = 1;  z <= desc->get_height_clearance()  &&  !blocked_above;  z++  ) {
-					blocked_above = lookup_no_dummy( gr->get_pos() + koord3d(0,0,z) ) != NULL;
-				}
-			}
 
 			if( (platz_max_h != max_height  &&  platz_base_h != gr->get_hoehe())  ||  !gr->ist_natur()  ||  gr->kann_alle_obj_entfernen(NULL) != NULL  ||
-			     (cl & (1 << test_climate)) == 0  ||  ( slope && (lookup_no_dummy( gr->get_pos()+koord3d(0,0,1) ) ||
-			     (slope_t::max_diff(slope)==2 && lookup_no_dummy( gr->get_pos()+koord3d(0,0,2) )) ))  ||  blocked_above  ) {
+			     (cl & (1 << test_climate)) == 0  ) {
 				if(  last_y  ) {
 					*last_y = k_check.y;
 				}
 				return false;
 			}
 		}
+	}
+	// elevated ways, bridges: checked for the whole area, since the floor is at the highest corner of all tiles
+	if(  !is_building_clearance_ok(k, w, h, desc, ignore_clearance)  ) {
+		if(  last_y  ) {
+			*last_y = k.y; // no rows can be skipped
+		}
+		return false;
 	}
 	return true;
 }

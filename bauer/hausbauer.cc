@@ -764,6 +764,11 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 				}
 			}
 		}
+		// never build through grounds of bridges or elevated ways (the clearance above is checked by the callers)
+		if (!welt->is_building_clearance_ok(pos, dim.x, dim.y, desc, true)) {
+			dbg->error("hausbauer_t::build", "ground in the way at (%s)", pos.get_str());
+			return NULL;
+		}
 		// now build it
 		vector_tpl<const building_desc_t*>ex;
 		return city->build_city_house(koord3d(pos, base_height), desc, layout, 0, &ex);
@@ -792,6 +797,13 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 		base_h = gr->get_hoehe() + +slope_t::max_diff( gr->get_grund_hang() );
 
 	}
+	// never build through grounds of bridges or elevated ways; the clearance above the floor is checked by the callers
+	// (factories cannot fail here, their place is checked before)
+	if(  !desc->is_factory()  &&  desc->get_type() != building_desc_t::dock  &&  desc->get_type() != building_desc_t::flat_dock  &&  !welt->is_building_clearance_ok( pos, dim.x, dim.y, desc, true )  ) {
+		dbg->error( "hausbauer_t::build()", "%s: ground in the way at (%s)", desc->get_name(), pos.get_str() );
+		return NULL;
+	}
+
 	// Final check of all tiles before anything is changed: a building must never be built on ways or stops.
 	// (The ways would be kept below the foundation, i.e. the building would stand on a road.)
 	if(  desc->get_type() != building_desc_t::dock  &&  desc->get_type() != building_desc_t::flat_dock  ) {

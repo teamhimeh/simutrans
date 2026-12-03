@@ -130,7 +130,7 @@ private:
 	 * @param size Size of the building site
 	 * @param cl allowed climates
 	 */
-	static bool check_construction_site(koord pos, koord size, factory_desc_t::site_t site, bool is_factory, climate_bits cl);
+	static bool check_construction_site(koord pos, koord size, factory_desc_t::site_t site, bool is_factory, climate_bits cl, const building_desc_t *desc = NULL, bool ignore_clearance = false);
 
 	/**
 	 * Find a random site to place a factory.
