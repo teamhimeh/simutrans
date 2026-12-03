@@ -219,6 +219,8 @@ adjust_image:
 			do_register_image =
 				a.x        != b.x        ||
 				a.y        != b.y        ||
+				a.orig_y   != b.orig_y   ||
+				a.orig_w   != b.orig_w   ||
 				a.w        != b.w        ||
 				a.h        != b.h        ||
 				a.zoomable != b.zoomable ||
