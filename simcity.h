@@ -366,10 +366,13 @@ private:
 
 	void renovate_city_building(gebaeude_t *gb);
 
-#ifdef DESTINATION_CITYCARS
-	sint16 number_of_cars; // allowed number of cars to spawn per month
+	// allowed number of cars to spawn per month (only used with settings_t::use_route_for_citycars)
+	sint16 number_of_cars;
+	/**
+	 * spawns a citycar for passengers which travel from @p pos to @p target by private car
+	 * (used with settings_t::use_route_for_citycars). Uses up number_of_cars.
+	 */
 	void generate_private_cars(koord pos, koord target);
-#endif
 
 protected:
 	/**

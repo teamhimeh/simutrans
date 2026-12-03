@@ -3192,7 +3192,12 @@ bool tool_build_way_t::init( player_t *player, bool called_from_move )
 	if(  !params_parsed  ) {
 		// local tool (default_param is only the way name): use the setting of this client
 		prohibit_one_tile_way = env_t::prohibit_one_tile_way;
+		if(  !street_flag_defaulted  &&  desc  &&  desc->get_wtyp()==road_wt  &&  desc->get_styp()==type_elevated  ) {
+			// default: citycars do not choose an elevated road as their destination (can be changed by the player)
+			street_flag |= strasse_t::CITYCAR_NO_TARGET;
+		}
 	}
+	street_flag_defaulted = true;
 
 	if (  !called_from_move  &&  is_ctrl_pressed()  &&  can_use_gui()  ) {
 		create_win(new overtaking_mode_frame_t(player, this, desc->get_styp()==0||desc->get_styp()==type_tram), w_info, (ptrdiff_t)this);
@@ -7964,7 +7969,7 @@ const char *tool_add_citycar_t::work( player_t *player, koord3d pos )
 		// add citycar
 		// for debugging purpose, with shift pressed, add 100 cars!
 		for(uint8 i=0; i<(is_shift_pressed()?100:1); i++) {
-			private_car_t* vt = new private_car_t(gr, koord::invalid, default_param);
+			private_car_t* vt = new private_car_t(gr, koord3d::invalid, default_param);
 			gr->obj_add(vt);
 			welt->sync.add(vt);
 		}

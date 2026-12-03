@@ -419,6 +419,14 @@ void grund_t::rdwr(loadsave_t *file)
 							if(  ov<halt_mode  ||  ov>passing_lane_stop_only_mode  ) {
 								dbg->error( "grund_t::rdwr()", "Road %s has illegal overtaking mode %d.", get_pos().get_str(), ov );
 							}
+							if(  file->get_OTRP_version() < 65  ) {
+								// CITYCAR_NO_TARGET did not exist: apply the construction default
+								// (bridges, tunnels and elevated roads are no citycar targets)
+								const typ t = get_typ();
+								if(  t==brueckenboden  ||  t==tunnelboden  ||  t==monorailboden  ) {
+									((strasse_t*)weg)->set_citycar_no_target(true);
+								}
+							}
 						}
 						if(owner_n!=-1) {
 							weg->set_owner(welt->get_player(owner_n));

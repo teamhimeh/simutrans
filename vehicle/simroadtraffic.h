@@ -47,6 +47,9 @@ protected:
 	 */
 	road_user_t(grund_t* gr, uint16 random);
 
+	/// sets direction and the related drawing offsets for a road user starting on its tile
+	void init_start_direction(ribi_t::ribi dir);
+
 public:
 	virtual ~road_user_t();
 
@@ -75,11 +78,31 @@ private:
 
 	const citycar_desc_t *desc;
 
-	// time to life in blocks
-#ifdef DESTINATION_CITYCARS
-	koord target;
-#endif
-	
+	/**
+	 * Destination of this car (settings_t::use_route_for_citycars).
+	 * koord3d::invalid: no destination, the car drives randomly.
+	 */
+	koord3d target;
+
+	/**
+	 * The whole route to the target. full_route[full_route_index] is pos_next.
+	 * The look ahead buffer (route) is filled from this route.
+	 * Empty for cars without target.
+	 */
+	koord3d_vector_t full_route;
+	uint32 full_route_index;
+
+	/// true: the route is broken and this car waits in reroute_queue for a new route
+	bool reroute_requested;
+	/// number of reroutes so far. The car gives up when it is too large.
+	uint8 reroute_count;
+
+	/// cars waiting for a new route. Routes are calculated in karte_t::step(), never in sync_step().
+	static vector_tpl<private_car_t*> reroute_queue;
+	/// the car whose route is being calculated (must not be deleted by an interrupting sync_step)
+	static private_car_t* car_in_reroute;
+
+	// look ahead buffer: route[route_index] is pos_next
 	vector_tpl<koord3d> route;
 	uint8 route_index;
 
@@ -119,6 +142,20 @@ private:
 	
 	bool is_rerouting_needed() const;
 
+	bool has_target() const { return target!=koord3d::invalid; }
+
+	/// calculates full_route from @p start to target. @p prev is the tile before @p start (or invalid).
+	bool calc_full_route(koord3d start, koord3d prev);
+
+	/// true if the next tiles of the route and the target are still usable
+	bool is_full_route_valid() const;
+
+	/// registers this car to reroute_queue
+	void request_reroute();
+
+	/// recalculates the route (called from step_reroute())
+	void process_reroute();
+
 protected:
 	void rdwr(loadsave_t *file) OVERRIDE;
 
@@ -134,7 +171,27 @@ public:
 	 * Does not add car to the tile!
 	 * If @p name == NULL then a random car is created.
 	 */
-	private_car_t(grund_t* gr, koord target, const char* name = NULL);
+	private_car_t(grund_t* gr, koord3d target, const char* name = NULL);
+
+	/**
+	 * Calculates the route to target of a newly created car (before it is placed on the map)
+	 * and sets its first step. Must not be called in sync_step().
+	 * @return false if there is no route.
+	 */
+	bool calc_route_to_target();
+
+	/// deletes a car which was created but could not be placed on the map
+	static void destroy_unplaced(private_car_t *car);
+
+	/// a car can start on this tile
+	static bool is_valid_spawn_tile(const grund_t *gr);
+	/// a car can choose this tile as its destination
+	static bool is_valid_target_tile(const grund_t *gr);
+	/// the nearest tile around @p pos which a car can choose as its destination
+	static koord3d find_target_tile(koord pos, sint16 radius);
+
+	/// recalculates the routes of the cars in reroute_queue. Called from karte_t::step().
+	static void step_reroute();
 
 	virtual ~private_car_t();
 

@@ -230,6 +230,8 @@ void export_global_constants(HSQUIRRELVM vm)
 	enum_slot(vm, "road_citycar_no_entry", strasse_t::CITYCAR_NO_ENTRY);
 	/// no building can be built adjacent to this road
 	enum_slot(vm, "road_no_building", strasse_t::NO_BUILDING);
+	/// citycars are not generated on this road and do not choose it as their destination.
+	enum_slot(vm, "road_citycar_no_target", strasse_t::CITYCAR_NO_TARGET);
 	/// allow branch cityroad from avoid-cityroad
 	enum_slot(vm, "road_allow_branch_cityroad", strasse_t::ALLOW_BRANCH_CITYROAD);
 	/// pedestrian cannot enter this road.

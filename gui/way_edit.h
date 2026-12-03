@@ -36,7 +36,7 @@ private:
 	gui_aligned_container_t cont_tool_options;
 	gui_aligned_container_t cont_modes, cont_road_flags, cont_height_offset, cont_vehicle_offset;
 	button_t bt_mode[8];
-	button_t bt_avoid_cityroad, bt_citycar_no_entry, bt_no_building, bt_allow_branching_cityroad, bt_pedestrian_no_entry;
+	button_t bt_avoid_cityroad, bt_citycar_no_entry, bt_citycar_no_target, bt_no_building, bt_allow_branching_cityroad, bt_pedestrian_no_entry;
 	gui_numberinput_t ni_height_offset;
 	button_t bt_allow_closed_diagonal;
 	gui_numberinput_t ni_vehicle_offset;

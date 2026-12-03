@@ -65,6 +65,10 @@ Way Configuration
 敷設時の設定
 citycars do not enter
 自家用車進入禁止
+citycars do not target
+自家用車の目的地にしない
+use_route_for_citycars
+自家用車の経路探索
 set wayobj spacing
 架線の設置間隔設定
 wayobj spacing

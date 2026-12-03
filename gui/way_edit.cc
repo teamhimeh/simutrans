@@ -105,11 +105,12 @@ void way_edit_frame_t::init_tool_options()
 	cont_road_flags.new_component<gui_divider_t>();
 	bt_avoid_cityroad.init( button_t::square_state, "avoid becoming cityroad" );
 	bt_citycar_no_entry.init( button_t::square_state, "citycars do not enter" );
+	bt_citycar_no_target.init( button_t::square_state, "citycars do not target" );
 	bt_no_building.init( button_t::square_state, "no building adjacent" );
 	bt_allow_branching_cityroad.init( button_t::square_state, "can branch cityroad" );
 	bt_pedestrian_no_entry.init( button_t::square_state, "pedestrians do not enter " );
-	button_t *const flags[5] = { &bt_avoid_cityroad, &bt_citycar_no_entry, &bt_no_building, &bt_allow_branching_cityroad, &bt_pedestrian_no_entry };
-	for(  int i = 0;  i < 5;  i++  ) {
+	button_t *const flags[6] = { &bt_avoid_cityroad, &bt_citycar_no_entry, &bt_citycar_no_target, &bt_no_building, &bt_allow_branching_cityroad, &bt_pedestrian_no_entry };
+	for(  int i = 0;  i < 6;  i++  ) {
 		flags[i]->add_listener(this);
 		cont_road_flags.add_component( flags[i] );
 	}
@@ -220,6 +221,7 @@ void way_edit_frame_t::update_tool_options(const infra_entry_t *e)
 	bt_avoid_cityroad.set_visible( opt_way != NULL  &&  flat_way );
 	bt_avoid_cityroad.pressed = bt_avoid_cityroad.is_visible()  &&  (street_flag & strasse_t::AVOID_CITYROAD);
 	bt_citycar_no_entry.pressed = street_flag & strasse_t::CITYCAR_NO_ENTRY;
+	bt_citycar_no_target.pressed = street_flag & strasse_t::CITYCAR_NO_TARGET;
 	bt_no_building.pressed = street_flag & strasse_t::NO_BUILDING;
 	bt_allow_branching_cityroad.pressed = street_flag & strasse_t::ALLOW_BRANCH_CITYROAD;
 	bt_pedestrian_no_entry.pressed = street_flag & strasse_t::PEDESTRIAN_NO_ENTRY;
@@ -257,6 +259,7 @@ void way_edit_frame_t::apply_road_options()
 	uint8 flag = 0;
 	if(  bt_avoid_cityroad.is_visible()  &&  bt_avoid_cityroad.pressed  ) { flag |= strasse_t::AVOID_CITYROAD; }
 	if(  bt_citycar_no_entry.pressed  )         { flag |= strasse_t::CITYCAR_NO_ENTRY; }
+	if(  bt_citycar_no_target.pressed  )        { flag |= strasse_t::CITYCAR_NO_TARGET; }
 	if(  bt_allow_branching_cityroad.pressed  ) { flag |= strasse_t::ALLOW_BRANCH_CITYROAD; }
 	if(  bt_no_building.pressed  )              { flag |= strasse_t::NO_BUILDING; }
 	if(  bt_pedestrian_no_entry.pressed  )      { flag |= strasse_t::PEDESTRIAN_NO_ENTRY; }
@@ -299,8 +302,8 @@ bool way_edit_frame_t::action_triggered( gui_action_creator_t *comp, value_t v )
 		apply_road_options();
 		return true;
 	}
-	button_t *const flags[4] = { &bt_citycar_no_entry, &bt_no_building, &bt_allow_branching_cityroad, &bt_pedestrian_no_entry };
-	for(  int i = 0;  i < 4;  i++  ) {
+	button_t *const flags[5] = { &bt_citycar_no_entry, &bt_citycar_no_target, &bt_no_building, &bt_allow_branching_cityroad, &bt_pedestrian_no_entry };
+	for(  int i = 0;  i < 5;  i++  ) {
 		if(  comp == flags[i]  ) {
 			flags[i]->pressed ^= 1;
 			apply_road_options();
