@@ -173,7 +173,8 @@ void display_fit_img_to_width( const image_id n, sint16 new_w );
 
 /// Draw the base image into a rectangle, without modifying its cached zoom.
 /// The rectangle describes the image pixels, excluding the image's offsets.
-void display_base_img_scaled(image_id n, scr_rect area CLIP_NUM_DEF CLIP_NUM_DEFAULT_ZERO);
+/// Player colors are replaced with those of player_nr (daytime colors).
+void display_base_img_scaled(image_id n, scr_rect area, const sint8 player_nr CLIP_NUM_DEF CLIP_NUM_DEFAULT_ZERO);
 
 void display_day_night_shift(int night);
 
