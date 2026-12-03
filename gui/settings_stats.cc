@@ -385,6 +385,21 @@ void settings_routing_stats_t::read(settings_t* const sets)
 }
 
 
+// labels for the yearly values (same keys as in simuconf.tab)
+#define YEARLY_NAMES(base) \
+	static char const* const base##_year_names[settings_t::YEARLY_VALUE_COUNT] = { \
+		#base "[0].year", #base "[1].year", #base "[2].year", #base "[3].year", #base "[4].year", \
+		#base "[5].year", #base "[6].year", #base "[7].year", #base "[8].year", #base "[9].year" }; \
+	static char const* const base##_value_names[settings_t::YEARLY_VALUE_COUNT] = { \
+		#base "[0].value", #base "[1].value", #base "[2].value", #base "[3].value", #base "[4].value", \
+		#base "[5].value", #base "[6].value", #base "[7].value", #base "[8].value", #base "[9].value" };
+
+YEARLY_NAMES(car_availability)
+YEARLY_NAMES(car_speed)
+YEARLY_NAMES(expected_service)
+#undef YEARLY_NAMES
+
+
 void settings_economy_stats_t::init(settings_t const* const sets)
 {
 	INIT_INIT
@@ -497,6 +512,45 @@ void settings_economy_stats_t::init(settings_t const* const sets)
 	INIT_NUM( "citycar_level", sets->get_traffic_level(), 0, 16, 1, false );
 	INIT_NUM( "default_citycar_life", sets->get_stadtauto_duration(), 1, 1200, 12, false );
 
+	// passenger production extensions (OTRP v65)
+	// - must stay in the same order as the READ_*_VALUE calls in settings_economy_stats_t::read()
+	SEPERATOR
+	INIT_BOOL( "no_retire_landmark", sets->is_no_retire_landmark() );
+	INIT_NUM( "landmark_max_years_obsolete", sets->get_landmark_max_years_obsolete(), 0, 1000, gui_numberinput_t::AUTOLINEAR, false );
+	SEPERATOR
+	INIT_BOOL( "no_consider_citycar", sets->is_no_consider_citycar() );
+	INIT_NUM( "car_growth_credit", sets->get_car_growth_credit(), 0, 100, gui_numberinput_t::AUTOLINEAR, false );
+	for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+		INIT_NUM( car_availability_year_names[i],  sets->car_availability_per_year[i].year,  0, 2999, 10, false );
+		INIT_NUM( car_availability_value_names[i], sets->car_availability_per_year[i].value, 0, 100, gui_numberinput_t::AUTOLINEAR, false );
+	}
+	for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+		INIT_NUM( car_speed_year_names[i],  sets->car_speed_per_year[i].year,  0, 2999, 10, false );
+		INIT_NUM( car_speed_value_names[i], sets->car_speed_per_year[i].value, 0, 10000, gui_numberinput_t::AUTOLINEAR, false );
+	}
+	INIT_NUM( "car_fixed_cost_tiles", sets->get_car_fixed_cost_tiles(), 0, 100000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_transfer_penalty_tiles", sets->get_car_transfer_penalty_tiles(), 0, 100000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_crowd_penalty_tiles", sets->get_car_crowd_penalty_tiles(), 0, 100000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_choice_scale", sets->get_car_choice_scale(), 1, 1000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_factor_villages", sets->get_car_factor_villages(), 0, 1000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_factor_cities", sets->get_car_factor_cities(), 0, 1000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_factor_capitals", sets->get_car_factor_capitals(), 0, 1000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_unconnected_factor", sets->get_car_unconnected_factor(), 0, 100, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_congestion_factor", sets->get_car_congestion_factor(), 0, 10000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "car_congestion_reference", sets->get_car_congestion_reference(), 1, 32767, gui_numberinput_t::AUTOLINEAR, false );
+	SEPERATOR
+	INIT_BOOL( "no_city_decline", sets->is_no_city_decline() );
+	for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+		INIT_NUM( expected_service_year_names[i],  sets->expected_service_per_year[i].year,  0, 2999, 10, false );
+		INIT_NUM( expected_service_value_names[i], sets->expected_service_per_year[i].value, 0, 100, gui_numberinput_t::AUTOLINEAR, false );
+	}
+	INIT_NUM( "decline_service_weight", sets->get_decline_service_weight(), 0, 10000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "decline_crowd_weight", sets->get_decline_crowd_weight(), 0, 10000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "decline_job_loss_factor", sets->get_decline_job_loss_factor(), 0, 10000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "decline_job_loss_months", sets->get_decline_job_loss_months(), 1, 1200, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "decline_grace_years", sets->get_decline_grace_years(), 0, 1000, gui_numberinput_t::AUTOLINEAR, false );
+	INIT_NUM( "decline_min_population", sets->get_decline_min_population(), 0, 0x7FFFFFFF, 10, false );
+
 	INIT_END
 }
 
@@ -587,6 +641,41 @@ void settings_economy_stats_t::read(settings_t* const sets)
 	READ_BOOL( sets->set_show_pax );
 	READ_NUM( sets->set_traffic_level );
 	READ_NUM_VALUE( sets->stadtauto_duration );
+
+	// passenger production extensions (OTRP v65)
+	READ_BOOL_VALUE( sets->no_retire_landmark );
+	READ_NUM_VALUE( sets->landmark_max_years_obsolete );
+	READ_BOOL_VALUE( sets->no_consider_citycar );
+	READ_NUM_VALUE( sets->car_growth_credit );
+	for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+		READ_NUM_VALUE( sets->car_availability_per_year[i].year );
+		READ_NUM_VALUE( sets->car_availability_per_year[i].value );
+	}
+	for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+		READ_NUM_VALUE( sets->car_speed_per_year[i].year );
+		READ_NUM_VALUE( sets->car_speed_per_year[i].value );
+	}
+	READ_NUM_VALUE( sets->car_fixed_cost_tiles );
+	READ_NUM_VALUE( sets->car_transfer_penalty_tiles );
+	READ_NUM_VALUE( sets->car_crowd_penalty_tiles );
+	READ_NUM_VALUE( sets->car_choice_scale );
+	READ_NUM_VALUE( sets->car_factor_villages );
+	READ_NUM_VALUE( sets->car_factor_cities );
+	READ_NUM_VALUE( sets->car_factor_capitals );
+	READ_NUM_VALUE( sets->car_unconnected_factor );
+	READ_NUM_VALUE( sets->car_congestion_factor );
+	READ_NUM_VALUE( sets->car_congestion_reference );
+	READ_BOOL_VALUE( sets->no_city_decline );
+	for(  int i=0;  i<settings_t::YEARLY_VALUE_COUNT;  i++  ) {
+		READ_NUM_VALUE( sets->expected_service_per_year[i].year );
+		READ_NUM_VALUE( sets->expected_service_per_year[i].value );
+	}
+	READ_NUM_VALUE( sets->decline_service_weight );
+	READ_NUM_VALUE( sets->decline_crowd_weight );
+	READ_NUM_VALUE( sets->decline_job_loss_factor );
+	READ_NUM_VALUE( sets->decline_job_loss_months );
+	READ_NUM_VALUE( sets->decline_grace_years );
+	READ_NUM_VALUE( sets->decline_min_population );
 }
 
 

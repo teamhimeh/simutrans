@@ -250,6 +250,52 @@ private:
 	bool close_old_factory;
 	uint16 factory_max_years_obsolete;
 
+public:
+	// a value which changes with the game year (linear interpolation between entries)
+	enum { YEARLY_VALUE_COUNT = 10 };
+	struct yearly_value_t
+	{
+		sint16 year;  // 0 = unused entry (end of list)
+		sint32 value;
+	};
+	static sint32 get_yearly_value( const yearly_value_t (&values)[YEARLY_VALUE_COUNT], sint16 year );
+
+private:
+	/* passenger production extensions (OTRP v65)
+	 * every function has a "no_*" flag. When the flag is set (default),
+	 * passengers are produced exactly as before.
+	 */
+
+	// close old landmarks (tourist attractions) like close_old_factory
+	bool no_retire_landmark;
+	uint16 landmark_max_years_obsolete;
+
+	// a part of the passengers travel by private car instead of public transport
+	bool no_consider_citycar;
+	sint16 car_growth_credit;            // [%] car trips counted as supplied for city growth
+	yearly_value_t car_availability_per_year[YEARLY_VALUE_COUNT]; // [%] maximum car share
+	yearly_value_t car_speed_per_year[YEARLY_VALUE_COUNT];        // [km/h] car travel speed
+	sint32 car_fixed_cost_tiles;         // fixed car cost (parking, ownership) as tiles of driving
+	sint32 car_transfer_penalty_tiles;   // public transport penalty per transfer as tiles of driving
+	sint32 car_crowd_penalty_tiles;      // public transport penalty for overcrowded route as tiles of driving
+	sint16 car_choice_scale;             // [%] of car cost: steepness of the transit/car choice curve
+	sint16 car_factor_villages;          // [%] car share factor by town size
+	sint16 car_factor_cities;
+	sint16 car_factor_capitals;
+	sint16 car_unconnected_factor;       // [%] car share when the destination town is not connected by road
+	sint16 car_congestion_factor;        // [%] car time increase at reference congestion
+	sint32 car_congestion_reference;     // vehicles per road tile per month regarded as congested
+
+	// towns lose population with poor service, overcrowding or lost jobs
+	bool no_city_decline;
+	yearly_value_t expected_service_per_year[YEARLY_VALUE_COUNT]; // [%] service ratio below which towns decline
+	sint16 decline_service_weight;       // [%]
+	sint16 decline_crowd_weight;         // [%]
+	sint16 decline_job_loss_factor;      // [%] of the closed factory's passenger demand
+	sint16 decline_job_loss_months;      // months to spread the job loss over
+	sint16 decline_grace_years;          // no decline in the first years of a town
+	sint32 decline_min_population;       // towns never decline below this population
+
 	/**
 	* Generate random pedestrians in the cities?
 	*/
@@ -683,6 +729,34 @@ public:
 	bool is_crossconnect_factories() const { return crossconnect_factories; }
 	bool is_close_old_factory() const { return close_old_factory; }
 	uint16 get_factory_max_years_obsolete() const { return factory_max_years_obsolete; }
+
+	// passenger production extensions (OTRP v65)
+	bool is_no_retire_landmark() const { return no_retire_landmark; }
+	uint16 get_landmark_max_years_obsolete() const { return landmark_max_years_obsolete; }
+
+	bool is_no_consider_citycar() const { return no_consider_citycar; }
+	sint16 get_car_growth_credit() const { return car_growth_credit; }
+	sint32 get_car_availability( sint16 year ) const { return get_yearly_value( car_availability_per_year, year ); }
+	sint32 get_car_speed( sint16 year ) const { return get_yearly_value( car_speed_per_year, year ); }
+	sint32 get_car_fixed_cost_tiles() const { return car_fixed_cost_tiles; }
+	sint32 get_car_transfer_penalty_tiles() const { return car_transfer_penalty_tiles; }
+	sint32 get_car_crowd_penalty_tiles() const { return car_crowd_penalty_tiles; }
+	sint16 get_car_choice_scale() const { return car_choice_scale; }
+	sint16 get_car_factor_villages() const { return car_factor_villages; }
+	sint16 get_car_factor_cities() const { return car_factor_cities; }
+	sint16 get_car_factor_capitals() const { return car_factor_capitals; }
+	sint16 get_car_unconnected_factor() const { return car_unconnected_factor; }
+	sint16 get_car_congestion_factor() const { return car_congestion_factor; }
+	sint32 get_car_congestion_reference() const { return car_congestion_reference; }
+
+	bool is_no_city_decline() const { return no_city_decline; }
+	sint32 get_expected_service( sint16 year ) const { return get_yearly_value( expected_service_per_year, year ); }
+	sint16 get_decline_service_weight() const { return decline_service_weight; }
+	sint16 get_decline_crowd_weight() const { return decline_crowd_weight; }
+	sint16 get_decline_job_loss_factor() const { return decline_job_loss_factor; }
+	sint16 get_decline_job_loss_months() const { return decline_job_loss_months; }
+	sint16 get_decline_grace_years() const { return decline_grace_years; }
+	sint32 get_decline_min_population() const { return decline_min_population; }
 
 	bool get_numbered_stations() const { return numbered_stations; }
 

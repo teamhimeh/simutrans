@@ -1268,3 +1268,69 @@ allow closed diagonal
 斜めの併設を許可
 Allow building closed diagonals (two ways on the opposite diagonals of a tile). The same waytype also needs Ctrl pressed.
 1マスの向かい合う斜めに2本の道を併設できるようにします. 同じ種類の道ではCtrlも押してください.
+no_retire_landmark
+名所を閉鎖しない
+landmark_max_years_obsolete
+名所の閉鎖までの最大年数
+Landmark %s is retired! Close soon!
+%sは古い名所です!まもなく閉鎖します!
+Landmark %s has closed.
+%sは閉鎖しました．
+** This Landmark Will Close Soon! **
+** この名所はまもなく閉鎖します **
+no_consider_citycar
+自家用車への転移を考慮しない
+car_growth_credit
+自家用車移動の都市成長への算入率[%]
+car_fixed_cost_tiles
+自家用車の固定コスト[マス]
+car_transfer_penalty_tiles
+乗換えペナルティ[マス]
+car_crowd_penalty_tiles
+混雑ペナルティ[マス]
+car_choice_scale
+交通手段選択の緩やかさ[%]
+car_factor_villages
+自家用車率係数(村)[%]
+car_factor_cities
+自家用車率係数(市)[%]
+car_factor_capitals
+自家用車率係数(都)[%]
+car_unconnected_factor
+道路未接続時の自家用車率係数[%]
+car_congestion_factor
+渋滞による所要時間増加率[%]
+car_congestion_reference
+渋滞基準交通量[台/マス/月]
+no_city_decline
+都市の衰退をしない
+decline_service_weight
+サービス不足による衰退の重み[%]
+decline_crowd_weight
+混雑による衰退の重み[%]
+decline_job_loss_factor
+産業閉鎖による人口減少率[%]
+decline_job_loss_months
+産業閉鎖による人口減少の期間[月]
+decline_grace_years
+都市の衰退猶予期間[年]
+decline_min_population
+衰退時の最小人口
+Transit
+公共交通
+served
+利用
+unhappy
+不満
+crowded
+混雑経路
+towns reachable
+道路到達可能
+density
+道路密度
+vehicles/tile
+台/マス
+transfers/trip
+乗換回数/人
+by car
+自家用車

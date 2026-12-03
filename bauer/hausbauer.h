@@ -95,6 +95,13 @@ public:
 	/// @returns a random residential building matching the requirements.
 	static const building_desc_t* get_residential(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude = nullptr );
 
+	/**
+	 * @returns a random city building of type @p type (city_res, city_com or city_ind) with the highest level
+	 * below @p below_level and exactly the size @p size (also rotated), or NULL if there is none.
+	 * Used to downgrade buildings of declining towns.
+	 */
+	static const building_desc_t* get_lower_city_building(building_desc_t::btype type, int below_level, uint16 time, climate cl, uint32 clusters, koord size);
+
 	/// @returns headquarters with level @p level (takes the first matching one)
 	static const building_desc_t* get_headquarters(int level, uint16 time);
 

@@ -39,6 +39,7 @@
 #include "simtool-scripted.h"
 #include "gui/simwin.h"
 #include "simworld.h"
+#include "tpl/ptrhashtable_tpl.h"
 #include "sys/simsys.h"
 
 #include "tpl/vector_tpl.h"
@@ -3548,6 +3549,136 @@ void karte_t::add_attraction(gebaeude_t *gb)
 }
 
 
+void karte_t::close_old_landmarks()
+{
+	if(  settings.is_no_retire_landmark()  ) {
+		return;
+	}
+	const uint16 timeline_month = get_timeline_year_month(); // 0 if timeline is disabled
+	if(  timeline_month == 0  ) {
+		return;
+	}
+
+	// first collect: removing a building changes the attraction list
+	vector_tpl<gebaeude_t*> closed_landmarks;
+	FOR(weighted_vector_tpl<gebaeude_t*>, const gb, attractions) {
+		// the list has every tile of a building: check each building only once (at its origin tile)
+		if(  gb->get_tile()->get_offset() != koord(0,0)  ) {
+			continue;
+		}
+		const building_desc_t *desc = gb->get_tile()->get_desc();
+		const uint16 retire_month = desc->get_retire_year_month();
+		if(  timeline_month <= retire_month  ) {
+			continue;
+		}
+		const uint32 latest_retire_month = retire_month + 12 * settings.get_landmark_max_years_obsolete();
+		const char *name = translator::translate( desc->get_name() );
+		const image_id img = gb->get_tile()->get_background(0, 0, 0);
+		cbuffer_t buf;
+		if(  latest_retire_month <= timeline_month  ||  simrand(latest_retire_month - timeline_month) == 0  ) {
+			closed_landmarks.append( gb );
+			buf.printf( translator::translate("Landmark %s has closed."), name );
+			get_message()->add_message( (const char *)buf, gb->get_pos().get_2d(), message_t::warnings, CITY_KI, img );
+		}
+		else {
+			buf.printf( translator::translate("Landmark %s is retired! Close soon!"), name );
+			get_message()->add_message( (const char *)buf, gb->get_pos().get_2d(), message_t::city, CITY_KI, img );
+		}
+	}
+
+	// then remove (this also removes them from the attraction list and the cities)
+	FOR(vector_tpl<gebaeude_t*>, const gb, closed_landmarks) {
+		hausbauer_t::remove( get_public_player(), gb );
+	}
+}
+
+
+void karte_t::update_road_networks()
+{
+	// visited marks: a bitmap for the ground level, a hashtable for bridges and tunnels
+	const uint32 map_tiles = (uint32)get_size().x * (uint32)get_size().y;
+	vector_tpl<uint32> visited( (map_tiles + 31) / 32 );
+	for(  uint32 i = 0;  i < (map_tiles + 31) / 32;  i++  ) {
+		visited.append( 0 );
+	}
+	// townhall road tiles, to find the towns reached by a search
+	vector_tpl<uint32> townhall_marks( (map_tiles + 31) / 32 );
+	for(  uint32 i = 0;  i < (map_tiles + 31) / 32;  i++  ) {
+		townhall_marks.append( 0 );
+	}
+	ptrhashtable_tpl<grund_t *, uint8> visited_above_below;
+
+	auto tile_index = [&]( const koord k ) -> uint32 { return (uint32)k.y * (uint32)get_size().x + (uint32)k.x; };
+	auto is_visited = [&]( grund_t *gr ) -> bool {
+		if(  gr->ist_karten_boden()  ) {
+			const uint32 i = tile_index( gr->get_pos().get_2d() );
+			return ( visited[i >> 5] >> (i & 31) ) & 1;
+		}
+		return visited_above_below.get( gr ) != 0;
+	};
+	auto set_visited = [&]( grund_t *gr ) {
+		if(  gr->ist_karten_boden()  ) {
+			const uint32 i = tile_index( gr->get_pos().get_2d() );
+			visited[i >> 5] |= 1u << (i & 31);
+		}
+		else {
+			visited_above_below.set( gr, 1 );
+		}
+	};
+
+	FOR(weighted_vector_tpl<stadt_t*>, const c, stadt) {
+		c->set_road_network( 0 );
+		const koord k = c->get_townhall_road();
+		if(  is_within_limits( k )  ) {
+			const uint32 i = tile_index( k );
+			townhall_marks[i >> 5] |= 1u << (i & 31);
+		}
+	}
+
+	uint16 next_id = 1;
+	vector_tpl<grund_t *> open( 1024 );
+	FOR(weighted_vector_tpl<stadt_t*>, const start_city, stadt) {
+		if(  start_city->get_wellness().road_network != 0  ) {
+			// already reached from another town
+			continue;
+		}
+		grund_t *start = lookup_kartenboden( start_city->get_townhall_road() );
+		if(  start == NULL  ||  !start->hat_weg( road_wt )  ||  is_visited( start )  ) {
+			continue;
+		}
+		const uint16 id = next_id;
+		next_id = next_id < 0xFFFF ? next_id + 1 : 0xFFFF;
+
+		// flood fill this road network
+		open.clear();
+		open.append( start );
+		set_visited( start );
+		while(  !open.empty()  ) {
+			grund_t *gr = open.pop_back();
+			if(  gr->ist_karten_boden()  ) {
+				const koord k = gr->get_pos().get_2d();
+				const uint32 i = tile_index( k );
+				if(  ( townhall_marks[i >> 5] >> (i & 31) ) & 1  ) {
+					// one or more towns have their townhall road here
+					FOR(weighted_vector_tpl<stadt_t*>, const c, stadt) {
+						if(  c->get_townhall_road() == k  ) {
+							c->set_road_network( id );
+						}
+					}
+				}
+			}
+			for(  int r = 0;  r < 4;  r++  ) {
+				grund_t *to;
+				if(  gr->get_neighbour( to, road_wt, ribi_t::nesw[r] )  &&  !is_visited( to )  ) {
+					set_visited( to );
+					open.append( to );
+				}
+			}
+		}
+	}
+}
+
+
 void karte_t::remove_attraction(gebaeude_t *gb)
 {
 	assert(gb != NULL);
@@ -3982,11 +4113,41 @@ void karte_t::new_month()
 	{
 		if(fab_list.is_contained(fab))
 		{
+			if(  !settings.is_no_city_decline()  ) {
+				// the workers of this factory leave their towns (split like the passenger demand)
+				const factory_desc_t *fdesc = fab->get_desc();
+				const sint64 workers = ( fdesc->get_pax_demand()==65535 ? fdesc->get_pax_level() : fdesc->get_pax_demand() );
+				sint64 total_demand = 0;
+				FOR(vector_tpl<stadt_t*>, const c, fab->get_target_cities()) {
+					FOR(vector_tpl<stadt_t::factory_entry_t>, const& e, c->access_target_factories_for_pax().get_entries()) {
+						if(  e.factory == fab  ) {
+							total_demand += e.demand;
+						}
+					}
+				}
+				FOR(vector_tpl<stadt_t*>, const c, fab->get_target_cities()) {
+					sint64 city_demand = 0;
+					FOR(vector_tpl<stadt_t::factory_entry_t>, const& e, c->access_target_factories_for_pax().get_entries()) {
+						if(  e.factory == fab  ) {
+							city_demand += e.demand;
+						}
+					}
+					const sint64 share = total_demand > 0 ? workers * city_demand / total_demand : workers / (sint64)fab->get_target_cities().get_count();
+					c->add_job_loss( (sint32)( share * settings.get_decline_job_loss_factor() / 100 ) );
+				}
+			}
+
 			gebaeude_t* gb = lookup_kartenboden( fab->get_pos().get_2d() )->find<gebaeude_t>();
 			hausbauer_t::remove(get_public_player(), gb);
 		}
 	}
 	INT_CHECK("simworld 1278");
+
+	close_old_landmarks();
+
+	if(  !settings.is_no_consider_citycar()  ) {
+		update_road_networks();
+	}
 
 
 //	DBG_MESSAGE("karte_t::new_month()","cities");
