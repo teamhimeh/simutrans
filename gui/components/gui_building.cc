@@ -7,6 +7,7 @@
 #include "gui_image.h"
 #include "../../descriptor/building_desc.h"
 #include "../../tpl/vector_tpl.h"
+#include "../../simworld.h"
 
 
 gui_building_t::gui_building_t(const building_desc_t* d, int r)
@@ -64,7 +65,10 @@ scr_size gui_building_t::get_min_size() const
 void gui_building_t::draw(scr_coord offset)
 {
 	scr_coord pos = get_pos() + offset - tl;
+	// show the player colors of the player who would build it (same as the thumbnails)
+	const uint8 player_nr = world()->get_active_player_nr();
 	FOR(vector_tpl<gui_image_t*>, img, images) {
+		img->set_player_nr(player_nr);
 		img->draw(pos);
 	}
 }
@@ -91,6 +95,7 @@ void gui_building_t::draw_scaled(scr_coord offset, scr_size bounds)
 		(bounds.w-original.w*numerator/denominator)/2,
 		(bounds.h-original.h*numerator/denominator)/2);
 	const int rw4 = get_base_tile_raster_width()/4;
+	const sint8 player_nr = world()->get_active_player_nr();
 	for (int i = 0; i < desc->get_x(layout); i++) {
 		for (int j = 0; j < desc->get_y(layout); j++) {
 			image_id id = desc->get_tile(layout, i, j)->get_background(0, 0, 0);
@@ -107,7 +112,7 @@ void gui_building_t::draw_scaled(scr_coord offset, scr_size bounds)
 			const int left = x*numerator/denominator;
 			const int top = y*numerator/denominator;
 			display_base_img_scaled(id, scr_rect(origin + scr_coord(left, top), scr_size(
-				(x+w)*numerator/denominator-left, (y+h)*numerator/denominator-top)));
+				(x+w)*numerator/denominator-left, (y+h)*numerator/denominator-top)), player_nr);
 		}
 	}
 }
