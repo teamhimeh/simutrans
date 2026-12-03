@@ -144,8 +144,12 @@ const char *grund_t::get_text() const
 {
 	const char *result = 0;
 	if(  get_flag(has_text)  ) {
-		// NULL if the flag is set but the text is missing (broken label)
 		result = ground_texts.get( get_ground_text_key(pos) );
+		if(result==NULL) {
+			// flag set but text missing: "undef" marks a broken label (repaired by fix_broken_texts after loading)
+			return "undef";
+		}
+		assert(result);
 	}
 	return result;
 }
@@ -597,7 +601,7 @@ void grund_t::fix_broken_texts()
 		free( ground_texts.remove(key) );
 	}
 
-	// 2. tiles with a flag but without text
+	// 2. tiles with a flag but without text ("undef" is returned by get_text() for those)
 	for(  sint16 y = 0;  y < welt->get_size().y;  y++  ) {
 		for(  sint16 x = 0;  x < welt->get_size().x;  x++  ) {
 			const planquadrat_t *plan = welt->access(koord(x, y));
@@ -606,11 +610,12 @@ void grund_t::fix_broken_texts()
 				if(  !gr->get_flag(has_text)  ) {
 					continue;
 				}
-				const char *txt = ground_texts.get( get_ground_text_key(gr->get_pos()) );
-				if(  txt == NULL  ) {
+				// get_text() returns "undef" if the text is missing
+				if(  strcmp(gr->get_text(), "undef") == 0  ) {
 					dbg->warning( "grund_t::fix_broken_texts()", "removing broken label at (%s)", gr->get_pos().get_str() );
 					const bool marker = gr->find<label_t>() != NULL;
-					if(  txt  ) {
+					if(  ground_texts.get( get_ground_text_key(gr->get_pos()) )  ) {
+						// a stored text "undef" is removed too
 						free( ground_texts.remove( get_ground_text_key(gr->get_pos()) ) );
 					}
 					gr->clear_flag(has_text);
@@ -630,7 +635,7 @@ void grund_t::fix_broken_texts()
 	// 4. every city needs its name on its townhall tile
 	FOR(weighted_vector_tpl<stadt_t*>, const city, welt->get_cities()) {
 		grund_t *gr = welt->lookup_kartenboden( city->get_pos() );
-		if(  gr  &&  (gr->get_text() == NULL  ||  strcmp(gr->get_text(), city->get_name()) != 0)  ) {
+		if(  gr  &&  (!gr->get_flag(has_text)  ||  strcmp(gr->get_text(), city->get_name()) != 0)  ) {
 			dbg->warning( "grund_t::fix_broken_texts()", "restoring label of city %s", city->get_name() );
 			gr->set_text( city->get_name() );
 		}

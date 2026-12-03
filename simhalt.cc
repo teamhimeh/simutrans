@@ -1099,7 +1099,7 @@ void haltestelle_t::fix_name()
 		return;
 	}
 	const char *current_name = gr->get_text();
-	if(  current_name  ) {
+	if(  current_name  &&  strcmp(current_name, "undef") != 0  ) {
 		const halthandle_t other = all_names.get(current_name);
 		if(  !other.is_bound()  ||  other == self  ) {
 			all_names.set( current_name, self );
