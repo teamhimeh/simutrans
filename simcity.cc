@@ -2039,7 +2039,7 @@ void stadt_t::step_passagiere()
 
 				if(  ispass  ) {
 					// unhappy passengers may go by private car
-					generate_private_cars( origin_pos, dest_pos );
+					generate_private_cars( origin_pos, dest_pos, start_halt.is_bound() ? start_halt : start_halts[0] );
 				}
 
 				if(  start_halt.is_bound()  ) {
@@ -2066,7 +2066,7 @@ void stadt_t::step_passagiere()
 				merke_passagier_ziel(dest_pos, color_idx_to_rgb(COL_DARK_ORANGE));
 				if(  ispass  ) {
 					// passengers without public route go by private car
-					generate_private_cars( origin_pos, dest_pos );
+					generate_private_cars( origin_pos, dest_pos, start_halts[0] );
 				}
 			}
 
@@ -2244,7 +2244,7 @@ void stadt_t::step_passagiere()
 
 		if(  ispass  ) {
 			// passengers without any stop go by private car
-			generate_private_cars( origin_pos, ziel );
+			generate_private_cars( origin_pos, ziel, halthandle_t() );
 		}
 		merke_passagier_ziel(ziel, color_idx_to_rgb(COL_ORANGE));
 		// we show unhappy instead no route for destination stop
@@ -3905,9 +3905,27 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 }
 
 
-void stadt_t::generate_private_cars(koord pos, koord target)
+// stops which spawned a citycar in the current step (see stadt_t::generate_private_cars())
+static vector_tpl<halthandle_t> citycar_spawned_halts;
+static sint32 citycar_spawned_step = -1;
+
+void stadt_t::generate_private_cars(koord pos, koord target, halthandle_t start_halt)
 {
 	if(  !welt->get_settings().get_use_route_for_citycars()  ||  number_of_cars<=0  ||  private_car_t::list_empty()  ) {
+		return;
+	}
+
+	// at most one car per stop and step
+	if(  citycar_spawned_step!=welt->get_steps()  ) {
+		citycar_spawned_halts.clear();
+		citycar_spawned_step = welt->get_steps();
+	}
+	if(  start_halt.is_bound()  &&  citycar_spawned_halts.is_contained(start_halt)  ) {
+		return;
+	}
+
+	// not all passengers go by car: the chance depends on the traffic level (0..16)
+	if(  simrand(16) >= (uint32)welt->get_settings().get_traffic_level()  ) {
 		return;
 	}
 
@@ -3942,6 +3960,9 @@ void stadt_t::generate_private_cars(koord pos, koord target)
 
 	// from here on, the car is born (even if it cannot find a route)
 	number_of_cars --;
+	if(  start_halt.is_bound()  ) {
+		citycar_spawned_halts.append(start_halt);
+	}
 
 	private_car_t* vt = new private_car_t(start_gr, target_pos);
 	if(  !vt->calc_route_to_target()  ) {
@@ -4223,7 +4244,8 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 					}
 				}
 				if((err==NULL||*err == 0)  &&   koord_distance( k, end.get_2d())<=5  &&  welt->is_within_limits((end+zv).get_2d())) {
-					bridge_builder_t::build_bridge(NULL, bd->get_pos(), end, zv, bridge_height, bridge, welt->get_city_road());
+					// default: citycars do not choose a bridge as their destination
+					bridge_builder_t::build_bridge(NULL, bd->get_pos(), end, zv, bridge_height, bridge, welt->get_city_road(), twoway_mode, strasse_t::CITYCAR_NO_TARGET, 0);
 					// try to build one connecting piece of road
 					build_road( (end+zv).get_2d(), NULL, false);
 					// try to build a house near the bridge end
