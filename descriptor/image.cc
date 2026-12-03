@@ -61,6 +61,8 @@ image_t* image_t::copy_image(const image_t& other)
 	img->y   = other.y;
 	img->w   = other.w;
 	img->h   = other.h;
+	img->orig_y = other.orig_y;
+	img->orig_w = other.orig_w;
 	img->imageid  = IMG_EMPTY;
 	img->zoomable = other.zoomable;
 	memcpy(img->data, other.data, other.len * sizeof(PIXVAL));
