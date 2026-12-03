@@ -3663,13 +3663,21 @@ void way_builder_t::build_river()
 		if(  gr->get_typ()!=grund_t::wasser  ) {
 			// get direction
 			ribi_t::ribi ribi = i<end_n-1 ? route.get_short_ribi(i) : ribi_type(route[i-1]-route[i]);
+			if(  i==start_n  &&  start_n>0  ) {
+				// The route may leave a river over land and join it again: the tiles below start_n
+				// are not built, so do not point to a tile without water.
+				const grund_t *gr_below = welt->lookup_kartenboden(route[i-1].get_2d());
+				if(  !gr_below->is_water()  &&  !gr_below->hat_weg(water_wt)  ) {
+					ribi &= ~ribi_type(route[i-1]-route[i]);
+				}
+			}
 			bool extend = gr->weg_erweitern(water_wt, ribi);
-			if(  !extend  ) {
+			if(  !extend  &&  ribi!=ribi_t::none  ) {
 				weg_t *river=weg_t::alloc(water_wt);
 				river->set_desc(desc);
 				gr->neuen_weg_bauen(river, ribi, NULL);
 			}
-			else {
+			else if(  extend  ) {
 				last_common_water_tile = i;
 			}
 		}
