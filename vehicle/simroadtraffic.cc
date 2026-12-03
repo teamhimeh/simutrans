@@ -18,6 +18,8 @@
 
 #include "../dataobj/translator.h"
 #include "../dataobj/route.h"
+#include "../gui/citycar_info.h"
+#include "../gui/simwin.h"
 #include "../dataobj/loadsave.h"
 #include "../dataobj/environment.h"
 
@@ -1815,6 +1817,14 @@ void private_car_t::hop(grund_t* to)
 }
 
 
+void private_car_t::show_info()
+{
+	if(  env_t::road_user_info  ) {
+		create_win( new citycar_info_t(this), w_info, (ptrdiff_t)this );
+	}
+}
+
+
 void private_car_t::calc_image()
 {
 	set_image(desc->get_image_id(ribi_t::get_dir(get_direction())));
@@ -1844,6 +1854,14 @@ void private_car_t::info(cbuffer_t & buf) const
 	buf.printf(translator::translate("%s\nspeed %i\nmax_speed %i\ndx:%i dy:%i"), translator::translate(desc->get_name()), speed_to_kmh(current_speed), speed_to_kmh(desc->get_topspeed()), dx, dy);
 	if(  has_target()  ) {
 		buf.printf("\n%s %s", translator::translate("Destination:"), target.get_str());
+		if(  reroute_requested  ) {
+			buf.printf("\n%s", translator::translate("searching a new route"));
+		}
+		else {
+			const uint32 rest = full_route.get_count()>full_route_index ? full_route.get_count()-full_route_index : 0;
+			buf.printf("\n");
+			buf.printf(translator::translate("%u tiles to destination"), rest);
+		}
 	}
 
 	if (char const* const maker = desc->get_copyright()) {

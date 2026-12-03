@@ -142,8 +142,6 @@ private:
 	
 	bool is_rerouting_needed() const;
 
-	bool has_target() const { return target!=koord3d::invalid; }
-
 	/// calculates full_route from @p start to target. @p prev is the tile before @p start (or invalid).
 	bool calc_full_route(koord3d start, koord3d prev);
 
@@ -198,6 +196,16 @@ public:
 	void rotate90() OVERRIDE;
 
 	const citycar_desc_t *get_desc() const { return desc; }
+
+	/// true if this car drives to a destination along its route (settings_t::use_route_for_citycars)
+	bool has_target() const { return target!=koord3d::invalid; }
+	koord3d get_target() const { return target; }
+	const koord3d_vector_t &get_full_route() const { return full_route; }
+	/// index of pos_next in get_full_route()
+	uint32 get_full_route_index() const { return full_route_index; }
+
+	/// opens the citycar info window (with route display)
+	void show_info() OVERRIDE;
 
 	sync_result sync_step(uint32 delta_t) OVERRIDE;
 

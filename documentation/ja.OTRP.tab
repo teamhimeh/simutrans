@@ -69,6 +69,14 @@ citycars do not target
 自家用車の目的地にしない
 use_route_for_citycars
 自家用車の経路探索
+Destination:
+目的地:
+searching a new route
+経路を再探索中
+%u tiles to destination
+目的地まで%uマス
+show route of this car.
+この自家用車の経路を表示します。
 set wayobj spacing
 架線の設置間隔設定
 wayobj spacing
