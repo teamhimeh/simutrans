@@ -2881,8 +2881,7 @@ void way_builder_t::build_road()
 			strasse_t* str = (strasse_t*)gr->get_weg(road_wt);
 			str->set_overtaking_mode(overtaking_mode);
 			update_ribi_mask_oneway(str,i);
-			// a road tool must not remove CITYCAR_NO_TARGET of a bridge or tunnel (set by the bridge/tunnel tool)
-			str->set_street_flag( street_flag | (str->get_street_flag() & strasse_t::CITYCAR_NO_TARGET) );
+			str->set_street_flag(street_flag);
 			str->set_way_building(false);// show ribi
 			str->set_vehicle_offset(vehicle_offset);
 			continue;
@@ -2899,8 +2898,7 @@ void way_builder_t::build_road()
 				// To make changing of overtaking_mode easy, only update overtaking_mode and ribi_mask_oneway
 				str->set_overtaking_mode(overtaking_mode);
 				update_ribi_mask_oneway(str,i);
-				// a flat road tool must not remove CITYCAR_NO_TARGET of an elevated road (set by the elevated way tool)
-				str->set_street_flag( street_flag | (str->get_street_flag() & strasse_t::CITYCAR_NO_TARGET) );
+				str->set_street_flag(street_flag);
 				str->set_way_building(false);// show ribi
 			}
 			// keep faster ways or if it is the same way ... (@author prissi)

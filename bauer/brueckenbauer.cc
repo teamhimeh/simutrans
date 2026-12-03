@@ -967,11 +967,16 @@ void bridge_builder_t::build_bridge(player_t *player, const koord3d start, const
 					}
 					bauigel.set_overtaking_mode(overtaking_mode);
 					// CITYCAR_NO_TARGET is the default of bridges, not of the connected road
-					// (the bridge tile itself keeps it, see way_builder_t::build_road())
 					bauigel.set_street_flag( (uint8)(street_flag & ~strasse_t::CITYCAR_NO_TARGET) );
 					bauigel.set_vehicle_offset(vehicle_offset);
 					if(  bauigel.get_count() == 2  ) {
+						// the builder also passes this end tile of the bridge: keep its street flags
+						strasse_t *end_str = desc->get_waytype()==road_wt ? (strasse_t *)gr->get_weg(road_wt) : NULL;
+						const uint8 end_flag = end_str ? end_str->get_street_flag() : 0;
 						bauigel.build();
+						if(  end_str  &&  gr->get_weg(road_wt)==end_str  ) {
+							end_str->set_street_flag(end_flag);
+						}
 					}
 				}
 			}
