@@ -63,6 +63,14 @@ int main()
 	expect("\\u12g4", "u12g4", "not hex");
 	expect("\\ud842\\u12", "\xEF\xBF\xBD" "u12", "high surrogate then short escape");
 
+	// borders of the surrogate handling
+	expect("a\\", "a\\", "backslash right before the closing quote");
+	expect("\\ud842\\ue000", "\xEF\xBF\xBD\xEE\x80\x80", "high surrogate then above the low range");
+	expect("\\udc00\\udc00", "\xEF\xBF\xBD\xEF\xBF\xBD", "two low surrogates");
+	expect("\\ud842\\xdc00", "\xEF\xBF\xBD" "xdc00", "high surrogate then other escape letter");
+	expect("\\ud842xudc00", "\xEF\xBF\xBD" "xudc00", "high surrogate then no backslash");
+	expect("\\ud7ff\\ue000", "\xED\x9F\xBF\xEE\x80\x80", "neighbours of the surrogate range");
+
 	if(  failures  ) {
 		printf("%d failures\n", failures);
 		return 1;

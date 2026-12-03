@@ -7,6 +7,7 @@
 #define UTILS_JSON_UNESCAPE_H
 
 
+#include <stddef.h>
 #include <string>
 
 
