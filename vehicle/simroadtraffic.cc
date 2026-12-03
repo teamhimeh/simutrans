@@ -1515,6 +1515,8 @@ bool private_car_t::is_valid_target_tile(const grund_t *gr)
 
 bool private_car_t::is_valid_spawn_tile(const grund_t *gr)
 {
+	// not on a level crossing (crossing_t): a new car searching its route would block trains or ships.
+	// Other shared tiles (tram tracks, closed diagonals) are fine.
 	if(  !is_valid_target_tile(gr)  ||  gr->get_crossing()  ||  gr->get_top()>200  ) {
 		return false;
 	}

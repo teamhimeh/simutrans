@@ -7965,7 +7965,8 @@ const char *tool_add_citycar_t::work( player_t *player, koord3d pos )
 	}
 	grund_t *gr = tool_intern_koord_to_weg_grund( player, welt, pos, road_wt );
 
-	if(  gr != NULL  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL) {
+	// not on a level crossing: the new car would block the crossing for trains or ships
+	if(  gr != NULL  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL  &&  gr->get_crossing() == NULL) {
 		// add citycar
 		// for debugging purpose, with shift pressed, add 100 cars!
 		for(uint8 i=0; i<(is_shift_pressed()?100:1); i++) {

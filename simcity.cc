@@ -1820,7 +1820,8 @@ void stadt_t::new_month( bool recalc_destinations )
 				}
 
 				grund_t* gr = welt->lookup_kartenboden(k);
-				if(  gr != NULL  &&  gr->get_weg(road_wt)  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL) {
+				// not on a level crossing: the new car would block the crossing for trains or ships
+				if(  gr != NULL  &&  gr->get_weg(road_wt)  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL  &&  gr->get_crossing() == NULL) {
 					private_car_t* vt = new private_car_t(gr, koord3d::invalid);
 					gr->obj_add(vt);
 					welt->sync.add(vt);
