@@ -1278,7 +1278,7 @@ static void recode_img_src_target_15(scr_coord_val h, PIXVAL *src, PIXVAL *targe
 							// expand transparent player color
 							PIXVAL rgb555 = rgbmap_day_night[(*src-0x8020)/31+0x8000];
 							PIXVAL alpha = (*src-0x8020) % 31;
-							PIXVAL pix = ((rgb555 >> 6) & 0x0380) | ((rgb555 >>  4) & 0x0038) | ((rgb555 >> 2) & 0x07);
+							PIXVAL pix = ((rgb555 >> 5) & 0x0380) | ((rgb555 >> 3) & 0x0078) | ((rgb555 >> 2) & 0x07);
 							*target++ = 0x8020 + 31*31 + pix*31 + alpha;
 							src ++;
 						}
@@ -1315,7 +1315,7 @@ static void recode_img_src_target_16(scr_coord_val h, PIXVAL *src, PIXVAL *targe
 							// expand transparent player color
 							PIXVAL rgb565 = rgbmap_day_night[(*src-0x8020)/31+0x8000];
 							PIXVAL alpha = (*src-0x8020) % 31;
-							PIXVAL pix = ((rgb565 >> 6) & 0x0380) | ((rgb565 >>  3) & 0x0078) | ((rgb565 >> 2) & 0x07);
+							PIXVAL pix = ((rgb565 >> 6) & 0x0380) | ((rgb565 >> 4) & 0x0078) | ((rgb565 >> 2) & 0x07);
 							*target++ = 0x8020 + 31*31 + pix*31 + alpha;
 							src ++;
 						}
@@ -4058,9 +4058,18 @@ static void display_img_alpha_wc(scr_coord_val h, const scr_coord_val xp, const 
 {
 	if(  h > 0  ) {
 		PIXVAL *tp = textur + yp * disp_width;
+		const bool poly_clip = CR.number_of_clips > 0;
+		if (poly_clip) {
+			init_ranges(yp CLIP_NUM_PAR);
+		}
 
 		do { // line decoder
 			int xpos = xp;
+			int xmin = CR.clip_rect.x;
+			int xmax = CR.clip_rect.xx;
+			if (poly_clip) {
+				get_xrange_and_step_y(xmin, xmax CLIP_NUM_PAR);
+			}
 
 			// display image
 			uint16 runlen = *sp++;
@@ -4075,9 +4084,9 @@ static void display_img_alpha_wc(scr_coord_val h, const scr_coord_val xp, const 
 				alphamap++;
 
 				// something to display?
-				if(  xpos + runlen > CR.clip_rect.x  &&  xpos < CR.clip_rect.xx  ) {
-					const int left = (xpos >= CR.clip_rect.x ? 0 : CR.clip_rect.x - xpos);
-					const int len  = (CR.clip_rect.xx - xpos >= runlen ? runlen : CR.clip_rect.xx - xpos);
+				if(  xmin < xmax && xpos + runlen > xmin && xpos < xmax  ) {
+					const int left = (xpos >= xmin ? 0 : xmin - xpos);
+					const int len  = (xmax - xpos >= runlen ? runlen : xmax - xpos);
 					p( tp + xpos + left, sp + left, alphamap + left, alpha_flags, colour, len - left );
 				}
 
