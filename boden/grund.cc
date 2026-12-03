@@ -144,11 +144,8 @@ const char *grund_t::get_text() const
 {
 	const char *result = 0;
 	if(  get_flag(has_text)  ) {
+		// NULL if the flag is set but the text is missing (broken label)
 		result = ground_texts.get( get_ground_text_key(pos) );
-		if(result==NULL) {
-			return "undef";
-		}
-		assert(result);
 	}
 	return result;
 }
@@ -600,7 +597,7 @@ void grund_t::fix_broken_texts()
 		free( ground_texts.remove(key) );
 	}
 
-	// 2. tiles with a flag but without text, or with the placeholder "undef"
+	// 2. tiles with a flag but without text
 	for(  sint16 y = 0;  y < welt->get_size().y;  y++  ) {
 		for(  sint16 x = 0;  x < welt->get_size().x;  x++  ) {
 			const planquadrat_t *plan = welt->access(koord(x, y));
@@ -610,7 +607,7 @@ void grund_t::fix_broken_texts()
 					continue;
 				}
 				const char *txt = ground_texts.get( get_ground_text_key(gr->get_pos()) );
-				if(  txt == NULL  ||  strcmp(txt, "undef") == 0  ) {
+				if(  txt == NULL  ) {
 					dbg->warning( "grund_t::fix_broken_texts()", "removing broken label at (%s)", gr->get_pos().get_str() );
 					const bool marker = gr->find<label_t>() != NULL;
 					if(  txt  ) {
@@ -625,10 +622,15 @@ void grund_t::fix_broken_texts()
 		}
 	}
 
-	// 3. every city needs its name on its townhall tile
+	// 3. every halt needs a unique name
+	FOR(vector_tpl<halthandle_t>, const halt, haltestelle_t::get_alle_haltestellen()) {
+		halt->fix_name();
+	}
+
+	// 4. every city needs its name on its townhall tile
 	FOR(weighted_vector_tpl<stadt_t*>, const city, welt->get_cities()) {
 		grund_t *gr = welt->lookup_kartenboden( city->get_pos() );
-		if(  gr  &&  (!gr->get_flag(has_text)  ||  strcmp(gr->get_text(), city->get_name()) != 0)  ) {
+		if(  gr  &&  (gr->get_text() == NULL  ||  strcmp(gr->get_text(), city->get_name()) != 0)  ) {
 			dbg->warning( "grund_t::fix_broken_texts()", "restoring label of city %s", city->get_name() );
 			gr->set_text( city->get_name() );
 		}
