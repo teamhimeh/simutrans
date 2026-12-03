@@ -918,7 +918,8 @@ void bridge_builder_t::build_bridge(player_t *player, const koord3d start, const
 					strasse_t* str = (strasse_t*)weg;
 					assert(str);
 					str->set_overtaking_mode( overtaking_mode );
-					str->set_street_flag(street_flag);
+					// CITYCAR_NO_TARGET is the default of bridges, not of the connected (non-elevated) road
+					str->set_street_flag( gr->get_typ()==grund_t::monorailboden ? street_flag : (uint8)(street_flag & ~strasse_t::CITYCAR_NO_TARGET) );
 				}
 				weg->set_vehicle_offset(vehicle_offset);
 				player_t::book_construction_costs( player, -gr->neuen_weg_bauen( weg, ribi, player ) -weg->get_desc()->get_price(), end.get_2d(), weg->get_waytype());
@@ -965,7 +966,9 @@ void bridge_builder_t::build_bridge(player_t *player, const koord3d start, const
 						bauigel.calc_route( pos, to->get_pos() );
 					}
 					bauigel.set_overtaking_mode(overtaking_mode);
-					bauigel.set_street_flag(street_flag);
+					// CITYCAR_NO_TARGET is the default of bridges, not of the connected road
+					// (the bridge tile itself keeps it, see way_builder_t::build_road())
+					bauigel.set_street_flag( (uint8)(street_flag & ~strasse_t::CITYCAR_NO_TARGET) );
 					bauigel.set_vehicle_offset(vehicle_offset);
 					if(  bauigel.get_count() == 2  ) {
 						bauigel.build();

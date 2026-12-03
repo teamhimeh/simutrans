@@ -7970,6 +7970,19 @@ const char *tool_add_citycar_t::work( player_t *player, koord3d pos )
 		// for debugging purpose, with shift pressed, add 100 cars!
 		for(uint8 i=0; i<(is_shift_pressed()?100:1); i++) {
 			private_car_t* vt = new private_car_t(gr, koord3d::invalid, default_param);
+			if(  welt->get_settings().get_use_route_for_citycars()  &&  !welt->get_cities().empty()  ) {
+				// for debugging: the car drives to a random place in a random city.
+				// The CITYCAR_NO_TARGET flag of the start tile is ignored, but the destination must allow it.
+				const weighted_vector_tpl<stadt_t*> &cities = welt->get_cities();
+				for(  uint8 attempt=0;  attempt<8;  attempt++  ) {
+					const stadt_t *city = cities.get_sum_weight()>0 ? pick_any_weighted(cities) : pick_any(cities);
+					const koord3d target = private_car_t::find_target_tile(city->get_zufallspunkt(), 3);
+					if(  target!=koord3d::invalid  &&  target!=gr->get_pos()  &&  vt->set_target(target)  ) {
+						break;
+					}
+				}
+				// no reachable destination: the car drives randomly
+			}
 			gr->obj_add(vt);
 			welt->sync.add(vt);
 		}

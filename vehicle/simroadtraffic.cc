@@ -1596,6 +1596,20 @@ bool private_car_t::calc_route_to_target()
 }
 
 
+bool private_car_t::set_target(koord3d new_target)
+{
+	target = new_target;
+	if(  calc_route_to_target()  ) {
+		return true;
+	}
+	// no route: drive randomly
+	target = koord3d::invalid;
+	full_route.clear();
+	full_route_index = 0;
+	return false;
+}
+
+
 void private_car_t::destroy_unplaced(private_car_t *car)
 {
 	// it was never added to the sync list

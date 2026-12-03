@@ -178,6 +178,13 @@ public:
 	 */
 	bool calc_route_to_target();
 
+	/**
+	 * Gives a destination to a newly created car (before it is placed on the map) and calculates the route.
+	 * Must not be called in sync_step().
+	 * @return false if there is no route. Then the car keeps having no destination (drives randomly).
+	 */
+	bool set_target(koord3d new_target);
+
 	/// deletes a car which was created but could not be placed on the map
 	static void destroy_unplaced(private_car_t *car);
 
