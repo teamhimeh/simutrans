@@ -7888,7 +7888,23 @@ void air_vehicle_t::display_after(int xpos_org, int ypos_org, bool is_global) co
 		display_swap_clip_wh(CLIP_NUM_VAR);
 		// will be dirty
 		// the aircraft!!!
-		display_color( image, xpos, ypos, get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+		// use the line color like obj_t::display() does for vehicles on the ground
+		linehandle_t line;
+		if(  !obj_t::show_owner  &&  get_owner_nr() != PLAYER_UNOWNED  &&  cnv  ) {
+			line = cnv->get_line();
+		}
+		if(  line.is_bound()  ) {
+			if(  display_normal == display_img_aux  ) {
+				display_color_img_line( image, xpos, ypos, line->get_colour(), get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+			}
+			else {
+				// GUI viewport mode: use base-coord variant to match the viewport's coordinate system
+				display_base_img_line( image, xpos, ypos, line->get_colour(), get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+			}
+		}
+		else {
+			display_color( image, xpos, ypos, get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+		}
 #ifndef MULTI_THREAD
 		vehicle_t::display_after( xpos_org, ypos_org - tile_raster_scale_y( current_flughohe - hoff - 2, raster_width ), is_global );
 #endif

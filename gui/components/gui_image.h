@@ -33,6 +33,8 @@ class gui_image_t : public gui_component_t
 
 		void set_transparent(FLAGGED_PIXVAL c) { color_index = c; }
 
+		void set_player_nr(uint8 p) { player_nr = p; }
+
 		/**
 		 * Draw the component
 		 */
