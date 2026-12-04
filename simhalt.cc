@@ -1091,6 +1091,40 @@ void haltestelle_t::set_name(const char *new_name)
 }
 
 
+// makes sure this halt has a name that is not used by another halt (used after loading)
+void haltestelle_t::fix_name()
+{
+	grund_t *gr = welt->lookup(get_basis_pos3d());
+	if(  gr == NULL  ||  gr->find<label_t>()  ) {
+		return;
+	}
+	const char *current_name = gr->get_text();
+	if(  current_name  &&  strcmp(current_name, "undef") != 0  ) {
+		const halthandle_t other = all_names.get(current_name);
+		if(  !other.is_bound()  ||  other == self  ) {
+			all_names.set( current_name, self );
+			return;
+		}
+	}
+	// missing or duplicated name: create a new unique one
+	const char *type = "H";
+	if(  station_type & airstop  ) {
+		type = "Airport";
+	}
+	else if(  station_type & dock  ) {
+		type = "Dock";
+	}
+	else if(  station_type & (railstation|monorailstop|maglevstop|narrowgaugestop)  ) {
+		type = "BF";
+	}
+	char *new_name = create_name( get_basis_pos(), type );
+	dbg->warning( "haltestelle_t::fix_name()", "name '%s' is missing or already used -> '%s'", current_name ? current_name : "(none)", new_name );
+	gr->set_text( new_name );
+	all_names.set( gr->get_text(), self );
+	free( new_name );
+}
+
+
 // returns the number of % in a printf string ....
 static int count_printf_param( const char *str )
 {

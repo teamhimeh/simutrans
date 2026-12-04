@@ -37,6 +37,7 @@
 #include "../obj/crossing.h"
 #include "../obj/groundobj.h"
 #include "../obj/label.h"
+#include "../simcity.h"
 #include "../obj/leitung2.h"
 #include "../obj/roadsign.h"
 #include "../obj/signal.h"
@@ -119,12 +120,33 @@ void grund_t::set_text(const char *text)
 }
 
 
+void grund_t::set_pos(koord3d newpos)
+{
+	if(  get_flag(has_text)  &&  newpos != pos  ) {
+		// the text table is keyed by position: re-key the entry
+		char *txt = ground_texts.remove( get_ground_text_key(pos) );
+		pos = newpos;
+		if(  txt  ) {
+			free( ground_texts.remove( get_ground_text_key(pos) ) );
+			ground_texts.put( get_ground_text_key(pos), txt );
+		}
+		else {
+			clear_flag(has_text);
+		}
+	}
+	else {
+		pos = newpos;
+	}
+}
+
+
 const char *grund_t::get_text() const
 {
 	const char *result = 0;
 	if(  get_flag(has_text)  ) {
 		result = ground_texts.get( get_ground_text_key(pos) );
 		if(result==NULL) {
+			// flag set but text missing: "undef" marks a broken label (repaired by fix_broken_texts after loading)
 			return "undef";
 		}
 		assert(result);
@@ -556,6 +578,67 @@ void grund_t::rotate90()
 	// if more than one tree on a tile .. resort since offsets changed
 	if(trees > 1) {
 		objlist.sort_trees(offset-trees+1u, trees);
+	}
+}
+
+
+// repairs labels after loading: call after cities and halts are finished
+void grund_t::fix_broken_texts()
+{
+	typedef inthashtable_tpl<uint64, char*> text_map;
+	vector_tpl<uint64> orphans;
+
+	// 1. text table entries without a tile that owns them (leftovers of moved/replaced ground)
+	FOR(text_map, const& iter, ground_texts) {
+		const koord3d k = get_ground_koord3d_key( iter.key );
+		const grund_t *gr = welt->lookup( k );
+		if(  gr == NULL  ||  !gr->get_flag(has_text)  ) {
+			orphans.append( iter.key );
+		}
+	}
+	FOR(vector_tpl<uint64>, const key, orphans) {
+		dbg->warning( "grund_t::fix_broken_texts()", "removing orphaned label '%s' at (%s)", ground_texts.get(key), get_ground_koord3d_key(key).get_str() );
+		free( ground_texts.remove(key) );
+	}
+
+	// 2. tiles with a flag but without text ("undef" is returned by get_text() for those)
+	for(  sint16 y = 0;  y < welt->get_size().y;  y++  ) {
+		for(  sint16 x = 0;  x < welt->get_size().x;  x++  ) {
+			const planquadrat_t *plan = welt->access(koord(x, y));
+			for(  uint8 i = 0;  i < plan->get_boden_count();  i++  ) {
+				grund_t *gr = plan->get_boden_bei(i);
+				if(  !gr->get_flag(has_text)  ) {
+					continue;
+				}
+				// get_text() returns "undef" if the text is missing
+				if(  strcmp(gr->get_text(), "undef") == 0  ) {
+					dbg->warning( "grund_t::fix_broken_texts()", "removing broken label at (%s)", gr->get_pos().get_str() );
+					const bool marker = gr->find<label_t>() != NULL;
+					if(  ground_texts.get( get_ground_text_key(gr->get_pos()) )  ) {
+						// a stored text "undef" is removed too
+						free( ground_texts.remove( get_ground_text_key(gr->get_pos()) ) );
+					}
+					gr->clear_flag(has_text);
+					if(  marker  ) {
+						gr->set_text("");
+					}
+				}
+			}
+		}
+	}
+
+	// 3. every halt needs a unique name
+	FOR(vector_tpl<halthandle_t>, const halt, haltestelle_t::get_alle_haltestellen()) {
+		halt->fix_name();
+	}
+
+	// 4. every city needs its name on its townhall tile
+	FOR(weighted_vector_tpl<stadt_t*>, const city, welt->get_cities()) {
+		grund_t *gr = welt->lookup_kartenboden( city->get_pos() );
+		if(  gr  &&  (!gr->get_flag(has_text)  ||  strcmp(gr->get_text(), city->get_name()) != 0)  ) {
+			dbg->warning( "grund_t::fix_broken_texts()", "restoring label of city %s", city->get_name() );
+			gr->set_text( city->get_name() );
+		}
 	}
 }
 

@@ -30,6 +30,8 @@
 
 tool_change_city_of_building_t* city_info_t::citybuilding_tool=new tool_change_city_of_building_t();
 stadt_t* city_info_t::highlighted_city = nullptr;
+char city_info_t::move_param[32];
+stadt_t* city_info_t::move_city = nullptr;
 
 /**
  * Component to show both passenger destination minimaps
@@ -215,6 +217,13 @@ void city_info_t::init()
 		highlight.pressed = false;
 		highlight.add_listener( this );
 		add_component(&highlight);
+
+		// tool to move or rebuild the cityhall
+		move_cityhall.init( button_t::box_state_automatic | button_t::flexible, "move cityhall");
+		move_cityhall.set_tooltip( "Click on the map to place the cityhall (top-left tile). Click on the old place to rebuild it." );
+		move_cityhall.pressed = false;
+		move_cityhall.add_listener( this );
+		add_component(&move_cityhall);
 		end_table();
 
 		pax_map = new_component<gui_city_minimap_t>(city);
@@ -348,6 +357,10 @@ city_info_t::~city_info_t()
 	}
 	city->stadtinfo_options = flags;
 
+	if(  move_city == city  ) {
+		move_city = nullptr;
+	}
+
 	welt->set_dirty();
 	welt->set_tool( tool_t::general_tool[TOOL_QUERY], welt->get_public_player());
 }
@@ -439,6 +452,12 @@ void gui_city_minimap_t::add_pax_dest( array2d_tpl<PIXVAL> &pax_dest, const spar
 }
 
 
+void city_info_t::update_move_param()
+{
+	sprintf(move_param, "%hi,%hi", city->get_pos().x, city->get_pos().y);
+}
+
+
 void city_info_t::update_labels()
 {
 	stadt_t* const c = city;
@@ -492,6 +511,17 @@ void city_info_t::draw(scr_coord pos, scr_size size)
 
 	// update pressed if hightlighted city is this->city
 	highlight.pressed = highlighted_city == city;
+	if(  move_cityhall.pressed  ) {
+		if(  move_city != city  ||  welt->get_tool(welt->get_active_player_nr())  !=  tool_t::general_tool[TOOL_MOVE_CITYHALL]  ) {
+			// another city or another tool got selected
+			move_cityhall.pressed = false;
+		}
+		else {
+			// the cityhall may have been moved: keep the tool parameter on the current position
+			update_move_param();
+			tool_t::general_tool[TOOL_MOVE_CITYHALL]->set_default_param( move_param );
+		}
+	}
 }
 
 
@@ -522,6 +552,24 @@ bool city_info_t::action_triggered( gui_action_creator_t *comp,value_t /* */)
 		welt->set_background_dirty();
 		welt->set_tool( citybuilding_tool, welt->get_public_player());
 
+		return true;
+	}
+	if(  comp==&move_cityhall  ) {
+		if(  move_cityhall.pressed  ) {
+			tool_t *tool = tool_t::general_tool[TOOL_MOVE_CITYHALL];
+			// record this city; other city windows release their button in draw()
+			move_city = city;
+			update_move_param();
+			tool->set_default_param( move_param );
+			welt->set_dirty();
+			welt->set_tool( tool, welt->get_public_player());
+		}
+		else {
+			if(  move_city == city  ) {
+				move_city = nullptr;
+			}
+			welt->set_tool( tool_t::general_tool[TOOL_QUERY], welt->get_public_player());
+		}
 		return true;
 	}
 	else if (  comp==&highlight && !highlight.pressed  ) {

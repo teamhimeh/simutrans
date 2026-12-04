@@ -443,6 +443,14 @@ public:
 	/// @return true, if a townhall tile can be built on this ground (replacing a 1x1 city building is ok)
 	static bool is_tile_ok_for_townhall(const grund_t *gr);
 
+	/**
+	 * Moves (or rebuilds in place, if @p target is the current position) the townhall of this city.
+	 * The new townhall is chosen for the current inhabitants and keeps the layout of the old one;
+	 * @p target is the top-left tile of the building.
+	 * @return NULL on success, otherwise an error message (nothing is changed then)
+	 */
+	const char *move_townhall(koord target);
+
 	// removes only this single house tile from the city house list (e.g. an invalid duplicate tile)
 	void remove_gebaeude_tile_from_stadt(gebaeude_t *gb);
 
