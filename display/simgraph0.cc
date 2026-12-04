@@ -34,9 +34,13 @@ void env_t_rgb_to_system_colors()
 {
 }
 
-scr_coord_val display_set_base_raster_width(scr_coord_val)
+scr_coord_val display_set_base_raster_width(scr_coord_val new_raster)
 {
-	return 0;
+	// no display, but building height clearance calculation needs the real value
+	scr_coord_val old = base_tile_raster_width;
+	base_tile_raster_width = new_raster;
+	tile_raster_width = new_raster;
+	return old;
 }
 
 void set_zoom_factor(int)
