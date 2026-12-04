@@ -33,6 +33,7 @@
 #include "../simversion.h"
 #include "../simworld.h"
 #include "../script/script.h"
+#include "../utils/json_unescape.h"
 #include "../utils/plainstring.h"
 #include "mcp_tools.h"
 
@@ -547,24 +548,5 @@ std::string mcp_server_t::json_get_string(const std::string &json, const std::st
 	if (raw.size() < 2 || raw.front() != '"' || raw.back() != '"') {
 		return raw; // not a JSON string literal, return as-is
 	}
-	// Unescape basic sequences
-	std::string out;
-	out.reserve(raw.size());
-	for (size_t i = 1; i + 1 < raw.size(); ++i) {
-		if (raw[i] == '\\' && i + 2 < raw.size()) {
-			++i;
-			switch (raw[i]) {
-				case '"':  out += '"';  break;
-				case '\\': out += '\\'; break;
-				case '/':  out += '/';  break;
-				case 'n':  out += '\n'; break;
-				case 'r':  out += '\r'; break;
-				case 't':  out += '\t'; break;
-				default:   out += raw[i]; break;
-			}
-		} else {
-			out += raw[i];
-		}
-	}
-	return out;
+	return json_unescape_string(raw);
 }
