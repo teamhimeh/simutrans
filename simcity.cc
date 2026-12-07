@@ -614,24 +614,44 @@ private:
 };
 
 
-bool stadt_t::is_tile_ok_for_townhall(const grund_t *gr)
+// returns NULL if a townhall may be built on this tile, otherwise the reason why not
+static const char *townhall_tile_error(const grund_t *gr)
 {
-	if(  gr == NULL  ||  gr->is_halt()  ||  hausbauer_t::has_way_objects(gr)  ||  gr->kann_alle_obj_entfernen(NULL) != NULL  ) {
-		return false;
+	if(  gr == NULL  ) {
+		return "Tile is outside the map.";
+	}
+	if(  gr->is_halt()  ) {
+		return "Tile is occupied by a station.";
+	}
+	if(  hausbauer_t::has_way_objects(gr)  ) {
+		return "Tile has ways or way objects (signals, catenary, ...).";
+	}
+	if(  const char *err = gr->kann_alle_obj_entfernen(NULL)  ) {
+		return err; // object that cannot be removed (e.g. owned by another player)
 	}
 	// nothing above (bridges, elevated ways)
-	if(  welt->lookup_no_dummy( gr->get_pos() + koord3d(0, 0, 1) )  ) {
-		return false;
+	karte_ptr_t world;
+	if(  world->lookup_no_dummy( gr->get_pos() + koord3d(0, 0, 1) )  ) {
+		return "A bridge or elevated way is directly above the tile.";
 	}
 	if(  gr->get_typ() == grund_t::boden  ) {
-		return gr->ist_natur();
+		return gr->ist_natur() ? NULL : "Tile is not empty land (road, way or other object).";
 	}
 	if(  gr->get_typ() == grund_t::fundament  ) {
 		// only single tile city buildings are replaced; replacing a part of a larger building would break it
 		const gebaeude_t *gb = gr->find<gebaeude_t>();
-		return gb  &&  gb->is_city_building()  &&  gb->get_tile()->get_desc()->get_area() == 1;
+		if(  gb  &&  gb->is_city_building()  &&  gb->get_tile()->get_desc()->get_area() == 1  ) {
+			return NULL;
+		}
+		return "Tile has a building that cannot be replaced (only single tile city houses can).";
 	}
-	return false;
+	return "Tile type is not suitable for a townhall.";
+}
+
+
+bool stadt_t::is_tile_ok_for_townhall(const grund_t *gr)
+{
+	return townhall_tile_error(gr) == NULL;
 }
 
 
@@ -3017,7 +3037,7 @@ const char *stadt_t::move_townhall(koord target)
 
 	grund_t *tgt = welt->lookup_kartenboden(target);
 	if(  tgt == NULL  ) {
-		return "";
+		return "The target tile is outside the map.";
 	}
 	const sint8 base_z = tgt->get_pos().z;
 
@@ -3041,49 +3061,70 @@ const char *stadt_t::move_townhall(koord target)
 	// moving only needs a single road tile in front of the hall (no big road building)
 	road1 = road0;
 
-	// ---- check everything before anything is removed ----
+	// ---- check everything before anything is removed (the error tells why the townhall cannot be built) ----
 	const climate_bits cl = desc->get_allowed_climate_bits();
 	koord k;
 	for(  k.y = 0;  k.y < size.y;  k.y++  ) {
 		for(  k.x = 0;  k.x < size.x;  k.x++  ) {
 			const koord p = target + k;
 			const grund_t *gr = welt->lookup_kartenboden(p);
-			if(  gr == NULL  ||  ((1 << welt->get_climate(p)) & cl) == 0  ) {
-				return "Cannot build the townhall here.";
+			if(  gr == NULL  ) {
+				return "The townhall would be partly outside the map.";
+			}
+			if(  ((1 << welt->get_climate(p)) & cl) == 0  ) {
+				return "The climate of a tile does not allow this townhall.";
 			}
 			const bool in_old = p.x >= old_origin.x  &&  p.y >= old_origin.y  &&  p.x < old_origin.x+old_size.x  &&  p.y < old_origin.y+old_size.y;
 			if(  in_old  ) {
 				// the old townhall will be removed, its ground is restored to natural height there
 				if(  old_z != base_z  ||  gr->get_pos().z != base_z  ) {
-					return "Cannot build the townhall here.";
+					return "The old townhall and the new place are at different heights.";
 				}
-				if(  gr->is_halt()  ||  hausbauer_t::has_way_objects(gr)  ) {
-					return "Cannot build the townhall here.";
+				if(  gr->is_halt()  ) {
+					return "Tile is occupied by a station.";
+				}
+				if(  hausbauer_t::has_way_objects(gr)  ) {
+					return "Tile has ways or way objects (signals, catenary, ...).";
 				}
 			}
 			else {
-				if(  gr->get_grund_hang() != slope_t::flat  ||  gr->get_pos().z != base_z  ||  !is_tile_ok_for_townhall(gr)  ) {
-					return "Cannot build the townhall here.";
+				if(  gr->get_grund_hang() != slope_t::flat  ) {
+					return "Tile is not flat.";
+				}
+				if(  gr->get_pos().z != base_z  ) {
+					return "The tiles of the townhall are not at the same height.";
+				}
+				if(  const char *err = townhall_tile_error(gr)  ) {
+					return err;
 				}
 			}
 		}
 	}
 	// elevated ways and bridges above the townhall (the old townhall's ground is restored at the same height)
 	if(  !welt->is_building_clearance_ok(target, size.x, size.y, desc)  ) {
-		return "Cannot build the townhall here.";
+		return "Not enough height clearance: a bridge or elevated way is above the townhall.";
 	}
 	for(  k.y = road0.y;  k.y <= road1.y;  k.y++  ) for(  k.x = road0.x;  k.x <= road1.x;  k.x++  ) {
 		const grund_t *gr = welt->lookup_kartenboden(target + k);
 		if(  gr == NULL  ) {
-			return "Cannot build the townhall here.";
+			return "No room for the road in front of the townhall (outside the map).";
 		}
 		const koord p = target + k;
 		const bool in_old = p.x >= old_origin.x  &&  p.y >= old_origin.y  &&  p.x < old_origin.x+old_size.x  &&  p.y < old_origin.y+old_size.y;
 		if(  in_old  ) {
 			continue;
 		}
-		if(  gr->get_typ() != grund_t::boden  ||  gr->is_halt()  ||  (gr->hat_wege() && !(gr->hat_weg(road_wt) && !gr->has_two_ways()))  ||  gr->kann_alle_obj_entfernen(NULL) != NULL  ) {
-			return "Cannot build the townhall here.";
+		if(  gr->get_typ() != grund_t::boden  ) {
+			return "The tile in front of the townhall (for its road) is not ground.";
+		}
+		if(  gr->is_halt()  ) {
+			return "The tile in front of the townhall (for its road) is occupied by a station.";
+		}
+		if(  gr->hat_wege()  &&  !(gr->hat_weg(road_wt) && !gr->has_two_ways())  ) {
+			return "The tile in front of the townhall (for its road) has a way that is not a plain road.";
+		}
+		if(  gr->kann_alle_obj_entfernen(NULL) != NULL  ) {
+			return "The tile in front of the townhall (for its road) is not empty.";
 		}
 	}
 	// ---- point of no return ----
