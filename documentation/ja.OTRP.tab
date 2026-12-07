@@ -1048,8 +1048,6 @@ The townhall would be partly outside the map.
 市役所の一部がマップの外にはみ出します.
 The climate of a tile does not allow this townhall.
 気候条件により, この市役所は建てられません.
-The old townhall and the new place are at different heights.
-元の市役所と移転先の高さが異なります.
 Tile is occupied by a station.
 停留所・駅があるマスには建てられません.
 Tile has ways or way objects (signals, catenary, ...).
@@ -1070,16 +1068,6 @@ Tile type is not suitable for a townhall.
 このマスは市役所に適していません.
 Not enough height clearance: a bridge or elevated way is above the townhall.
 高さの余裕が足りません: 市役所の上に橋または高架があります.
-No room for the road in front of the townhall (outside the map).
-市役所の前に道路を置く場所がありません(マップの外です).
-The tile in front of the townhall (for its road) is not ground.
-市役所の前の道路用のマスが地面ではありません.
-The tile in front of the townhall (for its road) is occupied by a station.
-市役所の前の道路用のマスに停留所・駅があります.
-The tile in front of the townhall (for its road) has a way that is not a plain road.
-市役所の前の道路用のマスに, 通常の道路以外の線路・道があります.
-The tile in front of the townhall (for its road) is not empty.
-市役所の前の道路用のマスに撤去できないものがあります.
 Cannot build the townhall here.
 ここには市役所を建てられません.
 #------その他の翻訳------
