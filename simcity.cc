@@ -3141,18 +3141,6 @@ const char *stadt_t::move_townhall(koord target)
 		townhall_road = (rgr  &&  rgr->hat_weg(road_wt)) ? target + road0 : koord::invalid;
 	}
 
-	// fill the free part of the old townhall area with normal city buildings
-	for(  k.y = 0;  k.y < old_size.y;  k.y++  ) {
-		for(  k.x = 0;  k.x < old_size.x;  k.x++  ) {
-			const koord p = old_origin + k;
-			grund_t *gr = welt->lookup_kartenboden(p);
-			if(  gr  &&  gr->ist_natur()  &&  gr->kann_alle_obj_entfernen(NULL) == NULL  &&
-				  (  gr->get_grund_hang() == slope_t::flat  ||  welt->lookup_no_dummy(koord3d(p, welt->max_hgt(p))) == NULL  )  ) {
-				build_city_building(p);
-			}
-		}
-	}
-
 	recalc_city_size();
 	welt->set_dirty();
 	return NULL;
