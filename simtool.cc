@@ -12357,6 +12357,20 @@ bool tool_move_cityhall_t::init(player_t *player)
 		open_error_msg_win("This tool must be executed by the public player.");
 		return false;
 	}
+	// cursor shows the footprint of the townhall (clicked tile = top-left tile)
+	cursor_area = koord(1,1);
+	cursor_centered = false;
+	cursor_offset = koord(0,0);
+	sint16 cx, cy;
+	if(  default_param  &&  sscanf(default_param, "%hi,%hi", &cx, &cy) == 2  ) {
+		if(  const grund_t *gr = welt->lookup_kartenboden(koord(cx, cy))  ) {
+			if(  const gebaeude_t *gb = gr->find<gebaeude_t>()  ) {
+				if(  gb->is_townhall()  ) {
+					cursor_area = gb->get_tile()->get_desc()->get_size(gb->get_tile()->get_layout());
+				}
+			}
+		}
+	}
 	return true;
 }
 

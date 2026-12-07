@@ -3038,6 +3038,9 @@ const char *stadt_t::move_townhall(koord target)
 		default:            road0 = koord(0, size.y);   road1 = koord(size.x-1, size.y); break;
 	}
 
+	// moving only needs a single road tile in front of the hall (no big road building)
+	road1 = road0;
+
 	// ---- check everything before anything is removed ----
 	const climate_bits cl = desc->get_allowed_climate_bits();
 	koord k;
@@ -3085,12 +3088,6 @@ const char *stadt_t::move_townhall(koord target)
 	}
 	// ---- point of no return ----
 
-	// road to reconnect later
-	koord alte_str(koord::invalid);
-	if(  welt->lookup_kartenboden(townhall_road)  &&  welt->lookup_kartenboden(townhall_road)->hat_weg(road_wt)  ) {
-		alte_str = townhall_road;
-	}
-
 	// remove the city label here (the ground may be replaced and change its height; labels are stored by position)
 	plainstring cityname = name;
 	old_gr->set_text(NULL);
@@ -3135,25 +3132,10 @@ const char *stadt_t::move_townhall(koord target)
 			}
 		}
 		if(  !has_existing_road  ) {
-			if(  road0 != road1  ) {
-				way_builder_t bauigel(NULL);
-				bauigel.init_builder(way_builder_t::strasse, welt->get_city_road(), NULL, NULL);
-				bauigel.set_build_sidewalk(true);
-				bauigel.calc_straight_route(welt->lookup_kartenboden(target + road0)->get_pos(), welt->lookup_kartenboden(target + road1)->get_pos());
-				bauigel.set_overtaking_mode(twoway_mode);
-				bauigel.build();
-			}
-			else {
-				build_road(target + road0, NULL, true);
-			}
+			// only one tile; build_road connects it to neighbouring roads
+			build_road(target + road0, NULL, true);
 		}
 		townhall_road = target + road0;
-		if(  alte_str != koord::invalid  &&  alte_str != townhall_road  &&  welt->lookup_kartenboden(townhall_road)  ) {
-			way_builder_t bauer(NULL);
-			bauer.init_builder(way_builder_t::strasse | way_builder_t::terraform_flag, welt->get_city_road());
-			bauer.calc_route(welt->lookup_kartenboden(alte_str)->get_pos(), welt->lookup_kartenboden(townhall_road)->get_pos());
-			bauer.build();
-		}
 	}
 
 	// fill the free part of the old townhall area with normal city buildings
