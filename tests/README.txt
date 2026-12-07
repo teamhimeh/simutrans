@@ -107,3 +107,10 @@ test that needs no pakset and no game executable:
 
 The game-side behavior (returned error strings, written files) is covered by
 `tests/automated-tests/tests/test_save_game.nut`; it writes to `save/` of the working directory.
+
+## Unit test for MCP JSON strings
+
+The MCP server resolves JSON string escapes (including `\uXXXX`) with `utils/json_unescape.h`.
+Its test needs no pakset and no game executable:
+
+    python tests/test_json_unescape.py --cxx g++
