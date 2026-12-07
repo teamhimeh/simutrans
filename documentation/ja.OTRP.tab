@@ -1033,6 +1033,55 @@ Double crossover A
 複線渡り線 A
 Double crossover B
 複線渡り線 B
+#------市役所の移転------
+move cityhall
+市役所を移転
+Click on the map to place the cityhall (top-left tile). Click on the old place to rebuild it.
+マップをクリックして市役所を配置します(クリックしたマスが左上になります). 元の場所をクリックすると建て直します.
+City not found.
+都市が見つかりません.
+No townhall found.
+市役所が見つかりません.
+The target tile is outside the map.
+指定したマスがマップの外です.
+The townhall would be partly outside the map.
+市役所の一部がマップの外にはみ出します.
+The climate of a tile does not allow this townhall.
+気候条件により, この市役所は建てられません.
+The old townhall and the new place are at different heights.
+元の市役所と移転先の高さが異なります.
+Tile is occupied by a station.
+停留所・駅があるマスには建てられません.
+Tile has ways or way objects (signals, catenary, ...).
+線路・道路や信号・架線などがあるマスには建てられません.
+Tile is not flat.
+平らでないマスには建てられません.
+The tiles of the townhall are not at the same height.
+市役所を建てるマスの高さが揃っていません.
+Tile is outside the map.
+マスがマップの外にあります.
+A bridge or elevated way is directly above the tile.
+マスの真上に橋または高架があります.
+Tile is not empty land (road, way or other object).
+空き地ではないマスには建てられません(道路・線路などがあります).
+Tile has a building that cannot be replaced (only single tile city houses can).
+置き換えられない建物があります(1マスの都市の建物のみ置き換え可能です).
+Tile type is not suitable for a townhall.
+このマスは市役所に適していません.
+Not enough height clearance: a bridge or elevated way is above the townhall.
+高さの余裕が足りません: 市役所の上に橋または高架があります.
+No room for the road in front of the townhall (outside the map).
+市役所の前に道路を置く場所がありません(マップの外です).
+The tile in front of the townhall (for its road) is not ground.
+市役所の前の道路用のマスが地面ではありません.
+The tile in front of the townhall (for its road) is occupied by a station.
+市役所の前の道路用のマスに停留所・駅があります.
+The tile in front of the townhall (for its road) has a way that is not a plain road.
+市役所の前の道路用のマスに, 通常の道路以外の線路・道があります.
+The tile in front of the townhall (for its road) is not empty.
+市役所の前の道路用のマスに撤去できないものがあります.
+Cannot build the townhall here.
+ここには市役所を建てられません.
 #------その他の翻訳------
 v%d (current version)
 v%d (現在のバージョン)
