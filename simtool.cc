@@ -12357,39 +12357,59 @@ bool tool_move_cityhall_t::init(player_t *player)
 		open_error_msg_win("This tool must be executed by the public player.");
 		return false;
 	}
-	// cursor shows the footprint of the townhall (clicked tile = top-left tile)
+	// cursor shows the footprint of the townhall that will really be built (clicked tile = top-left tile)
 	cursor_area = koord(1,1);
 	cursor_centered = false;
 	cursor_offset = koord(0,0);
-	sint16 cx, cy;
-	if(  default_param  &&  sscanf(default_param, "%hi,%hi", &cx, &cy) == 2  ) {
-		if(  const grund_t *gr = welt->lookup_kartenboden(koord(cx, cy))  ) {
-			if(  const gebaeude_t *gb = gr->find<gebaeude_t>()  ) {
-				if(  gb->is_townhall()  ) {
-					cursor_area = gb->get_tile()->get_desc()->get_size(gb->get_tile()->get_layout());
-				}
-			}
+	if(  const stadt_t *city = find_city()  ) {
+		const koord size = city->get_new_townhall_size(city->get_pos());
+		if(  size.x > 0  &&  size.y > 0  ) {
+			cursor_area = size;
 		}
 	}
 	return true;
 }
+
+stadt_t *tool_move_cityhall_t::find_city() const
+{
+	sint16 cx, cy;
+	if(  !default_param  ||  sscanf(default_param, "%hi,%hi", &cx, &cy) != 2  ) {
+		return NULL;
+	}
+	FOR(weighted_vector_tpl<stadt_t*>, const c, welt->get_cities()) {
+		if(  c->get_pos() == koord(cx, cy)  ) {
+			return c;
+		}
+	}
+	return NULL;
+}
+
+
+// the size depends on the climate at the target: update the cursor area while the mouse moves
+char const* tool_move_cityhall_t::move(player_t *, uint16, koord3d pos)
+{
+	if(  const stadt_t *city = find_city()  ) {
+		const koord size = city->get_new_townhall_size(pos.get_2d());
+		if(  size.x > 0  &&  size.y > 0  &&  size != cursor_area  ) {
+			cursor_area = size;
+			if(  zeiger_t *z = welt->get_zeiger()  ) {
+				z->set_area( cursor_area, false, koord(0,0) );
+			}
+		}
+	}
+	return NULL;
+}
+
 
 char const* tool_move_cityhall_t::work(player_t *player, koord3d pos)
 {
 	if(  !player->is_public_service()  ) {
 		return "This tool must be executed by the public player.";
 	}
-	sint16 cx, cy;
-	if(  !default_param  ||  sscanf(default_param, "%hi,%hi", &cx, &cy) != 2  ) {
+	if(  !default_param  ) {
 		return "";
 	}
-	stadt_t *city = NULL;
-	FOR(weighted_vector_tpl<stadt_t*>, const c, welt->get_cities()) {
-		if(  c->get_pos() == koord(cx, cy)  ) {
-			city = c;
-			break;
-		}
-	}
+	stadt_t *city = find_city();
 	if(  city == NULL  ) {
 		return "City not found.";
 	}

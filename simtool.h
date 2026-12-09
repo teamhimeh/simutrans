@@ -1710,11 +1710,13 @@ public:
  * the clicked tile becomes the top-left tile of the new townhall; public player only */
 class tool_move_cityhall_t : public tool_t {
 	cbuffer_t param_buf; ///< keeps default_param up to date with the city position after moving
+	stadt_t *find_city() const; ///< city of default_param ("<x>,<y>") or NULL
 public:
 	tool_move_cityhall_t() : tool_t(TOOL_MOVE_CITYHALL | GENERAL_TOOL) {}
 	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("move cityhall"); }
 	bool init(player_t*) OVERRIDE;
 	char const* work(player_t*, koord3d) OVERRIDE;
+	char const* move(player_t*, uint16, koord3d) OVERRIDE;
 	bool is_init_network_safe() const OVERRIDE { return true; }
 };
 

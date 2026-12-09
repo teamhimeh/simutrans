@@ -3021,6 +3021,24 @@ void stadt_t::check_bau_townhall(bool new_town)
 }
 
 
+// size of the townhall that move_townhall() would build when placed at target (depends on the population and the climate there)
+koord stadt_t::get_new_townhall_size(koord target) const
+{
+	const grund_t *old_gr = welt->lookup_kartenboden(pos);
+	const gebaeude_t *old_gb = old_gr ? old_gr->find<gebaeude_t>() : NULL;
+	if(  old_gb == NULL  ||  !old_gb->is_townhall()  ) {
+		return koord(0,0);
+	}
+	const building_desc_t *desc_old = old_gb->get_tile()->get_desc();
+	const int old_layout = old_gb->get_tile()->get_layout();
+	const building_desc_t *desc = hausbauer_t::get_special(bev, building_desc_t::townhall, welt->get_timeline_year_month(), false, welt->get_climate(target));
+	if(  desc == NULL  ) {
+		desc = desc_old;
+	}
+	return desc->get_size(old_layout % desc->get_all_layouts());
+}
+
+
 const char *stadt_t::move_townhall(koord target)
 {
 	grund_t *old_gr = welt->lookup_kartenboden(pos);
