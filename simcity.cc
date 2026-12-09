@@ -3021,21 +3021,16 @@ void stadt_t::check_bau_townhall(bool new_town)
 }
 
 
-// size of the townhall that move_townhall() would build when placed at target (depends on the population and the climate there)
-koord stadt_t::get_new_townhall_size(koord target) const
+// size of the townhall that move_townhall() builds: the current townhall is rebuilt (same type and layout)
+// no random selection here: this is also used for the cursor preview, which must not touch the random generator
+koord stadt_t::get_new_townhall_size() const
 {
 	const grund_t *old_gr = welt->lookup_kartenboden(pos);
 	const gebaeude_t *old_gb = old_gr ? old_gr->find<gebaeude_t>() : NULL;
 	if(  old_gb == NULL  ||  !old_gb->is_townhall()  ) {
 		return koord(0,0);
 	}
-	const building_desc_t *desc_old = old_gb->get_tile()->get_desc();
-	const int old_layout = old_gb->get_tile()->get_layout();
-	const building_desc_t *desc = hausbauer_t::get_special(bev, building_desc_t::townhall, welt->get_timeline_year_month(), false, welt->get_climate(target));
-	if(  desc == NULL  ) {
-		desc = desc_old;
-	}
-	return desc->get_size(old_layout % desc->get_all_layouts());
+	return old_gb->get_tile()->get_desc()->get_size(old_gb->get_tile()->get_layout());
 }
 
 
@@ -3058,11 +3053,9 @@ const char *stadt_t::move_townhall(koord target)
 	}
 	const sint8 base_z = tgt->get_pos().z;
 
-	const building_desc_t *desc = hausbauer_t::get_special(bev, building_desc_t::townhall, welt->get_timeline_year_month(), false, welt->get_climate(target));
-	if(  desc == NULL  ) {
-		desc = desc_old;
-	}
-	const int layout = old_layout % desc->get_all_layouts();
+	// the same townhall is rebuilt (a bigger one is built by the normal city growth)
+	const building_desc_t *desc = desc_old;
+	const int layout = old_layout;
 	const koord size = desc->get_size(layout);
 	const uint8 dir = ribi_t::layout_to_ribi[layout & 3];
 
@@ -3153,10 +3146,9 @@ const char *stadt_t::move_townhall(koord target)
 	pos = new_pos;
 	welt->lookup_kartenboden(pos)->set_text( cityname );
 
-	// no road is built: townhall_road is only kept if there is a road in front of the hall
+	// no road is built; townhall_road is the tile in front of the hall (all users check that a road exists there)
 	if(  road0 != koord::invalid  ) {
-		const grund_t *rgr = welt->lookup_kartenboden(target + road0);
-		townhall_road = (rgr  &&  rgr->hat_weg(road_wt)) ? target + road0 : koord::invalid;
+		townhall_road = target + road0;
 	}
 
 	recalc_city_size();

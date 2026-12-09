@@ -1716,7 +1716,6 @@ public:
 	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("move cityhall"); }
 	bool init(player_t*) OVERRIDE;
 	char const* work(player_t*, koord3d) OVERRIDE;
-	char const* move(player_t*, uint16, koord3d) OVERRIDE;
 	bool is_init_network_safe() const OVERRIDE { return true; }
 };
 

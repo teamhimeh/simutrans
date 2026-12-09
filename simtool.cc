@@ -12362,7 +12362,7 @@ bool tool_move_cityhall_t::init(player_t *player)
 	cursor_centered = false;
 	cursor_offset = koord(0,0);
 	if(  const stadt_t *city = find_city()  ) {
-		const koord size = city->get_new_townhall_size(city->get_pos());
+		const koord size = city->get_new_townhall_size();
 		if(  size.x > 0  &&  size.y > 0  ) {
 			cursor_area = size;
 		}
@@ -12379,22 +12379,6 @@ stadt_t *tool_move_cityhall_t::find_city() const
 	FOR(weighted_vector_tpl<stadt_t*>, const c, welt->get_cities()) {
 		if(  c->get_pos() == koord(cx, cy)  ) {
 			return c;
-		}
-	}
-	return NULL;
-}
-
-
-// the size depends on the climate at the target: update the cursor area while the mouse moves
-char const* tool_move_cityhall_t::move(player_t *, uint16, koord3d pos)
-{
-	if(  const stadt_t *city = find_city()  ) {
-		const koord size = city->get_new_townhall_size(pos.get_2d());
-		if(  size.x > 0  &&  size.y > 0  &&  size != cursor_area  ) {
-			cursor_area = size;
-			if(  zeiger_t *z = welt->get_zeiger()  ) {
-				z->set_area( cursor_area, false, koord(0,0) );
-			}
 		}
 	}
 	return NULL;
