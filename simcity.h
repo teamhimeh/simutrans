@@ -451,6 +451,9 @@ public:
 	 */
 	const char *move_townhall(koord target);
 
+	/// size of the townhall that move_townhall builds (koord(0,0) if the city has no townhall)
+	koord get_new_townhall_size() const;
+
 	// removes only this single house tile from the city house list (e.g. an invalid duplicate tile)
 	void remove_gebaeude_tile_from_stadt(gebaeude_t *gb);
 

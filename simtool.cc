@@ -12357,25 +12357,43 @@ bool tool_move_cityhall_t::init(player_t *player)
 		open_error_msg_win("This tool must be executed by the public player.");
 		return false;
 	}
+	// cursor shows the footprint of the townhall that will really be built (clicked tile = top-left tile)
+	cursor_area = koord(1,1);
+	cursor_centered = false;
+	cursor_offset = koord(0,0);
+	if(  const stadt_t *city = find_city()  ) {
+		const koord size = city->get_new_townhall_size();
+		if(  size.x > 0  &&  size.y > 0  ) {
+			cursor_area = size;
+		}
+	}
 	return true;
 }
+
+stadt_t *tool_move_cityhall_t::find_city() const
+{
+	sint16 cx, cy;
+	if(  !default_param  ||  sscanf(default_param, "%hi,%hi", &cx, &cy) != 2  ) {
+		return NULL;
+	}
+	FOR(weighted_vector_tpl<stadt_t*>, const c, welt->get_cities()) {
+		if(  c->get_pos() == koord(cx, cy)  ) {
+			return c;
+		}
+	}
+	return NULL;
+}
+
 
 char const* tool_move_cityhall_t::work(player_t *player, koord3d pos)
 {
 	if(  !player->is_public_service()  ) {
 		return "This tool must be executed by the public player.";
 	}
-	sint16 cx, cy;
-	if(  !default_param  ||  sscanf(default_param, "%hi,%hi", &cx, &cy) != 2  ) {
+	if(  !default_param  ) {
 		return "";
 	}
-	stadt_t *city = NULL;
-	FOR(weighted_vector_tpl<stadt_t*>, const c, welt->get_cities()) {
-		if(  c->get_pos() == koord(cx, cy)  ) {
-			city = c;
-			break;
-		}
-	}
+	stadt_t *city = find_city();
 	if(  city == NULL  ) {
 		return "City not found.";
 	}
