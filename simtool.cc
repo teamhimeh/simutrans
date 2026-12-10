@@ -3196,7 +3196,12 @@ bool tool_build_way_t::init( player_t *player, bool called_from_move )
 	if(  !params_parsed  ) {
 		// local tool (default_param is only the way name): use the setting of this client
 		prohibit_one_tile_way = env_t::prohibit_one_tile_way;
+		if(  !street_flag_defaulted  &&  desc  &&  desc->get_wtyp()==road_wt  &&  desc->get_styp()==type_elevated  ) {
+			// default: citycars do not choose an elevated road as their destination (can be changed by the player)
+			street_flag |= strasse_t::CITYCAR_NO_TARGET;
+		}
 	}
+	street_flag_defaulted = true;
 
 	if (  !called_from_move  &&  is_ctrl_pressed()  &&  can_use_gui()  ) {
 		create_win(new overtaking_mode_frame_t(player, this, desc->get_styp()==0||desc->get_styp()==type_tram), w_info, (ptrdiff_t)this);
@@ -8036,11 +8041,25 @@ const char *tool_add_citycar_t::work( player_t *player, koord3d pos )
 	}
 	grund_t *gr = tool_intern_koord_to_weg_grund( player, welt, pos, road_wt );
 
-	if(  gr != NULL  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL) {
+	// not on a level crossing: the new car would block the crossing for trains or ships
+	if(  gr != NULL  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL  &&  gr->get_crossing() == NULL) {
 		// add citycar
 		// for debugging purpose, with shift pressed, add 100 cars!
 		for(uint8 i=0; i<(is_shift_pressed()?100:1); i++) {
-			private_car_t* vt = new private_car_t(gr, koord::invalid, default_param);
+			private_car_t* vt = new private_car_t(gr, koord3d::invalid, default_param);
+			if(  welt->get_settings().get_use_route_for_citycars()  &&  !welt->get_cities().empty()  ) {
+				// for debugging: the car drives to a random place in a random city.
+				// The CITYCAR_NO_TARGET flag of the start tile is ignored, but the destination must allow it.
+				const weighted_vector_tpl<stadt_t*> &cities = welt->get_cities();
+				for(  uint8 attempt=0;  attempt<8;  attempt++  ) {
+					const stadt_t *city = cities.get_sum_weight()>0 ? pick_any_weighted(cities) : pick_any(cities);
+					const koord3d target = private_car_t::find_target_tile(city->get_zufallspunkt(), 3);
+					if(  target!=koord3d::invalid  &&  target!=gr->get_pos()  &&  vt->set_target(target)  ) {
+						break;
+					}
+				}
+				// no reachable destination: the car drives randomly
+			}
 			gr->obj_add(vt);
 			welt->sync.add(vt);
 		}
