@@ -2598,6 +2598,10 @@ void stadt_t::check_bau_townhall(bool new_town)
 		// find<> instead of first_obj(): ground objects or ways are sorted before buildings
 		gebaeude_t* gb = gr->find<gebaeude_t>();
 		bool neugruendung = !has_townhall ||  !gb || !gb->is_townhall();
+		if(  !neugruendung  &&  prohibit_remove  ) {
+			// protected cityhall: it stays even if the city has grown
+			return;
+		}
 		bool umziehen = !neugruendung;
 		koord alte_str(koord::invalid);
 		koord best_pos(pos);
