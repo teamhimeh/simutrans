@@ -331,6 +331,8 @@ protected:
 	overtaking_mode_t overtaking_mode;
 	bool look_toolbar = false;
 	uint8 street_flag;
+	// true once the default street_flag for the way type (e.g. CITYCAR_NO_TARGET for elevated roads) is applied
+	bool street_flag_defaulted = false;
 	sint8 height_offset;
 	sint8 vehicle_offset;
 	// true: closed diagonals (two ways on disjoint diagonal bends) may be built
@@ -432,7 +434,8 @@ private:
 public:
 	tool_build_bridge_t() : two_click_tool_t(TOOL_BUILD_BRIDGE | GENERAL_TOOL) {
 		overtaking_mode = twoway_mode;
-		street_flag = 0;
+		// default: citycars do not choose a bridge as their destination (can be changed by the player)
+		street_flag = strasse_t::CITYCAR_NO_TARGET;
 		vehicle_offset = 0;
 	}
 	image_id get_icon(player_t*) const OVERRIDE { return grund_t::underground_mode==grund_t::ugm_all ? IMG_EMPTY : icon; }
@@ -471,7 +474,8 @@ private:
 public:
 	tool_build_tunnel_t() : two_click_tool_t(TOOL_BUILD_TUNNEL | GENERAL_TOOL) {
 		overtaking_mode = twoway_mode;
-		street_flag = 0;
+		// default: citycars do not choose a tunnel as their destination (can be changed by the player)
+		street_flag = strasse_t::CITYCAR_NO_TARGET;
 		vehicle_offset = 0;
 		allow_closed_diagonal = env_t::always_allow_closed_diagonal;
 	}

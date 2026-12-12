@@ -409,6 +409,9 @@ private:
 	uint16 citycar_route_weight_crowded;
 	uint16 citycar_route_weight_vacant;
 	sint16 citycar_route_weight_speed;
+	// true: citycars are generated for passengers without (or with crowded) public route
+	// and drive along a calculated route to their destination
+	bool use_route_for_citycars;
 	
 	// only for trains. If true, trains advance to the end of the platform.
 	bool advance_to_end;
@@ -877,6 +880,8 @@ public:
 	
 	uint16 get_citycar_max_look_forward() const { return citycar_max_look_forward; }
 	citycar_routing_param_t get_citycar_routing_param() const;
+	bool get_use_route_for_citycars() const { return use_route_for_citycars; }
+	void set_use_route_for_citycars(bool b) { use_route_for_citycars = b; }
 	
 	bool get_advance_to_end() const { return advance_to_end; }
 	void set_advance_to_end(bool b) { advance_to_end = b; }

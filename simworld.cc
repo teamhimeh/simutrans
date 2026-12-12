@@ -4497,6 +4497,9 @@ void karte_t::step()
 	// a local schedule editor asked for it.
 	step_schedule_route();
 
+	// citycars whose route was broken get a new route here (route search must not run in sync_step())
+	private_car_t::step_reroute();
+
 	DBG_DEBUG4("karte_t::step", "end");
 }
 
