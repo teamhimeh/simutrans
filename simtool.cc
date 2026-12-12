@@ -751,6 +751,10 @@ DBG_MESSAGE("tool_remover()",  "removing tunnel  from %d,%d,%d",gr->get_pos().x,
 		// remove town? (when removing townhall)
 		if(gb->is_townhall()) {
 			stadt_t *stadt = gb->get_stadt();
+			if(  stadt  &&  stadt->get_prohibit_remove()  ) {
+				msg = "This cityhall is protected: removing is prohibited.";
+				return false;
+			}
 			if(!welt->remove_city( stadt )) {
 				msg = "Das Feld gehoert\neinem anderen Spieler\n";
 				return false;
@@ -11537,6 +11541,7 @@ bool tool_change_roadsign_t::init( player_t *player )
 /**
  * change city:
  * g[x],[y],[allow_city_growth]
+ * p[x],[y],[prohibit_remove]
  */
 bool tool_change_city_t::init( player_t *player )
 {
@@ -11544,8 +11549,9 @@ bool tool_change_city_t::init( player_t *player )
 		return false;
 	}
 	koord k;
-	sint16 allow_growth;
-	if(  3!=sscanf( default_param, "g%hi,%hi,%hi", &k.x, &k.y, &allow_growth )  ) {
+	sint16 value;
+	const char command = default_param ? default_param[0] : 0;
+	if(  (command != 'g'  &&  command != 'p')  ||  3!=sscanf( default_param+1, "%hi,%hi,%hi", &k.x, &k.y, &value )  ) {
 		return false;
 	}
 	grund_t *gr = welt->lookup_kartenboden(k);
@@ -11554,7 +11560,12 @@ bool tool_change_city_t::init( player_t *player )
 		if (gb) {
 			stadt_t *st = gb->get_stadt();
 			if (st) {
-				st->set_citygrowth_yesno(allow_growth);
+				if(  command == 'p'  ) {
+					st->set_prohibit_remove(value != 0);
+				}
+				else {
+					st->set_citygrowth_yesno(value);
+				}
 				city_info_t *stinfo = dynamic_cast<city_info_t*>(win_get_magic((ptrdiff_t)st));
 				if (stinfo) {
 					stinfo->update_data();

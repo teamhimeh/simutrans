@@ -1070,6 +1070,14 @@ Not enough height clearance: a bridge or elevated way is above the townhall.
 高さの余裕が足りません: 市役所の上に橋または高架があります.
 Cannot build the townhall here.
 ここには市役所を建てられません.
+prohibit remove
+撤去禁止
+The cityhall cannot be removed by the remove tool or moved by the move cityhall tool.
+市役所を撤去ツールで撤去したり, 市役所移転ツールで移転したりできなくします.
+This cityhall is protected: removing is prohibited.
+この市役所は保護されているため, 撤去できません.
+This cityhall is protected: moving is prohibited.
+この市役所は保護されているため, 移転できません.
 #------その他の翻訳------
 v%d (current version)
 v%d (現在のバージョン)
