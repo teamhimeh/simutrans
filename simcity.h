@@ -146,6 +146,7 @@ private:
 	bool  has_low_density; // in this case extend borders by two
 
 	bool allow_citygrowth; // town can be static and will grow (true by default)
+	bool prohibit_remove;  // the cityhall is not removed by the remove tool nor replaced by city growth (moving by hand is allowed); saved since OTRP 65
 
 	bool has_townhall;
 	// this counter indicate which building will be processed next
@@ -550,6 +551,8 @@ public:
 	// when ng is false, no town growth any more
 	void set_citygrowth_yesno( bool ng ) { allow_citygrowth = ng; }
 	bool get_citygrowth() const { return allow_citygrowth; }
+	void set_prohibit_remove( bool b ) { prohibit_remove = b; }
+	bool get_prohibit_remove() const { return prohibit_remove; }
 
 	void step(uint32 delta_t);
 

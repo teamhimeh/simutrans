@@ -1120,6 +1120,7 @@ stadt_t::stadt_t(player_t* player, koord pos, sint32 citizens) :
 	next_growth_step = 0;
 	has_low_density = false;
 	has_townhall = false;
+	prohibit_remove = false;
 
 	stadtinfo_options = 3; // citizen and growth
 
@@ -1221,6 +1222,7 @@ stadt_t::stadt_t(loadsave_t* file) :
 	next_growth_step = 0;
 	has_low_density = false;
 	has_townhall = false;
+	prohibit_remove = false;
 
 	unsupplied_city_growth = 0;
 	stadtinfo_options = 3;
@@ -1397,6 +1399,14 @@ void stadt_t::rdwr(loadsave_t* file)
 	}
 	else if(  file->is_loading()  ) {
 		allow_citygrowth = true;
+	}
+
+	// cityhall is protected against removing/moving (OTRP 65)
+	if(  file->get_OTRP_version() >= 65  ) {
+		file->rdwr_bool(prohibit_remove);
+	}
+	else if(  file->is_loading()  ) {
+		prohibit_remove = false;
 	}
 
 	// save townhall road position
@@ -2588,6 +2598,10 @@ void stadt_t::check_bau_townhall(bool new_town)
 		// find<> instead of first_obj(): ground objects or ways are sorted before buildings
 		gebaeude_t* gb = gr->find<gebaeude_t>();
 		bool neugruendung = !has_townhall ||  !gb || !gb->is_townhall();
+		if(  !neugruendung  &&  prohibit_remove  ) {
+			// protected cityhall: it stays even if the city has grown
+			return;
+		}
 		bool umziehen = !neugruendung;
 		koord alte_str(koord::invalid);
 		koord best_pos(pos);
