@@ -210,7 +210,7 @@ void city_info_t::init()
 
 		// protect the cityhall against the remove tool and the move cityhall tool
 		prohibit_remove.init( button_t::square_state, "prohibit remove");
-		prohibit_remove.set_tooltip( "The cityhall cannot be removed by the remove tool or moved by the move cityhall tool." );
+		prohibit_remove.set_tooltip( "The cityhall cannot be removed by the remove tool and is not replaced when the city grows. It can still be moved by the move cityhall tool." );
 		prohibit_remove.pressed = city->get_prohibit_remove();
 		prohibit_remove.add_listener( this );
 		add_component(&prohibit_remove);

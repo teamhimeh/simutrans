@@ -146,7 +146,7 @@ private:
 	bool  has_low_density; // in this case extend borders by two
 
 	bool allow_citygrowth; // town can be static and will grow (true by default)
-	bool prohibit_remove;  // the cityhall cannot be removed (remove tool) or moved (move cityhall tool); saved since OTRP 65
+	bool prohibit_remove;  // the cityhall is not removed by the remove tool nor replaced by city growth (moving by hand is allowed); saved since OTRP 65
 
 	bool has_townhall;
 	// this counter indicate which building will be processed next

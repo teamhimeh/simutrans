@@ -3050,9 +3050,6 @@ koord stadt_t::get_new_townhall_size() const
 
 const char *stadt_t::move_townhall(koord target)
 {
-	if(  prohibit_remove  ) {
-		return "This cityhall is protected: moving is prohibited.";
-	}
 	grund_t *old_gr = welt->lookup_kartenboden(pos);
 	gebaeude_t *old_gb = old_gr ? old_gr->find<gebaeude_t>() : NULL;
 	if(  old_gb == NULL  ||  !old_gb->is_townhall()  ||  old_gb->get_stadt() != this  ) {

@@ -1072,12 +1072,10 @@ Cannot build the townhall here.
 ここには市役所を建てられません.
 prohibit remove
 撤去禁止
-The cityhall cannot be removed by the remove tool or moved by the move cityhall tool.
-市役所を撤去ツールで撤去したり, 市役所移転ツールで移転したりできなくします.
+The cityhall cannot be removed by the remove tool and is not replaced when the city grows. It can still be moved by the move cityhall tool.
+市役所を撤去ツールで撤去できなくし, 都市が成長しても建て替えられないようにします. 市役所移転ツールでは移転できます.
 This cityhall is protected: removing is prohibited.
 この市役所は保護されているため, 撤去できません.
-This cityhall is protected: moving is prohibited.
-この市役所は保護されているため, 移転できません.
 #------その他の翻訳------
 v%d (current version)
 v%d (現在のバージョン)
