@@ -76,6 +76,47 @@ static std::string base64_encode(const std::string &data)
 // Tool implementation
 // ---------------------------------------------------------------------------
 
+// Builds the error text returned to the MCP client. The generic message of the
+// script engine ("Call function failed") hides the reason, so prefer the detailed
+// text the squirrel error handler collected (message, line number, call stack).
+// That text carries help-window markup (<st>, <em>, <br>), which is turned into plain text here.
+static std::string squirrel_error_text(const script_vm_t *vm, const char *generic)
+{
+	const char *detail = vm->get_error_detail();
+	if (!detail || !*detail) {
+		return generic ? generic : "";
+	}
+	std::string text;
+	for (const char *p = detail; *p; ) {
+		if (strncmp(p, "<br>", 4) == 0) {
+			text += '\n';
+			p += 4;
+		}
+		else if (strncmp(p, "<st>", 4) == 0  ||  strncmp(p, "<em>", 4) == 0) {
+			p += 4;
+		}
+		else if (strncmp(p, "</st>", 5) == 0  ||  strncmp(p, "</em>", 5) == 0) {
+			p += 5;
+		}
+		else {
+			text += *p++;
+		}
+	}
+	// drop the fixed header line and collapse blank lines
+	const std::string header = "An error occurred within a script!";
+	if (text.compare(0, header.size(), header) == 0) {
+		text.erase(0, header.size());
+	}
+	std::string out;
+	for (char c : text) {
+		if (c == '\r') continue;
+		if (c == '\n' && (out.empty() || out.back() == '\n')) continue;
+		out += c;
+	}
+	while (!out.empty() && out.back() == '\n') out.pop_back();
+	return out.empty() && generic ? generic : out;
+}
+
 // Start a squirrel script execution.
 // Returns result JSON on immediate completion.
 // On suspension (network mode command_x), sets *out_vm to the live VM and returns "".
@@ -99,21 +140,23 @@ static std::string tool_run_squirrel(const std::string &code, int player_nr,
 
 	// Wrap the user code in a named function so we can call it with
 	// call_function<plainstring>(QUEUE, ...) and capture the return value.
+	// No newline after "{" so line numbers in error messages match the user's code.
 	std::string wrapped =
-		"function __mcp_fn__() {\n"
+		"function __mcp_fn__() {"
 		+ code +
 		"\n}";
 
 	// Step 1: define __mcp_fn__ in the VM
 	const char *err = vm->eval_string(wrapped.c_str());
 	if (err && strcmp(err, "suspended") != 0) {
-		std::string result_json = "{\"error\":" + jstr(err) + "}";
+		std::string result_json = "{\"error\":" + jstr(squirrel_error_text(vm, err)) + "}";
 		delete vm;
 		return result_json;
 	}
 
 	// Step 2: call __mcp_fn__ via QUEUE mode (allows command_x suspend in network mode)
 	plainstring result;
+	vm->clear_error_detail(); // do not report stale text from step 1
 	err = vm->call_function(script_vm_t::QUEUE, "__mcp_fn__", result);
 
 	if (script_vm_t::is_call_suspended(err)) {
@@ -124,7 +167,7 @@ static std::string tool_run_squirrel(const std::string &code, int player_nr,
 
 	std::string result_json;
 	if (err) {
-		result_json = "{\"error\":" + jstr(err) + "}";
+		result_json = "{\"error\":" + jstr(squirrel_error_text(vm, err)) + "}";
 	}
 	else {
 		result_json = "{\"result\":" + jstr(result.c_str()) + "}";
