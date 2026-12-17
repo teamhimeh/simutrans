@@ -80,7 +80,7 @@ static std::string base64_encode(const std::string &data)
 // script engine ("Call function failed") hides the reason, so prefer the detailed
 // text the squirrel error handler collected (message, line number, call stack).
 // That text carries help-window markup (<st>, <em>, <br>), which is turned into plain text here.
-static std::string squirrel_error_text(const script_vm_t *vm, const char *generic)
+std::string mcp_tools::squirrel_error_text(const script_vm_t *vm, const char *generic)
 {
 	const char *detail = vm->get_error_detail();
 	if (!detail || !*detail) {
@@ -149,7 +149,7 @@ static std::string tool_run_squirrel(const std::string &code, int player_nr,
 	// Step 1: define __mcp_fn__ in the VM
 	const char *err = vm->eval_string(wrapped.c_str());
 	if (err && strcmp(err, "suspended") != 0) {
-		std::string result_json = "{\"error\":" + jstr(squirrel_error_text(vm, err)) + "}";
+		std::string result_json = "{\"error\":" + jstr(mcp_tools::squirrel_error_text(vm, err)) + "}";
 		delete vm;
 		return result_json;
 	}
@@ -167,7 +167,7 @@ static std::string tool_run_squirrel(const std::string &code, int player_nr,
 
 	std::string result_json;
 	if (err) {
-		result_json = "{\"error\":" + jstr(squirrel_error_text(vm, err)) + "}";
+		result_json = "{\"error\":" + jstr(mcp_tools::squirrel_error_text(vm, err)) + "}";
 	}
 	else {
 		result_json = "{\"result\":" + jstr(result.c_str()) + "}";
