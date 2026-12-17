@@ -167,7 +167,9 @@ DBG_MESSAGE("obj_reader_t::load()", "reading from '%s'", name.c_str());
 			sorted_find.insert_ordered(i,cmp);
 		}
 		FORX(vector_tpl<const char*>, const& i, sorted_find, ++n) {
-			read_file(i);
+			if (!read_file(i)) {
+				dbg->warning("obj_reader_t::load()", "failed to read '%s' completely, some objects may be missing", i);
+			}
 			if ((n & step) == 0 && drawing) {
 				ls.set_progress(n);
 			}
