@@ -4480,21 +4480,22 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 	cnv->set_next_reservation_index( 0 );	// nothing to reserve
 	target_halt = halthandle_t();	// no block reserved
 	uint16 len = pass_next?0:(welt->get_settings().get_advance_to_end() ? 8888 : cnv->get_entire_convoy_length());
-	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification());
+	// With advance_to_end, len is 8888 and only makes the route go to the end of the stop; the real convoy length decides whether the stop is too short.
+	const sint32 convoy_length = cnv->get_entire_convoy_length();
+	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification(), convoy_length);
 	if(  r  ) {
 		cnv->set_use_electric(cnv->is_electrification());
-		// With advance_to_end the length passed above is 8888 (just "go to the end of the stop"), so the result is always "too short". Warn only when the real convoy length was checked.
-		if(  r == route_t::valid_route_halt_too_short  &&  !welt->get_settings().get_advance_to_end()  ) {
+		if(  r == route_t::valid_route_halt_too_short  ) {
 			cbuffer_t buf;
 			buf.printf( translator::translate("Vehicle %s cannot choose because stop too short!"), cnv->get_name());
 			welt->get_message()->add_message( (const char *)buf, ziel.get_2d(), message_t::stop_length, PLAYER_FLAG | cnv->get_owner()->get_player_nr(), cnv->front()->get_base_image() );
 		}
 		return true;
 	} else {
-		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification());
+		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification(), convoy_length);
 		if(  r  ) {
 			cnv->set_use_electric(false);
-			if(  r == route_t::valid_route_halt_too_short  &&  !welt->get_settings().get_advance_to_end()  ) {
+			if(  r == route_t::valid_route_halt_too_short  ) {
 				cbuffer_t buf;
 				buf.printf( translator::translate("Vehicle %s cannot choose because stop too short!"), cnv->get_name());
 				welt->get_message()->add_message( (const char *)buf, ziel.get_2d(), message_t::stop_length, PLAYER_FLAG | cnv->get_owner()->get_player_nr(), cnv->front()->get_base_image() );
