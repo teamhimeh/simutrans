@@ -4483,7 +4483,8 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification());
 	if(  r  ) {
 		cnv->set_use_electric(cnv->is_electrification());
-		if(  r == route_t::valid_route_halt_too_short  ) {
+		// With advance_to_end the length passed above is 8888 (just "go to the end of the stop"), so the result is always "too short". Warn only when the real convoy length was checked.
+		if(  r == route_t::valid_route_halt_too_short  &&  !welt->get_settings().get_advance_to_end()  ) {
 			cbuffer_t buf;
 			buf.printf( translator::translate("Vehicle %s cannot choose because stop too short!"), cnv->get_name());
 			welt->get_message()->add_message( (const char *)buf, ziel.get_2d(), message_t::stop_length, PLAYER_FLAG | cnv->get_owner()->get_player_nr(), cnv->front()->get_base_image() );
@@ -4493,7 +4494,7 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification());
 		if(  r  ) {
 			cnv->set_use_electric(false);
-			if(  r == route_t::valid_route_halt_too_short  ) {
+			if(  r == route_t::valid_route_halt_too_short  &&  !welt->get_settings().get_advance_to_end()  ) {
 				cbuffer_t buf;
 				buf.printf( translator::translate("Vehicle %s cannot choose because stop too short!"), cnv->get_name());
 				welt->get_message()->add_message( (const char *)buf, ziel.get_2d(), message_t::stop_length, PLAYER_FLAG | cnv->get_owner()->get_player_nr(), cnv->front()->get_base_image() );
