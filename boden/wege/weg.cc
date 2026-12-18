@@ -960,12 +960,15 @@ void weg_t::check_diagonal()
 
 
 // true, if the neighbour of from in direction dir is a fourway tile that is two close diagonals
-static bool is_close_diagonal_neighbour(const grund_t *from, waytype_t wt, ribi_t::ribi dir)
+// and whose diagonals continue the one of a bend with ribi (state 2: the northeast/southwest
+// bends continue, state 1: the northwest/southeast bends continue)
+static bool is_close_diagonal_neighbour(const grund_t *from, waytype_t wt, ribi_t::ribi dir, ribi_t::ribi ribi)
 {
 	grund_t *to;
 	if(  from->get_neighbour(to, wt, dir)  ) {
 		const weg_t *w = to->get_weg(wt, ribi_t::backward(dir));
-		return w != NULL  &&  w->calc_close_diagonal_state() != 0;
+		const uint8 expected = (ribi == (ribi_t::north | ribi_t::east)  ||  ribi == (ribi_t::south | ribi_t::west)) ? 2 : 1;
+		return w != NULL  &&  w->calc_close_diagonal_state() == expected;
 	}
 	return false;
 }
@@ -1027,10 +1030,10 @@ bool weg_t::calc_diagonal() const
 			const ribi_t::ribi dir1 = ribi_t::rotate45(ribi);
 			const ribi_t::ribi dir2 = ribi_t::rotate45l(ribi);
 			if(  r1 == ribi_t::all  &&  r2 == ribi_t::backward(dir2)  ) {
-				diagonal = is_close_diagonal_neighbour(from, get_waytype(), dir1);
+				diagonal = is_close_diagonal_neighbour(from, get_waytype(), dir1, ribi);
 			}
 			else if(  r2 == ribi_t::all  &&  r1 == ribi_t::backward(dir1)  ) {
-				diagonal = is_close_diagonal_neighbour(from, get_waytype(), dir2);
+				diagonal = is_close_diagonal_neighbour(from, get_waytype(), dir2, ribi);
 			}
 		}
 	}
