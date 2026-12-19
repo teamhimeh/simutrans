@@ -1315,7 +1315,7 @@ void dr_fatal_notify(char const* const msg)
 	fprintf(stderr, "dr_fatal_notify: ERROR: %s\n", msg);
 
 #ifdef _WIN32
-	MessageBoxA(0, msg, "Fatal Error", MB_ICONEXCLAMATION);
+	MessageBoxW(0, U16View(msg), L"Fatal Error", MB_ICONEXCLAMATION);
 #endif
 
 #ifdef __ANDROID__

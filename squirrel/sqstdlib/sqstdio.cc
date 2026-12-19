@@ -5,14 +5,21 @@
 #include "../sqstdio.h"
 #include "sqstdstream.h"
 
+#if defined(_WIN32) && !defined(SQUNICODE)
+// The engine passes UTF-8 paths, including absolute paths to scenario scripts.
+FILE *dr_fopen(const char *filename, const char *mode);
+#endif
+
 #define SQSTD_FILE_TYPE_TAG ((SQUnsignedInteger)(SQSTD_STREAM_TYPE_TAG | 0x00000001))
 //basic API
 SQFILE sqstd_fopen(const SQChar *filename ,const SQChar *mode)
 {
-#ifndef SQUNICODE
-	return (SQFILE)fopen(filename,mode);
-#else
+#ifdef SQUNICODE
 	return (SQFILE)_wfopen(filename,mode);
+#elif defined(_WIN32)
+	return (SQFILE)dr_fopen(filename,mode);
+#else
+	return (SQFILE)fopen(filename,mode);
 #endif
 }
 

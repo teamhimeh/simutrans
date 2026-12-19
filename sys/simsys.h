@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <stdio.h>
+#include <string>
 
 // Provide chdir().
 #if defined(_WIN32) && !defined(__CYGWIN__)
