@@ -698,15 +698,18 @@ namespace {
 struct shortcut_t {
 	tool_t *tool;
 	std::string name;
+	std::string profile_id;
 	uint16 default_key;
 	uint8 default_flags;
 	shortcut_t(tool_t *t, const char *n) : tool(t), name(n), default_key(0), default_flags(0) {}
+	bool overridden() const { return tool->command_key != default_key || tool->command_flags != default_flags; }
 };
 std::vector<shortcut_t> shortcuts;
 struct shortcut_source_t { tool_t *tool; std::string name; };
 std::vector<shortcut_source_t> shortcut_sources;
 std::string shortcut_menu_path;
 std::string shortcut_default_path;
+std::string shortcut_profile_dir;
 
 void register_shortcut(tool_t *tool, const char *name)
 {
@@ -852,6 +855,55 @@ std::string shortcut_to_value(uint16 key, uint8 flags)
 	return prefix + "#" + std::to_string(key);
 }
 
+// A signed app's menu is read-only. Keep only user overrides so a new
+// installation can add tools and change the defaults of untouched commands.
+std::string shortcut_profile_id(const std::string &name, const std::string &value)
+{
+	if (name.compare(0, 8, "toolbar[") != 0) { return name; }
+	// Match the action and parameter within its toolbar, not its slot or icon.
+	const size_t key = shortcut_field(value, 2);
+	const size_t param = key == std::string::npos ? key : value.find(',', key);
+	std::string id = name.substr(0, name.rfind('[')) + "." + value.substr(0, value.find(','));
+	if (param != std::string::npos) { id += value.substr(param, value.find(" #", param) - param); }
+	return id;
+}
+
+bool load_profile_shortcuts()
+{
+	std::string data;
+	if (!read_shortcut_file(shortcut_profile_dir + "menuconf.tab", data) && errno != ENOENT) { return false; }
+	data.insert(0, 1, '\n');
+	for (const shortcut_t &s : shortcuts) {
+		s.tool->command_key = s.default_key;
+		s.tool->command_flags = s.default_flags;
+		const std::string prefix = "\n" + s.profile_id + "=";
+		size_t pos = data.find(prefix);
+		if (pos == std::string::npos) { continue; }
+		pos += prefix.size();
+		const std::string value = data.substr(pos, data.find_first_of("\r\n", pos) - pos);
+		uint8 flags = 0;
+		const utf32 key = value.empty() ? 0 : str_to_key(value.c_str(), &flags);
+		if (key < 0xFFFF) {
+			s.tool->command_key = (uint16)key;
+			s.tool->command_flags = flags;
+		}
+	}
+	return true;
+}
+
+bool save_profile_shortcuts()
+{
+	if (shortcut_profile_dir.find(".app/Contents/") != std::string::npos) { return false; }
+	if (dr_mkdir(shortcut_profile_dir.c_str()) != 0 && errno != EEXIST) { return false; }
+	std::string data;
+	for (const shortcut_t &s : shortcuts) {
+		if (s.overridden()) {
+			data += s.profile_id + "=" + shortcut_to_value(s.tool->command_key, s.tool->command_flags) + "\n";
+		}
+	}
+	return write_shortcut_file(shortcut_profile_dir + "menuconf.tab", data);
+}
+
 bool load_shortcut_values(const std::string &path, bool defaults)
 {
 	tabfile_t file;
@@ -877,7 +929,9 @@ void rebuild_shortcuts()
 	tool_t::char_to_tool.clear();
 	for (const shortcut_t &s : shortcuts) {
 		if (s.tool->command_key > 0 && s.tool->command_key != 0xFFFF) {
-			tool_t::char_to_tool.append(s.tool);
+			// First match wins if an updated menu claims an existing user binding.
+			if (!shortcut_profile_dir.empty() && s.overridden()) { tool_t::char_to_tool.insert_at(0, s.tool); }
+			else { tool_t::char_to_tool.append(s.tool); }
 		}
 	}
 	std::stable_sort(tool_t::char_to_tool.begin(), tool_t::char_to_tool.end(), compare_tool);
@@ -885,6 +939,7 @@ void rebuild_shortcuts()
 
 bool save_shortcuts(tool_t *changed = NULL)
 {
+	if (!shortcut_profile_dir.empty()) { return save_profile_shortcuts(); }
 	// Creating the backup is reserved for opening the Keybindings tab.
 	std::string backup;
 	if (!read_shortcut_file(shortcut_default_path, backup)) { return false; }
@@ -1009,14 +1064,15 @@ bool tool_t::set_shortcut(uint32 index, uint16 key, uint8 modifiers)
 
 bool tool_t::reload_shortcuts()
 {
-	if (!load_shortcut_values(shortcut_menu_path, false)) { return false; }
+	const bool bundled = !shortcut_profile_dir.empty();
+	if (!(bundled ? load_profile_shortcuts() : load_shortcut_values(shortcut_menu_path, false))) { return false; }
 	rebuild_shortcuts();
-	return ensure_shortcut_backup();
+	return bundled || ensure_shortcut_backup();
 }
 
 bool tool_t::reset_shortcuts()
 {
-	if (!load_shortcut_values(shortcut_default_path, true)) { return false; }
+	if (shortcut_profile_dir.empty() && !load_shortcut_values(shortcut_default_path, true)) { return false; }
 	std::vector<std::pair<uint16, uint8> > old;
 	for (shortcut_t &s : shortcuts) {
 		old.push_back(std::make_pair(s.tool->command_key, s.tool->command_flags));
@@ -1046,6 +1102,8 @@ bool tool_t::read_menu(const std::string &menuconf_path)
 		if (dr_getcwd(cwd, sizeof(cwd))) { shortcut_menu_path = std::string(cwd) + "/" + menuconf_path; }
 	}
 	shortcut_default_path = shortcut_menu_path.substr(0, shortcut_menu_path.find_last_of("/\\") + 1) + "menuconf.default.tab";
+	shortcut_profile_dir = shortcut_menu_path.find(".app/Contents/Resources/") != std::string::npos
+		? std::string(env_t::user_dir) + "keybindings-" + env_t::objfilename : std::string();
 	tabfile_t menuconf;
 
 	// only use pak specific menus, since otherwise images may be missing
@@ -1410,6 +1468,12 @@ bool tool_t::read_menu(const std::string &menuconf_path)
 		}
 		s.default_key = s.tool->command_key;
 		s.default_flags = s.tool->command_flags;
+		if (!shortcut_profile_dir.empty()) {
+			s.profile_id = shortcut_profile_id(s.name, contents.get(s.name.c_str()));
+		}
+	}
+	if (!shortcut_profile_dir.empty() && !load_profile_shortcuts()) {
+		dbg->warning("tool_t::read_menu()", "Cannot read keybindings from %s", shortcut_profile_dir.c_str());
 	}
 	rebuild_shortcuts();
 	return true;

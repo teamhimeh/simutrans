@@ -46,12 +46,12 @@ def main():
 #include <windows.h>
 void dr_fatal_notify(const char *) { std::abort(); }
 ''', definition(system, "class U16View") + ";\n#endif"]
-    for signature in ["FILE *dr_fopen (", "int dr_stat(", "int dr_remove(", "int dr_rename("]:
+    for signature in ["FILE *dr_fopen (", "int dr_stat(", "int dr_mkdir(", "int dr_remove(", "int dr_rename("]:
         parts.append(definition(system, signature))
     parts.extend([
         definition(strings, "char const* strstart("),
         definition(menu, "static utf32 str_to_key("),
-        "std::string shortcut_menu_path, shortcut_default_path;",
+        "std::string shortcut_menu_path, shortcut_default_path, shortcut_profile_dir;",
         definition(menu, "bool read_shortcut_file("),
         r'''bool fail_write = false;
 size_t checked_fwrite(const void *data, size_t size, size_t count, FILE *file) {
@@ -67,11 +67,28 @@ size_t checked_fwrite(const void *data, size_t size, size_t count, FILE *file) {
         definition(menu, "bool shortcut_has_key("),
         definition(menu, "std::pair<uint16, uint8> shortcut_from_value("),
         definition(menu, "std::string shortcut_to_value("),
-        "struct tool_t { uint16 command_key; uint8 command_flags; };",
+        """struct tool_t {
+            uint16 command_key; uint8 command_flags;
+            struct lookup_t : std::vector<tool_t *> {
+                void insert_at(size_t i, tool_t *t) { insert(begin() + i, t); }
+                void append(tool_t *t) { push_back(t); }
+            };
+            static inline lookup_t char_to_tool;
+            static bool reload_shortcuts();
+            static bool reset_shortcuts();
+        };""",
         definition(menu, "struct shortcut_t") + ";",
         definition(menu, "struct shortcut_source_t") + ";",
         "std::vector<shortcut_t> shortcuts; std::vector<shortcut_source_t> shortcut_sources;",
+        definition(menu, "std::string shortcut_profile_id("),
+        definition(menu, "bool load_profile_shortcuts("),
+        definition(menu, "bool save_profile_shortcuts("),
         definition(menu, "bool save_shortcuts("),
+        definition(menu, "static bool compare_tool("),
+        definition(menu, "void rebuild_shortcuts("),
+        "bool load_shortcut_values(const std::string &, bool) { std::abort(); }",
+        definition(menu, "bool tool_t::reload_shortcuts("),
+        definition(menu, "bool tool_t::reset_shortcuts("),
         r'''int main() {
     for (const char *name : {"ascii", u8"日本語のフォルダ"}) {
         const auto dir = std::filesystem::u8path(name);
@@ -164,7 +181,51 @@ size_t checked_fwrite(const void *data, size_t size, size_t count, FILE *file) {
     assert(read_shortcut_file(shortcut_menu_path, saved));
     assert(saved == u8"# 日本語の説明\r\ngeneral_tool[0]=0,0,9,\r\nother=value\r\n");
     assert(read_shortcut_file(shortcut_default_path, saved) && saved == original);
-    std::cout << "Unicode paths, cleanup failures, backup protection and UTF-8 keys: PASS\n";
+    // Signed bundles supply defaults only. Opening the tab must not create a backup.
+    const auto bundle = std::filesystem::u8path(u8"鉄道.app/Contents/Resources/pak/config");
+    std::filesystem::create_directories(bundle);
+    shortcut_menu_path = (bundle / "menuconf.tab").u8string();
+    shortcut_default_path = (bundle / "menuconf.default.tab").u8string();
+    assert(write_shortcut_file(shortcut_menu_path, original));
+    shortcut_profile_dir = u8"日本語のフォルダ/keybindings-pak/";
+    tool_t slope{}, untouched{};
+    shortcuts.emplace_back(&slope, "toolbar[1][2]");
+    shortcuts.emplace_back(&untouched, "simple_tool[2]");
+    shortcuts[0].default_key = ']';
+    shortcuts[1].default_key = 's';
+    shortcuts[2].default_key = 'x';
+    shortcuts[0].profile_id = shortcut_profile_id(shortcuts[0].name, "0,0,9,#93");
+    shortcuts[1].profile_id = shortcut_profile_id(shortcuts[1].name, "general_tool[4],10,s,36 #south");
+    shortcuts[2].profile_id = shortcut_profile_id(shortcuts[2].name, "3,x");
+    assert(tool_t::reload_shortcuts() && tool.command_key == ']');
+    assert(!std::filesystem::exists(std::filesystem::u8path(shortcut_profile_dir)));
+    tool = {0x3042, 1};
+    slope = {0, 0};
+    assert(save_shortcuts(&slope));
+    // A new menu can change the toolbar position, icon and default bindings.
+    shortcuts[1].profile_id = shortcut_profile_id("toolbar[1][3]", "general_tool[4],20,b,36");
+    shortcuts[1].default_key = 'b';
+    shortcuts[2].default_key = 'y';
+    tool = slope = {'?', 0};
+    fail_write = true;
+    assert(!save_shortcuts(&tool));
+    fail_write = false;
+    assert(tool_t::reload_shortcuts());
+    assert(tool.command_key == 0x3042 && tool.command_flags == 1);
+    assert(slope.command_key == 0 && untouched.command_key == 'y');
+    shortcuts[2].default_key = 0x3042;
+    std::swap(shortcuts[0], shortcuts[2]);
+    assert(tool_t::reload_shortcuts() && tool_t::char_to_tool.front() == &tool);
+    shortcuts[1].profile_id = shortcut_profile_id("toolbar[1][2]", "general_tool[4],10,b,72");
+    assert(tool_t::reload_shortcuts() && slope.command_key == 'b');
+    assert(tool_t::reset_shortcuts());
+    assert(tool_t::reload_shortcuts() && tool.command_key == ']' && tool.command_flags == 0);
+    shortcut_profile_dir = (bundle / "keybindings-pak").u8string() + "/";
+    assert(!save_shortcuts(&tool));
+    assert(!std::filesystem::exists(bundle / "keybindings-pak"));
+    assert(!std::filesystem::exists(bundle / "menuconf.default.tab"));
+    assert(read_shortcut_file(shortcut_menu_path, saved) && saved == original);
+    std::cout << "Unicode paths, cleanup, backups, UTF-8 keys and signed bundle overrides: PASS\n";
 }
 '''])
     assert "ensure_shortcut_backup()" not in definition(menu, "bool tool_t::read_menu(")
