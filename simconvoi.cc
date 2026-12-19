@@ -500,7 +500,9 @@ DBG_MESSAGE("convoi_t::finish_rd()","state=%s, next_stop_index=%d", state_names[
 			// test also for realignment
 			sint16 step_pos = 0;
 			koord3d drive_pos;
-			uint8 const diagonal_vehicle_steps_per_tile = (uint8)(130560U / welt->get_settings().get_pak_diagonal_multiplier());
+			// Match the inclusive step count used by vehicle_base_t::do_drive().
+			// A one-step error per diagonal accumulates over long trains.
+			uint8 const diagonal_vehicle_steps_per_tile = vehicle_base_t::get_diagonal_vehicle_steps_per_tile();
 			// A convoy put ashore by a carrier loads with all its vehicles stacked on the landing
 			// tile at the same step (see disembark_convoy()) until vorfahren() lays them out on
 			// departure. That is no broken convoy: realigning it would push it off its stop and
@@ -531,10 +533,14 @@ DBG_MESSAGE("convoi_t::finish_rd()","state=%s, next_stop_index=%d", state_names[
 					}
 					else {
 						if(  drive_pos!=v->get_pos()  ) {
-							// with long vehicles on diagonals, vehicles need not to be on consecutive tiles
-							// do some guessing here
+							// A long vehicle can span a whole intermediate tile. For
+							// two consecutive hops its entry and exit determine the bend.
 							uint32 dist = koord_distance(drive_pos, v->get_pos());
-							if (dist>1) {
+							if (dist==2 && fahr[i-1]->get_route_index()==v->get_route_index()+2 &&
+							    (drive_pos.x==v->get_pos().x || drive_pos.y==v->get_pos().y)) {
+								step_pos += VEHICLE_STEPS_PER_TILE;
+							}
+							else if (dist>1) {
 								step_pos += (dist-1) * diagonal_vehicle_steps_per_tile;
 							}
 							step_pos += ribi_t::is_bend(v->get_direction()) ? diagonal_vehicle_steps_per_tile : VEHICLE_STEPS_PER_TILE;

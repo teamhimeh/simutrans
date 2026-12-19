@@ -1320,9 +1320,11 @@ void stadt_t::rdwr(loadsave_t* file)
 		file->rdwr_long(dummy);
 	}
 	else if(  file->is_version_less(120, 1)  ) {
-		// 99.17.0 extended city history
+		// 99.17.0 extended city history, before walking and OTRP's
+		// power-demand counter. Reading the newer counter here consumes
+		// bytes from the next city (or the first map tile) in old scenarios.
 		for (uint year = 0; year < MAX_CITY_HISTORY_YEARS; year++) {
-			for (uint hist_type = 0; hist_type < MAX_CITY_HISTORY; hist_type++) {
+			for (uint hist_type = 0; hist_type < HIST_POWER_NEEDED; hist_type++) {
 				if(  hist_type==HIST_PAS_WALKED  ||  hist_type==HIST_MAIL_WALKED  ) {
 					continue;
 				}
@@ -1330,7 +1332,7 @@ void stadt_t::rdwr(loadsave_t* file)
 			}
 		}
 		for (uint month = 0; month < MAX_CITY_HISTORY_MONTHS; month++) {
-			for (uint hist_type = 0; hist_type < MAX_CITY_HISTORY; hist_type++) {
+			for (uint hist_type = 0; hist_type < HIST_POWER_NEEDED; hist_type++) {
 				if(  hist_type==HIST_PAS_WALKED  ||  hist_type==HIST_MAIL_WALKED  ) {
 					continue;
 				}
