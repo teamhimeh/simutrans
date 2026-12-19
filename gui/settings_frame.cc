@@ -84,9 +84,9 @@ bool settings_frame_t::action_triggered( gui_action_creator_t *comp, value_t )
 			sets->parse_simuconf( simuconf );
 			sets->parse_colours( simuconf );
 		}
-		stadt_t::cityrules_init(env_t::objfilename);
+		stadt_t::cityrules_init(env_t::pak_dir);
 		dr_chdir( env_t::data_dir );
-		dr_chdir( env_t::objfilename.c_str() );
+		dr_chdir( env_t::pak_dir.c_str() );
 		if(simuconf.open("config/simuconf.tab")) {
 			sets->parse_simuconf( simuconf );
 			sets->parse_colours( simuconf );

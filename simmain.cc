@@ -790,6 +790,13 @@ int simu_main(int argc, char** argv)
 		}
 	}
 
+	// Configuration and saved settings supply a pak name; resolve its resource
+	// path too, just as the command-line pak selector does.
+	if (env_t::pak_dir.empty() && !env_t::objfilename.empty()) {
+		const std::string configured_pak = env_t::objfilename;
+		if (!set_pakdir(configured_pak.c_str())) env_t::objfilename.clear();
+	}
+
 	if(  env_t::objfilename.empty()  ) {
 		if(  const char *filename = args.gimme_arg("-load", 1)  ) {
 			// try to get a pak file path from a savegame file
@@ -1138,7 +1145,7 @@ int simu_main(int argc, char** argv)
 	repositioning_t::get_instance().read_tabfile(obj_conf.c_str());
 
 	// load with private addons (now in addons/pak-name either in simutrans main dir or in userdir)
-	if(  args.gimme_arg("-objects", 1) != NULL  ) {
+	if(  args.gimme_arg("-objects", 1) != NULL  ||  args.gimme_arg("-set_pakdir", 1) != NULL  ) {
 		if(args.has_arg("-addons")) {
 			env_t::default_settings.set_with_private_paks( true );
 		}
@@ -1256,7 +1263,7 @@ int simu_main(int argc, char** argv)
 	dr_chdir(env_t::data_dir);
 
 	dbg->message("simu_main()","Reading city configuration ...");
-	stadt_t::cityrules_init(env_t::objfilename);
+	stadt_t::cityrules_init(env_t::pak_dir);
 
 	dbg->message("simu_main()","Reading speedbonus configuration ...");
 	vehicle_builder_t::speedbonus_init(env_t::pak_dir);
@@ -1476,9 +1483,7 @@ int simu_main(int argc, char** argv)
 		if(  midi_get_mute()  ) {
 			is_before_midi = false;
 		}
-		char pak_dir[PATH_MAX];
-		sprintf( pak_dir, "%s%s", env_t::data_dir, env_t::objfilename.c_str() );
-		if(  !midi_init( pak_dir )  &&  !midi_init( env_t::user_dir )  &&  !midi_init( env_t::data_dir )  ) {
+		if(  !midi_init( env_t::pak_dir.c_str() )  &&  !midi_init( env_t::user_dir )  &&  !midi_init( env_t::data_dir )  ) {
 			midi_set_mute(true);
 			dbg->message("simu_main()","Midi disabled ...");
 		}
