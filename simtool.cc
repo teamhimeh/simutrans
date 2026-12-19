@@ -7635,6 +7635,12 @@ const char *tool_build_depot_t::tool_depot_aux(player_t *player, koord3d pos, co
 					}
 				}
 			}
+			else if(bd_water_ribi == ribi_t::all) {
+				// is_threeway also includes four connections. backward(all) is
+				// none, so applying it twice yielded all and rejected open-sea
+				// shipyards as non-straight. Pick an actual entrance direction.
+				ribi = is_ctrl_pressed() ? ribi_t::north : ribi_t::south;
+			}
 			else if(ribi_t::is_threeway(bd_water_ribi)){
 				ribi = ribi_t::backward(ribi_t::backward(bd_water_ribi));
 			}

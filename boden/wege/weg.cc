@@ -987,6 +987,7 @@ bool weg_t::calc_diagonal() const
 	}
 
 	grund_t *from = welt->lookup(get_pos());
+	if (!from) return false;
 
 	// sibling way on this same tile forming a disjoint leg => always diagonal, regardless of
 	// what the neighbouring tiles look like (the two bends must always be drawn through
