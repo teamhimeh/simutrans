@@ -1,4 +1,5 @@
 #include "schedule_entry.h"
+#include <vector>
 
 void schedule_entry_t::push_journey_time(uint32 t)
 {
@@ -16,12 +17,12 @@ void schedule_entry_t::push_convoy_stopping_time(uint32 t) {
 	cs_at_index = (cs_at_index+1)%NUM_STOPPING_TIME_STORED;
 }
 
-uint32 get_median(const uint32(&records)[], uint8 record_array_size) {
+uint32 get_median(const uint32* records, uint8 record_array_size) {
 	uint8 valid_record_count = 0;
-	uint32 valid_records[record_array_size];
+	std::vector<uint32> valid_records(record_array_size);
 	for(  uint8 i=0;  i<record_array_size;  i++  ) {
 		if(  records[i] > 0  ) {
-			valid_records[i] = records[i];
+			valid_records[valid_record_count] = records[i];
 			valid_record_count++;
 		}
 	}
