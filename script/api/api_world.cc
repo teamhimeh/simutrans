@@ -120,6 +120,10 @@ bool world_create_player(karte_t *welt, sint32 player_nr, sint32 player_type)
 
 uint32 world_generate_goods(karte_t *welt, koord from, koord to, const goods_desc_t *desc, uint32 count)
 {
+	// Scenario scripts may submit their own demand even when towns are idle.
+	if (env_t::is_traffic_viewer()) {
+		return haltestelle_t::NO_ROUTE;
+	}
 	// menge holds at most GOODS_AMOUNT_LIMIT units, so a larger request cannot be
 	// represented by the single packet this creates.
 	if (count == 0 || count > ware_t::GOODS_AMOUNT_LIMIT) {

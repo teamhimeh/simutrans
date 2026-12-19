@@ -184,13 +184,14 @@ bool loadsave_frame_t::ok_action(const char *filename)
 
 
 
-loadsave_frame_t::loadsave_frame_t(bool do_load) : savegame_frame_t(".sve",false,"save/",env_t::show_delete_buttons)
+loadsave_frame_t::loadsave_frame_t(bool do_load) : savegame_frame_t(".sve",false,"save/",env_t::show_delete_buttons && !env_t::is_traffic_viewer())
 {
 	this->do_load = do_load;
 
 	if(do_load) {
 		set_name(translator::translate("Laden"));
 		easy_server.init( button_t::square_automatic, "Start this as a server");
+		if (env_t::is_traffic_viewer()) easy_server.disable();
 		bottom_left_frame.add_component(&easy_server);
 		previous_OTRP.init( button_t::square_automatic, "This is a data of OTRP v12 or v13.");
 		bottom_left_frame.add_component(&previous_OTRP);

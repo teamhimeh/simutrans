@@ -5,6 +5,7 @@
 
 #include <stdlib.h>
 #include <math.h>
+#include <algorithm>
 
 #include "simdebug.h"
 #include "simunits.h"
@@ -442,6 +443,64 @@ uint32 convoi_t::move_to(uint16 const start_index)
 }
 
 
+// A vehicle standing indefinitely with no recent movement may be parked on
+// a disconnected display track or road. Preserve its original loading rule.
+static bool viewer_parked(convoihandle_t c, const schedule_entry_t &e)
+{
+	return e.minimum_loading && !e.waiting_time_shift && !e.get_wait_for_time()
+		&& !e.get_coupling_point() && !c->is_coupled() && !c->get_coupling_convoi().is_bound()
+		&& !e.is_wait_for_other_convoy() && !e.is_wait_allow_convoy_departure()
+		&& !e.allow_depart_line.is_bound() && !e.is_start_shipped()
+		&& !c->get_finance_history(0, convoi_t::CONVOI_DISTANCE)
+		&& !c->get_finance_history(1, convoi_t::CONVOI_DISTANCE)
+		&& !e.get_median_convoy_stopping_time();
+}
+
+// Cargo is frozen in the viewer. Stand in for an unmet minimum load before
+// joining the halt's loading queue, where another convoy could wake us early.
+static sint32 viewer_loading_wait(convoihandle_t c, bool restoring)
+{
+	const schedule_t *schedule = c->get_schedule();
+	if(  !schedule  ||  schedule->get_current_stop() >= schedule->get_count()  ) {
+		return 0;
+	}
+	const schedule_entry_t &e = schedule->get_current_entry();
+	if(  !e.minimum_loading  ||  e.is_no_load()  ||  c->get_no_load()  ||  c->is_invalid_convoy()
+	  ||  c->get_departure_time()  ||  e.get_wait_for_time()  ||  e.get_coupling_point()
+	  ||  c->get_coupling_convoi().is_bound()  ||  c->get_convoi_coupling_in_progress().is_bound()
+	  ||  e.is_wait_for_other_convoy()  ||  e.is_wait_allow_convoy_departure()  ||  e.allow_depart_line.is_bound()
+	  ||  e.is_start_shipped()  ||  c->has_shipping_capacity()  ||  c->is_carrying_convoys()
+	  ||  viewer_parked(c, e)  ) {
+		return 0;
+	}
+	if(  e.maximum_loading < e.minimum_loading ? c->get_loading_level() >= e.minimum_loading : c->get_capacity_left() <= 0  ) {
+		return 0;
+	}
+
+	// Spread the initial burst of route searches over 90 simulated seconds.
+	// Multiplicative hashing keeps adjacent convoy IDs apart without consuming
+	// random numbers. A configured waiting limit always takes precedence.
+	uint32 window = 90000;
+	if(  e.waiting_time_shift  ) {
+		const uint32 limit = world()->ticks_per_world_month / e.waiting_time_shift;
+		const uint32 elapsed = world()->get_ticks() - c->get_arrived_time();
+		window = elapsed < limit ? std::min(window, limit - elapsed) : 0;
+	}
+	if(  !restoring  ) {
+		// On subsequent visits follow the stop's saved median when available.
+		const linehandle_t line = c->get_line();
+		const schedule_t *history = line.is_bound() ? line->get_schedule() : schedule;
+		const sint16 index = history->get_corresponding_entry_index(schedule, schedule->get_current_stop());
+		const uint32 median = index >= 0 ? history->at((uint8)index).get_median_convoy_stopping_time() : 0;
+		if(  median  ) {
+			return (sint32)std::min(window, median);
+		}
+	}
+	const uint32 phase = c.get_id() * 2654435761u;
+	return (sint32)(((uint64)phase * window) >> 32);
+}
+
+
 void convoi_t::finish_rd(const uint8 loaded_OTRP_version)
 {
 	if(schedule==NULL) {
@@ -686,6 +745,9 @@ DBG_MESSAGE("convoi_t::finish_rd()","next_stop_index=%d", next_stop_index );
 	}
 	// remove wrong freight
 	check_freight();
+	if(  env_t::is_traffic_viewer()  &&  state==LOADING  ) {
+		wait_lock = std::max(wait_lock, viewer_loading_wait(self, true));
+	}
 	// some convois had wrong old direction in them
 	if(  state<DRIVING  ||  state==LOADING  ) {
 		alte_richtung = fahr[0]->get_direction();
@@ -1023,6 +1085,14 @@ void convoi_t::add_running_cost( const weg_t *weg )
 		// e.g. start from station (reset vehicles)
 		return;
 	}
+	// Keep the odometer and inputs for speed estimates, but don't bill the
+	// viewer for every tile travelled with the frozen load.
+	total_distance_traveled ++;
+	distance_since_last_stop++;
+	sum_speed_limit += speed_to_kmh( min( min_top_speed, speed_limit ));
+	if(  env_t::is_traffic_viewer()  ) {
+		return;
+	}
 	// scale the running cost of the vehicles with the setting (in [%])
 	sint64 const scaled_base_running_costs = (base_sum_running_costs * (sint64)welt->get_settings().get_running_cost_multiplier_vehicle()) / 100l;
 	jahresgewinn += scaled_base_running_costs;
@@ -1073,10 +1143,6 @@ void convoi_t::add_running_cost( const weg_t *weg )
 	book( sum_running_costs, CONVOI_OPERATIONS );
 	book( sum_running_costs, CONVOI_PROFIT );
 
-	total_distance_traveled ++;
-	distance_since_last_stop++;
-
-	sum_speed_limit += speed_to_kmh( min( min_top_speed, speed_limit ));
 	book( 1, CONVOI_DISTANCE );
 	ribi_t::ribi dir = get_most_parent_convoi()->front()->get_direction();
 	sint32 const tile_length_base = ribi_t::is_bend(dir)?welt->get_settings().get_pak_diagonal_multiplier():1024;
@@ -2147,6 +2213,14 @@ void convoi_t::new_year()
 
 void convoi_t::new_month()
 {
+	// update departure slot if ticks is updated (avoid overflow)
+	if(  welt->get_ticks()<welt->ticks_per_world_month && (scheduled_departure_time!=0)  ) {
+		scheduled_departure_time %= welt->ticks_per_world_month;
+	}
+	if(  env_t::is_traffic_viewer()  ) {
+		return;
+	}
+
 	// should not happen: leftover convoi without vehicles ...
 	if(anz_vehikel==0) {
 		DBG_DEBUG("convoi_t::new_month()","no vehicles => self destruct!");
@@ -2255,11 +2329,6 @@ void convoi_t::new_month()
 	}
 	get_owner()->book_running_costs( sum_fixed_costs, wtyp );
 	jahresgewinn += sum_fixed_costs;
-
-	// update departure slot if ticks is updated (avoid overflow)
-	if(  welt->get_ticks()<welt->ticks_per_world_month && (scheduled_departure_time!=0)  ) {
-		scheduled_departure_time %= welt->ticks_per_world_month;
-	}
 }
 
 
@@ -2716,7 +2785,7 @@ void convoi_t::ziel_erreicht()
 		}
 		state = ROUTING_1;
 	}
-	wait_lock = 0;
+	wait_lock = env_t::is_traffic_viewer()  &&  state==LOADING ? viewer_loading_wait(self, false) : 0;
 }
 
 
@@ -4591,6 +4660,9 @@ void convoi_t::laden()
  */
 void convoi_t::calc_gewinn()
 {
+	if(  env_t::is_traffic_viewer()  ) {
+		return;
+	}
 	sint64 gewinn = 0;
 
 	for(unsigned i=0; i<anz_vehikel; i++) {
@@ -4674,8 +4746,15 @@ static void check_departure_conditions(convoihandle_t cnv, uint32 arrived_time, 
 		allowance_cond &= (!allowance_waiting || waiting_time_cond);
 		c = c->get_coupling_convoi();
 	}
+	// Frozen loads can never reach a new minimum. Keep timetable, coupling
+	// and departure permissions intact, and still let ferries wait for vehicles.
 	c = cnv;
 	while(  c.is_bound()  ) {
+		if(  env_t::is_traffic_viewer()  &&  !c->has_shipping_capacity()
+		  &&  !viewer_parked(c, c->get_schedule()->get_current_entry())  ) {
+			c = c->get_coupling_convoi();
+			continue;
+		}
 		const schedule_entry_t e = c->get_schedule()->get_current_entry();
 		// And check the loading condition: load enough? maximum waiting time? coupling done?
 		const bool loading_level_cond = (c->get_schedule()->get_current_entry().maximum_loading<c->get_schedule()->get_current_entry().minimum_loading)?(c->get_loading_level() >= e.minimum_loading):(c->get_capacity_left()<=0); // minimum loading
@@ -5129,109 +5208,117 @@ void convoi_t::hat_gehalten(halthandle_t halt, uint32 halt_length_in_vehicle_ste
 		check_and_set_coupling_done_over_length();
 	}
 
-	// Count how many vehicles can load and unload.
-	uint8 vehicles_loading = 0;
-	uint32 convoy_length_step = 0;
-	for(  uint8 idx = 0;  idx < get_vehicle_count();  idx++  ) {
-		// convert 16 steps per a tile to 256 steps per a tile
-		convoy_length_step += get_vehikel(idx)->get_desc()->get_length() << 4;
-		if(  convoy_length_step > halt_length_in_vehicle_steps  ) {
-			break;
-		}
-		vehicles_loading += 1;
-	}
-
-	const grund_t *next_gr = welt->lookup( schedule->get_next_entry().pos );
-	// next stop in schedule will be a depot
-	const bool next_depot = next_gr ? next_gr->get_depot()!=NULL : false;
-
-	// only load vehicles in station
-	// don't load when vehicle is being withdrawn
+	const bool viewer = env_t::is_traffic_viewer();
 	bool changed_loading_level = false;
-	uint32 time = WTT_LOADING; // min time for loading/unloading
+	uint32 time = WTT_LOADING;
 	sint64 gewinn = 0;
-
-	// cargo type of previous vehicle that could not be filled
-	const goods_desc_t* cargo_type_prev = NULL;
-	uint16 pax_boarded = 0; // total passengers that boarded at this stop
-	bool loading_needed = !get_no_load()  &&  !next_depot  &&  !is_invalid_convoy();
-	// When load_before_departure is enabled, load cargos only when the departure time condition is satisfied.
-	convoihandle_t leading_convoy = get_most_parent_convoi();
-	if(  leading_convoy->schedule->get_current_entry().get_wait_for_time()  &&  schedule->get_current_entry().is_load_before_departure()  ) {
-		loading_needed &= (leading_convoy->scheduled_departure_time!=0  &&  is_first_ticks_bigger(welt->get_ticks(), leading_convoy->scheduled_departure_time - time));
-	}
-	else if(schedule->get_current_entry().waiting_time_shift > 0  &&  schedule->get_current_entry().is_load_before_departure() ){
-		loading_needed &= (schedule->get_current_entry().waiting_time_shift > 0  &&  welt->get_ticks() - arrived_time >= welt->ticks_per_world_month / schedule->get_current_entry().waiting_time_shift);
-	}
-
-	inthashtable_tpl<uint16, vector_tpl<halthandle_t>> destination_halts;
-	calc_loading_destination_halts(halt, destination_halts);
-
-	// fetch fresh cargos.
-	if(  loading_needed  ) {
-		FOR(vector_tpl<uint16>, category_idx, goods_catg_index) {
-			vector_tpl<haltestelle_t::loadable_fresh_goods_t> loadable_fresh_goods;
-			halt->fetch_loadable_fresh_goods(loadable_fresh_goods, category_idx, destination_halts.get(category_idx));
-			FOR(vector_tpl<haltestelle_t::loadable_fresh_goods_t>, &goods, loadable_fresh_goods) {
-				fetched_fresh_goods.append(fetched_fresh_goods_t(goods.amount, goods.arrived_time));
+	uint16 pax_boarded = 0;
+	if(  viewer  ) {
+		// Preserve the dwell time for schedules that request the full stop duration.
+		// Keep the saved load (and therefore weight) without touching the halt queues.
+		if(  schedule->is_full_load_time()  ) {
+			for(  unsigned i=0;  i<anz_vehikel;  i++  ) {
+				time = std::max(time, 2u * fahr[i]->get_desc()->get_loading_time());
 			}
 		}
 	}
-	
-
-	for(unsigned i=0; i<((halt->is_allow_unload_longer_convoy()||get_unload_all())?anz_vehikel:vehicles_loading); i++) {
-		vehicle_t* v = fahr[i];
-
-		// we need not to call this on the same position
-		if(  v->last_stop_pos != v->get_pos()  ) {
-			sint64 tmp;
-			// calc_revenue; a leg ridden aboard a carrier pays the carrier its share first
-			gewinn += tmp = deduct_shipping_income_share( v->calc_revenue(v->last_stop_pos, v->get_pos() ), v );
-			owner->book_revenue(tmp, fahr[0]->get_pos().get_2d(), get_schedule()->get_waytype(), v->get_cargo_type()->get_index());
-			v->last_stop_pos = v->get_pos();
+	else {
+		// Count how many vehicles can load and unload.
+		uint8 vehicles_loading = 0;
+		uint32 convoy_length_step = 0;
+		for(  uint8 idx = 0;  idx < get_vehicle_count();  idx++  ) {
+			// convert 16 steps per a tile to 256 steps per a tile
+			convoy_length_step += get_vehikel(idx)->get_desc()->get_length() << 4;
+			if(  convoy_length_step > halt_length_in_vehicle_steps  ) {
+				break;
+			}
+			vehicles_loading += 1;
 		}
 
-		// The total amount of goods which are loaded and unloaded
-		uint16 amount;
-		if(  !schedule->get_current_entry().is_no_unload() ) {
-			amount = v->unload_cargo(halt, next_depot  ||  (schedule->get_current_entry().is_unload_all()  &&  !unloading_done)  ||  get_unload_all()  );
-		} else {
-			amount = 0;
-		}
-		bool allow_overload_car = (v->get_cargo_type()->get_catg_index()==0)&&(world()->get_settings().is_allow_overloading());
-		const uint16 max_load_percentage = allow_overload_car ? ( uint16)get_schedule()->get_current_entry().maximum_loading: (uint16)min(get_schedule()->get_current_entry().maximum_loading,100);
-		const uint16 capacity_left = (v->get_cargo_max()*max_load_percentage/100 > v->get_total_cargo())?v->get_cargo_max()*max_load_percentage/100 - v->get_total_cargo(): 0;
+		const grund_t *next_gr = welt->lookup( schedule->get_next_entry().pos );
+		// next stop in schedule will be a depot
+		const bool next_depot = next_gr ? next_gr->get_depot()!=NULL : false;
 
-		if(  loading_needed  &&  capacity_left > 0  &&  halt->gibt_ab(v->get_cargo_type())  &&  vehicles_loading > i  ) {
-			// load if: unloaded something (might go back) or previous non-filled car requested different cargo type
-			if (amount>0  ||  cargo_type_prev==NULL  ||  !cargo_type_prev->is_interchangeable(v->get_cargo_type())) {
-				// load
-				const vector_tpl<halthandle_t> &destinations = destination_halts.get(v->get_cargo_type()->get_catg_index());
-				const uint16 loaded = fetch_goods_and_load(v, halt, destinations, capacity_left);
-				amount += loaded;
-				if(  v->get_cargo_type()->get_catg_index() == goods_manager_t::INDEX_PAS  ) {
-					pax_boarded += loaded;
+		// cargo type of previous vehicle that could not be filled
+		const goods_desc_t* cargo_type_prev = NULL;
+		bool loading_needed = !get_no_load()  &&  !next_depot  &&  !is_invalid_convoy();
+		// When load_before_departure is enabled, load cargos only when the departure time condition is satisfied.
+		convoihandle_t leading_convoy = get_most_parent_convoi();
+		if(  leading_convoy->schedule->get_current_entry().get_wait_for_time()  &&  schedule->get_current_entry().is_load_before_departure()  ) {
+			loading_needed &= (leading_convoy->scheduled_departure_time!=0  &&  is_first_ticks_bigger(welt->get_ticks(), leading_convoy->scheduled_departure_time - time));
+		}
+		else if(schedule->get_current_entry().waiting_time_shift > 0  &&  schedule->get_current_entry().is_load_before_departure() ){
+			loading_needed &= (schedule->get_current_entry().waiting_time_shift > 0  &&  welt->get_ticks() - arrived_time >= welt->ticks_per_world_month / schedule->get_current_entry().waiting_time_shift);
+		}
+
+		inthashtable_tpl<uint16, vector_tpl<halthandle_t>> destination_halts;
+		calc_loading_destination_halts(halt, destination_halts);
+
+		// fetch fresh cargos.
+		if(  loading_needed  ) {
+			FOR(vector_tpl<uint16>, category_idx, goods_catg_index) {
+				vector_tpl<haltestelle_t::loadable_fresh_goods_t> loadable_fresh_goods;
+				halt->fetch_loadable_fresh_goods(loadable_fresh_goods, category_idx, destination_halts.get(category_idx));
+				FOR(vector_tpl<haltestelle_t::loadable_fresh_goods_t>, &goods, loadable_fresh_goods) {
+					fetched_fresh_goods.append(fetched_fresh_goods_t(goods.amount, goods.arrived_time));
 				}
 			}
-			if (v->get_total_cargo() < v->get_cargo_max()) {
-				// not full
-				cargo_type_prev = v->get_cargo_type();
-			}
 		}
 
-		if(  amount  ) {
-			if( !schedule->is_full_load_time() ){
-				time = max( time, (amount*v->get_desc()->get_loading_time()) / max(v->get_cargo_max(), 1) );
+		for(unsigned i=0; i<((halt->is_allow_unload_longer_convoy()||get_unload_all())?anz_vehikel:vehicles_loading); i++) {
+			vehicle_t* v = fahr[i];
+
+			// we need not to call this on the same position
+			if(  v->last_stop_pos != v->get_pos()  ) {
+				sint64 tmp;
+				// calc_revenue; a leg ridden aboard a carrier pays the carrier its share first
+				gewinn += tmp = deduct_shipping_income_share( v->calc_revenue(v->last_stop_pos, v->get_pos() ), v );
+				owner->book_revenue(tmp, fahr[0]->get_pos().get_2d(), get_schedule()->get_waytype(), v->get_cargo_type()->get_index());
+				v->last_stop_pos = v->get_pos();
 			}
-			else{
+
+			// The total amount of goods which are loaded and unloaded
+			uint16 amount;
+			if(  !schedule->get_current_entry().is_no_unload() ) {
+				amount = v->unload_cargo(halt, next_depot  ||  (schedule->get_current_entry().is_unload_all()  &&  !unloading_done)  ||  get_unload_all()  );
+			} else {
+				amount = 0;
+			}
+			bool allow_overload_car = (v->get_cargo_type()->get_catg_index()==0)&&(world()->get_settings().is_allow_overloading());
+			const uint16 max_load_percentage = allow_overload_car ? ( uint16)get_schedule()->get_current_entry().maximum_loading: (uint16)min(get_schedule()->get_current_entry().maximum_loading,100);
+			const uint16 capacity_left = (v->get_cargo_max()*max_load_percentage/100 > v->get_total_cargo())?v->get_cargo_max()*max_load_percentage/100 - v->get_total_cargo(): 0;
+
+			if(  loading_needed  &&  capacity_left > 0  &&  halt->gibt_ab(v->get_cargo_type())  &&  vehicles_loading > i  ) {
+				// load if: unloaded something (might go back) or previous non-filled car requested different cargo type
+				if (amount>0  ||  cargo_type_prev==NULL  ||  !cargo_type_prev->is_interchangeable(v->get_cargo_type())) {
+					// load
+					const vector_tpl<halthandle_t> &destinations = destination_halts.get(v->get_cargo_type()->get_catg_index());
+					const uint16 loaded = fetch_goods_and_load(v, halt, destinations, capacity_left);
+					amount += loaded;
+					if(  v->get_cargo_type()->get_catg_index() == goods_manager_t::INDEX_PAS  ) {
+						pax_boarded += loaded;
+					}
+				}
+				if (v->get_total_cargo() < v->get_cargo_max()) {
+					// not full
+					cargo_type_prev = v->get_cargo_type();
+				}
+			}
+
+			if(  amount  ) {
+				if( !schedule->is_full_load_time() ){
+					time = max( time, (amount*v->get_desc()->get_loading_time()) / max(v->get_cargo_max(), 1) );
+				}
+				else{
+					time = max( time, (max(v->get_cargo_max(),v->get_total_cargo())*2*v->get_desc()->get_loading_time()) / max(v->get_cargo_max(), 1) );
+				}
+				v->mark_image_dirty(v->get_image(), 0);
+				v->calc_image();
+				changed_loading_level = true;
+			}
+			else if( halt.is_bound() && schedule->is_full_load_time() ){
 				time = max( time, (max(v->get_cargo_max(),v->get_total_cargo())*2*v->get_desc()->get_loading_time()) / max(v->get_cargo_max(), 1) );
 			}
-			v->mark_image_dirty(v->get_image(), 0);
-			v->calc_image();
-			changed_loading_level = true;
-		}
-		else if( halt.is_bound() && schedule->is_full_load_time() ){
-			time = max( time, (max(v->get_cargo_max(),v->get_total_cargo())*2*v->get_desc()->get_loading_time()) / max(v->get_cargo_max(), 1) );
 		}
 	}
 	// The shipped leg has now been settled for every vehicle - any later leg is our own again.
@@ -5263,7 +5350,7 @@ void convoi_t::hat_gehalten(halthandle_t halt, uint32 halt_length_in_vehicle_ste
 	if(  changed_loading_level  ) {
 		calc_loading();
 	}
-	loading_limit = schedule->get_current_entry().minimum_loading;
+	loading_limit = viewer && !viewer_parked(self, schedule->get_current_entry()) ? 0 : schedule->get_current_entry().minimum_loading;
 	loading_waiting_time = schedule->get_current_entry().waiting_time_shift>0? welt->ticks_per_world_month/schedule->get_current_entry().waiting_time_shift:0;
 
 	// update statistics of average speed
@@ -5321,7 +5408,7 @@ void convoi_t::hat_gehalten(halthandle_t halt, uint32 halt_length_in_vehicle_ste
 
 	if(  coupling_convoi.is_bound()  ) {
 		// load/unload cargo of coupling convoy.
-		coupling_convoi->hat_gehalten(halt, coupling_convoi->calc_available_halt_length_in_vehicle_steps(coupling_convoi->front()->get_pos(), coupling_convoi->front()->get_direction()));
+		coupling_convoi->hat_gehalten(halt, viewer ? 0 : coupling_convoi->calc_available_halt_length_in_vehicle_steps(coupling_convoi->front()->get_pos(), coupling_convoi->front()->get_direction()));
 	}
 
 	bool coupling_cond = (self->get_schedule()->get_current_entry().is_wait_for_coupling()  &&  !self->is_coupling_done()  &&  !(self->get_coupling_convoi().is_bound()  &&  self->is_coupled()));
@@ -5446,7 +5533,7 @@ void convoi_t::hat_gehalten(halthandle_t halt, uint32 halt_length_in_vehicle_ste
 		calc_speedbonus_kmh();
 
 		// add available capacity after loading(!) to statistics
-		for (unsigned i = 0; i<anz_vehikel; i++) {
+		for (unsigned i = 0; !viewer && i<anz_vehikel; i++) {
 			book(get_vehikel(i)->get_cargo_max()-get_vehikel(i)->get_total_cargo(), CONVOI_CAPACITY);
 		}
 
@@ -5542,7 +5629,7 @@ sint32 convoi_t::get_capacity_left() const
 
 
 void convoi_t::push_goods_waiting_time_if_needed() {
-	if(  fetched_fresh_goods.empty()  ) {
+	if(  env_t::is_traffic_viewer()  ||  fetched_fresh_goods.empty()  ) {
 		// No need to calculate and push the goods waiting time.
 		return;
 	}
@@ -5584,6 +5671,10 @@ void convoi_t::push_goods_waiting_time_if_needed() {
 
 
 void convoi_t::push_convoy_stopping_time() {
+	if(  env_t::is_traffic_viewer()  ) {
+		// Do not feed simulated waits back into the saved stop-time estimates.
+		return;
+	}
 	const uint32 current_ticks = welt->get_ticks();
 	if(  time_last_arrived==0  ||  time_last_arrived >= current_ticks  ) {
 		// time_last_arrived is not available.
@@ -7288,6 +7379,10 @@ bool convoi_t::section_has_demand(uint8 start, uint8 end) const {
 // Returns true if this convoy itself wants to stop at the given entry of its own
 // schedule. Once the convoy's current stop lies in the section, its decision is locked.
 bool convoi_t::would_stop_at_entry(uint8 index) const {
+	// Serve optional stops too, without searching frozen queues for demand.
+	if(  env_t::is_traffic_viewer()  ) {
+		return true;
+	}
 	// Entries between a section's START and END carry no flag themselves, so resolve
 	// the enclosing section for every entry rather than testing the entry's flags.
 	uint8 start, end;
@@ -7336,6 +7431,9 @@ bool convoi_t::decide_section(uint8 start, uint8 end, bool lock) const {
 }
 
 void convoi_t::lock_upcoming_section_decision() const {
+	if(  env_t::is_traffic_viewer()  ) {
+		return;
+	}
 	const uint8 count = schedule->get_count();
 	for(  uint16 k=1;  k<count;  k++  ) {
 		const uint8 idx = (schedule->get_current_stop()+k)%count;

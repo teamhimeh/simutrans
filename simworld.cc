@@ -3910,6 +3910,22 @@ inline sint32 get_population(stadt_t const* const c)
 
 void karte_t::new_month()
 {
+	if(  env_t::is_traffic_viewer()  ) {
+		// Keep the calendar running without growing cities or bankrupting operators
+		// whose convoys can no longer earn income. Preserve departure slots at tick wrap.
+		current_month++;
+		last_month = current_month % 12;
+		last_year = current_month / 12;
+		if(  ticks < ticks_per_world_month  ) {
+			FOR(vector_tpl<convoihandle_t>, const cnv, convoi_array) {
+				cnv->new_month();
+			}
+			FOR(vector_tpl<halthandle_t>, const halt, haltestelle_t::get_alle_haltestellen()) {
+				halt->new_month();
+			}
+		}
+		return;
+	}
 	bool need_locality_update = false;
 
 	update_history();
@@ -4397,56 +4413,60 @@ void karte_t::step()
 		}
 	}
 
-	// multithreaded step for convois
-	DBG_DEBUG4("karte_t::step", "threaded step convois");
-	static thread_pool_t thread_pool(4); // TODO: make thread count configurable
-	
-	// collect convoys that need threaded processing
-	for (size_t i = 0; i < convoi_array.get_count(); i++) {
-		convoihandle_t cnv = convoi_array[i];
-		if(  cnv.is_bound()  &&  cnv->needs_threaded_step()  ) {
-			thread_pool.enqueue([cnv]() {
-				cnv->threaded_step();
-			});
+	// The local viewer advances real convoys above, including signalling, timetables
+	// and coupling. Freeze the economy and goods network at their saved state.
+	if(  !env_t::is_traffic_viewer()  ) {
+		// multithreaded step for convois
+		DBG_DEBUG4("karte_t::step", "threaded step convois");
+		static thread_pool_t thread_pool(4); // TODO: make thread count configurable
+
+		// collect convoys that need threaded processing
+		for (size_t i = 0; i < convoi_array.get_count(); i++) {
+			convoihandle_t cnv = convoi_array[i];
+			if(  cnv.is_bound()  &&  cnv->needs_threaded_step()  ) {
+				thread_pool.enqueue([cnv]() {
+					cnv->threaded_step();
+				});
+			}
 		}
-	}
-	
-	// wait for all threaded operations to complete
-	thread_pool.wait_for_all();
 
-	// now step all towns (to generate passengers)
-	DBG_DEBUG4("karte_t::step", "step cities");
-	sint64 bev=0;
-	FOR(weighted_vector_tpl<stadt_t*>, const i, stadt) {
-		i->step(delta_t);
-		bev += i->get_finance_history_month(0, HIST_CITIZENS);
-	}
+		// wait for all threaded operations to complete
+		thread_pool.wait_for_all();
 
-	// the inhabitants stuff
-	finance_history_month[0][WORLD_CITIZENS] = bev;
-
-	DBG_DEBUG4("karte_t::step", "step factories");
-	FOR(slist_tpl<fabrik_t*>, const f, fab_list) {
-		f->step(delta_t);
-	}
-	finance_history_year[0][WORLD_FACTORIES] = finance_history_month[0][WORLD_FACTORIES] = fab_list.get_count();
-
-	// step powerlines - required order: powernet, pumpe then senke
-	DBG_DEBUG4("karte_t::step", "step poweline stuff");
-	powernet_t::step_all(delta_t);
-	pumpe_t::step_all(delta_t);
-	senke_t::step_all(delta_t);
-
-	DBG_DEBUG4("karte_t::step", "step players");
-	// then step all players
-	for(  int i=0;  i<MAX_PLAYER_COUNT;  i++  ) {
-		if(  players[i] != NULL  ) {
-			players[i]->step();
+		// now step all towns (to generate passengers)
+		DBG_DEBUG4("karte_t::step", "step cities");
+		sint64 bev=0;
+		FOR(weighted_vector_tpl<stadt_t*>, const i, stadt) {
+			i->step(delta_t);
+			bev += i->get_finance_history_month(0, HIST_CITIZENS);
 		}
-	}
 
-	DBG_DEBUG4("karte_t::step", "step halts");
-	haltestelle_t::step_all();
+		// the inhabitants stuff
+		finance_history_month[0][WORLD_CITIZENS] = bev;
+
+		DBG_DEBUG4("karte_t::step", "step factories");
+		FOR(slist_tpl<fabrik_t*>, const f, fab_list) {
+			f->step(delta_t);
+		}
+		finance_history_year[0][WORLD_FACTORIES] = finance_history_month[0][WORLD_FACTORIES] = fab_list.get_count();
+
+		// step powerlines - required order: powernet, pumpe then senke
+		DBG_DEBUG4("karte_t::step", "step poweline stuff");
+		powernet_t::step_all(delta_t);
+		pumpe_t::step_all(delta_t);
+		senke_t::step_all(delta_t);
+
+		DBG_DEBUG4("karte_t::step", "step players");
+		// then step all players
+		for(  int i=0;  i<MAX_PLAYER_COUNT;  i++  ) {
+			if(  players[i] != NULL  ) {
+				players[i]->step();
+			}
+		}
+
+		DBG_DEBUG4("karte_t::step", "step halts");
+		haltestelle_t::step_all();
+	}
 
 	// ok, next step
 	INT_CHECK("simworld 1975");
@@ -4969,6 +4989,11 @@ bool karte_t::play_sound_area_clipped(koord const k, uint16 const idx, sound_typ
 
 bool karte_t::save(const char *filename, bool autosave, const char *version_str, bool silent )
 {
+	// A viewer session has no consistent economy to serialize. Refuse
+	// before opening the save or creating a temporary replacement.
+	if (env_t::is_traffic_viewer()) {
+		return false;
+	}
 DBG_MESSAGE("karte_t::save()", "saving game to '%s'", filename);
 	bool saved = false;
 	loadsave_t  file;
@@ -5204,6 +5229,7 @@ void karte_t::add_missing_paks( const char *name, missing_level_t level )
 
 void karte_t::switch_server( bool start_server, bool port_forwarding )
 {
+	if (start_server && env_t::is_traffic_viewer()) return;
 	if(  !start_server  ) {
 		// end current server session
 
@@ -5274,6 +5300,7 @@ void karte_t::switch_server( bool start_server, bool port_forwarding )
 // just the preliminaries, opens the file, checks the versions ...
 bool karte_t::load(const char *filename)
 {
+	if (env_t::is_traffic_viewer() && strstart(filename, "net:")) return false;
 	cbuffer_t name;
 	bool ok = false;
 	bool restore_player_nr = false;
@@ -5713,11 +5740,13 @@ DBG_MESSAGE("karte_t::load()", "%d factories loaded", fab_list.get_count());
 #ifdef DEBUG
 	uint32 dt = dr_time();
 #endif
-	// recalculate halt connections
-	haltestelle_t::reset_routing();
-	do {
-		haltestelle_t::step_all();
-	} while (  haltestelle_t::get_rerouting_status()==RECONNECTING  );
+	// The viewer needs the stops and their timetables, but no goods routing graph.
+	if(  !env_t::is_traffic_viewer()  ) {
+		haltestelle_t::reset_routing();
+		do {
+			haltestelle_t::step_all();
+		} while (  haltestelle_t::get_rerouting_status()==RECONNECTING  );
+	}
 #ifdef DEBUG
 	dbg->message("karte_t::load()", "for all haltstellen_t took %ld ms", dr_time()-dt );
 #endif

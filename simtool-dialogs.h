@@ -277,6 +277,10 @@ public:
 	char const* get_tooltip(player_t const*) const OVERRIDE{ return translator::translate("Speichern"); }
 	bool is_selected() const OVERRIDE{ return win_get_magic(magic_save_t); }
 	bool init(player_t*) OVERRIDE{
+		if (env_t::is_traffic_viewer()) {
+			create_win(new news_img("3D viewer モードでは保存できません。"), w_info, magic_none);
+			return false;
+		}
 		create_win(new loadsave_frame_t(false), w_info, magic_save_t);
 		return false;
 	}
@@ -671,6 +675,7 @@ public:
 	char const* get_tooltip(player_t const*) const OVERRIDE{ return translator::translate("Game info"); }
 	bool is_selected() const OVERRIDE{ return win_get_magic(magic_server_frame_t); }
 	bool init(player_t*) OVERRIDE{
+		if (env_t::is_traffic_viewer()) return false;
 		create_win(new server_frame_t(), w_info, magic_server_frame_t);
 		return false;
 	}

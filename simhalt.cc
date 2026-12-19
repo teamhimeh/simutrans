@@ -1463,7 +1463,7 @@ void haltestelle_t::request_loading( convoihandle_t cnv )
 			convoihandle_t const c = *i;
 			if (c.is_bound() && c->is_loading()) {
 				// now we load into convoi
-				const uint32 halt_length_for_convoy = c->calc_available_halt_length_in_vehicle_steps(c->front()->get_pos(), c->front()->get_direction());
+				const uint32 halt_length_for_convoy = env_t::is_traffic_viewer() ? 0 : c->calc_available_halt_length_in_vehicle_steps(c->front()->get_pos(), c->front()->get_direction());
 				c->hat_gehalten(self, halt_length_for_convoy);
 			}
 			if (c.is_bound() && c->is_loading()) {
@@ -1540,6 +1540,20 @@ bool haltestelle_t::step(uint8 what, sint16 &units_remaining)
  */
 void haltestelle_t::new_month()
 {
+	// update departure slot if ticks is updated (avoid overflow)
+	if(  welt->get_ticks()<welt->ticks_per_world_month  ) {
+		for (uint32 i = 0; i < DST_SIZE; ++i) {
+			for (departure_t &slot : departure_slot_table[i]) {
+				slot.dep_tick %= welt->ticks_per_world_month;
+				slot.exp_tick %= welt->ticks_per_world_month;
+			}
+		}
+	}
+
+	if(  env_t::is_traffic_viewer()  ) {
+		return;
+	}
+
 	if(  welt->get_active_player()==owner  &&  status_color==color_idx_to_rgb(COL_RED)  ) {
 		cbuffer_t buf;
 		buf.printf( translator::translate("%s\nis crowded."), get_name() );
@@ -1556,17 +1570,6 @@ void haltestelle_t::new_month()
 	}
 	// number of waiting should be constant ...
 	financial_history[0][HALT_WAITING] = financial_history[1][HALT_WAITING];
-
-	// update departure slot if ticks is updated (avoid overflow)
-	if(  welt->get_ticks()<welt->ticks_per_world_month  ) {
-		for (uint32 i = 0; i < DST_SIZE; ++i) {
-			for (departure_t &slot : departure_slot_table[i]) {
-				slot.dep_tick %= welt->ticks_per_world_month;
-				slot.exp_tick %= welt->ticks_per_world_month;
-			}
-		}
-	}
-
 }
 
 

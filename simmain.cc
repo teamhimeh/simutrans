@@ -699,7 +699,7 @@ int simu_main(int argc, char** argv)
 			else if(  settings_file.is_version_atleast(120, 6)  &&  settings_file.get_OTRP_version()==0  ) {
 				// OTRP cannot decode these versions of settings.xml
 				settings_file.close();
-				dr_remove("settings.xml");
+				if (!env_t::pak_viewer) dr_remove("settings.xml");
 			}
 			else {
 				found_settings = true;
@@ -815,6 +815,14 @@ int simu_main(int argc, char** argv)
 		}
 	}
 	dr_chdir( env_t::data_dir );
+
+	// Reject network sessions before the viewer can start or join a server.
+	const char *load_name = args.gimme_arg("-load", 1);
+	if (env_t::pak_viewer && ((load_name && strstart(load_name, "net:")) ||
+			args.has_arg("-easyserver") || args.has_arg("-server"))) {
+		dr_fatal_notify("3D viewer モードではローカルの街だけを開けます。");
+		return EXIT_FAILURE;
+	}
 
 	// starting a server?
 	if(  args.has_arg("-easyserver")  ) {
@@ -1026,8 +1034,10 @@ int simu_main(int argc, char** argv)
 	// next try the last used theme
 	if(  !themes_ok  &&  env_t::default_theme.c_str()!=NULL  ) {
 		dr_chdir( env_t::user_dir );
-		dr_remove("settings_old.xml");
-		dr_rename("settings.xml", "settings_old.xml"); // or we are stuck on a broken theme forever
+		if (!env_t::pak_viewer) {
+			dr_remove("settings_old.xml");
+			dr_rename("settings.xml", "settings_old.xml"); // or we are stuck on a broken theme forever
+		}
 		dr_chdir( "themes" );
 		themes_ok = gui_theme_t::themes_init( env_t::default_theme, true, false );
 		if(  !themes_ok  ) {
@@ -1035,7 +1045,10 @@ int simu_main(int argc, char** argv)
 			dr_chdir( "themes" );
 			themes_ok = gui_theme_t::themes_init( env_t::default_theme, true, false );
 		}
-		dr_rename("settings_old.xml", "settings.xml"); // or we are stuck on a broken theme forever
+		if (!env_t::pak_viewer) {
+			dr_chdir(env_t::user_dir);
+			dr_rename("settings_old.xml", "settings.xml");
+		}
 	}
 	// specified themes not found => try default themes
 #if COLOUR_DEPTH != 0
@@ -1173,6 +1186,11 @@ int simu_main(int argc, char** argv)
 			env_t::default_settings.parse_colours( simuconf );
 			simuconf.close();
 		}
+	}
+
+	if (env_t::is_traffic_viewer()) {
+		env_t::autosave = 0;
+		env_t::reload_and_save_on_quit = false;
 	}
 
 	// now (re)set the correct length and other pak set only settings
@@ -1390,13 +1408,13 @@ int simu_main(int argc, char** argv)
 		}
 	}
 
-	if(  args.has_arg("-load")  ) {
+	if(  load_name  ) {
 		cbuffer_t buf;
 		dr_chdir( env_t::user_dir );
 		/**
 		 * Added automatic adding of extension
 		 */
-		const char *name = args.gimme_arg("-load", 1);
+		const char *name = load_name;
 		if (strstart(name, "net:")) {
 			buf.append( name );
 		}
@@ -1427,21 +1445,30 @@ int simu_main(int argc, char** argv)
 	}
 
 	bool old_restore_UI = env_t::restore_UI;
-	if(  new_world  &&  env_t::reload_and_save_on_quit  ) {
+	const bool view_last_game = env_t::pak_viewer && !args.has_arg("-scenario");
+	if(  new_world  &&  (env_t::reload_and_save_on_quit || view_last_game)  ) {
 		// construct from pak name an autosave if requested
-		loadsave_t file;
-
 		std::string pak_name( "autosave-" );
 		pak_name.append( env_t::objfilename );
 		pak_name.erase( pak_name.length()-1 );
 		pak_name.append( ".sve" );
 		dr_chdir( env_t::user_dir );
-		unlink( "temp-load.sve" );
-		if( dr_rename(pak_name.c_str(), "temp-load.sve") == 0 ) {
-			loadgame = "temp-load.sve";
-			new_world = false;
+		if (view_last_game) {
+			// An observer must not consume the full simulation's resume file.
+			if (FILE *f = dr_fopen(pak_name.c_str(), "rb")) {
+				fclose(f);
+				loadgame = pak_name;
+				new_world = false;
+			}
 		}
-		env_t::restore_UI = true;
+		else {
+			unlink( "temp-load.sve" );
+			if( dr_rename(pak_name.c_str(), "temp-load.sve") == 0 ) {
+				loadgame = "temp-load.sve";
+				new_world = false;
+			}
+			env_t::restore_UI = true;
+		}
 	}
 
 	// still nothing to be loaded => search for demo games
@@ -1808,11 +1835,12 @@ int simu_main(int argc, char** argv)
 	}
 
 	intr_disable();
-	
+
 	log_sender.save_statistics();
 
-	// save settings
-	{
+	// A traffic preview shares a profile with playable modes. Never persist
+	// the viewer's autosave interval, display defaults or window layout.
+	if (!env_t::pak_viewer) {
 		dr_chdir( env_t::user_dir );
 		loadsave_t settings_file;
 		if(  settings_file.wr_open("settings.xml",loadsave_t::xml,0,"settings only/",SAVEGAME_VER_NR) == loadsave_t::FILE_STATUS_OK  ) {
@@ -1820,8 +1848,8 @@ int simu_main(int argc, char** argv)
 			env_t::default_settings.rdwr(&settings_file);
 			settings_file.close();
 		}
+		repositioning_t::get_instance().write_tabfile();
 	}
-	repositioning_t::get_instance().write_tabfile();
 
 	destroy_all_win( true );
 	tool_t::exit_menu();

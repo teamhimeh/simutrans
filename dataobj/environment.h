@@ -65,6 +65,10 @@ public:
 	/// this the the preferred GUI theme at startup
 	static plainstring default_theme;
 
+	/// Launch-only modes. The camera can change without changing the simulation.
+	static bool pak_viewer;
+	static bool is_traffic_viewer() { return pak_viewer && !networkmode; }
+
 	/**
 	 * @name Network-related settings
 	 */

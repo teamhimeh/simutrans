@@ -40,6 +40,7 @@ scenario_frame_t::scenario_frame_t() : savegame_frame_t(NULL, true, NULL, false)
 	this->add_path(pakset_scenario);
 
 	easy_server.init( button_t::square_automatic, "Start this as a server");
+	if (env_t::is_traffic_viewer()) easy_server.disable();
 	bottom_left_frame.add_component(&easy_server);
 
 	set_name(translator::translate("Load scenario"));
