@@ -94,6 +94,11 @@ void schedule_route_overlay_t::show(schedule_t *schedule, player_t *pl, uint16 s
 
 void schedule_route_overlay_t::hide()
 {
+	// Destruction of an unrelated, inactive window must not erase the
+	// current owner's overlay from the minimap and 3D view.
+	if(  !shown  ) {
+		return;
+	}
 	unmark();
 	minimap_t::get_instance()->clear_highlighted_route();
 	rd_welt->clear_schedule_route( owner_id() );

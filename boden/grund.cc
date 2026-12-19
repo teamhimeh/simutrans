@@ -1883,7 +1883,7 @@ void grund_t::display_overlay(const sint16 xpos, const sint16 ypos)
 	if( env_t::show_factory_storage_bar ) {
 		if( gebaeude_t *gb=find<gebaeude_t>() ) {
 			if(  fabrik_t* fab = gb->get_fabrik()  ) {
-				if( env_t::show_factory_storage_bar == 1  &&  welt->get_zeiger()->get_pos() == get_pos() ) {
+				if( env_t::show_factory_storage_bar == 1  &&  welt->get_zeiger()  &&  welt->get_zeiger()->get_pos() == get_pos() ) {
 					const sint16 raster_tile_width = get_tile_raster_width();
 					const char* text = fab->get_name();
 					const int width = proportional_string_width( text )+7;

@@ -1000,7 +1000,7 @@ void schedule_gui_t::init(schedule_t* schedule_, player_t* player, convoihandle_
 	bt_show_line_route.add_listener(this);
 	bt_show_line_route.pressed = false;
 	is_line_route_show = false;
-	last_route_schedule_count = 0xFFFFFFFFu;
+	last_route_stops.clear();
 	if(  schedule->get_waytype() == air_wt  ) {
 		bt_show_line_route.disable();
 	}
@@ -1569,7 +1569,7 @@ dbg->message("schedule_gui_t::action_triggered()","comp=%p combo=%p",comp,&line_
 	}
 	else if(comp == &bt_show_line_route) {
 		is_line_route_show = !is_line_route_show  &&  schedule->get_waytype() != air_wt;
-		last_route_schedule_count = 0xFFFFFFFFu; // force a fresh request
+		last_route_stops.clear(); // force a fresh request
 		update_line_route_overlay();
 		should_set_schedule_tool = false;
 	}
@@ -2120,16 +2120,35 @@ void schedule_gui_t::update_line_route_overlay()
 		if(  route_overlay.is_shown()  ) {
 			route_overlay.hide();
 		}
-		last_route_schedule_count = 0xFFFFFFFFu;
+		last_route_stops.clear();
 		return;
 	}
 
 	// only (re)issue the request when first shown or when the schedule changed,
 	// otherwise every frame would wipe the pending result before step() runs
-	if(  route_overlay.is_shown()  &&  schedule->get_count() == last_route_schedule_count  ) {
+	// Compare the ordered stops, including shipping gaps. Replacing or
+	// reordering a stop does not necessarily change the number of entries.
+	uint32 index = 0;
+	bool changed = !route_overlay.is_shown();
+	for(  const schedule_entry_t &entry : schedule->get_entries()  ) {
+		const koord3d points[] = {entry.pos, koord3d::invalid};
+		for(  int item = 0; item <= int(entry.is_start_shipped()); ++item, ++index  ) {
+			if(  index >= last_route_stops.get_count()  ) {
+				last_route_stops.append(points[item]);
+				changed = true;
+			}
+			else if(  last_route_stops[index] != points[item]  ) {
+				last_route_stops[index] = points[item];
+				changed = true;
+			}
+		}
+	}
+	if(  !changed  &&  index == last_route_stops.get_count()  ) {
 		return;
 	}
-	last_route_schedule_count = schedule->get_count();
+	while(  last_route_stops.get_count() > index  ) {
+		last_route_stops.pop_back();
+	}
 
 	// derive the driving speed and catenary need from a convoy running this
 	// schedule, if there is one; otherwise fall back to a plain estimate
@@ -2175,7 +2194,11 @@ void schedule_gui_t::draw(scr_coord pos, scr_size size)
 {
 	update_line_route_overlay();
 	route_overlay.poll();
+	const int previous_width = lb_route_time.get_min_size().w;
 	update_route_time_label();
+	if(  previous_width != lb_route_time.get_min_size().w  ) {
+		set_windowsize(get_windowsize());
+	}
 
 	if(  player->simlinemgmt.get_line_count()!=old_line_count  ||  last_schedule_count!=schedule->get_count()  ) {
 		// lines added or deleted

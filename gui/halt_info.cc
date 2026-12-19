@@ -1235,36 +1235,34 @@ void gui_departure_board_t::update_departures(halthandle_t halt)
 
 void gui_departure_board_t::insert_image(convoihandle_t cnv)
 {
-	gui_image_t *im = NULL;
-	switch(cnv->front()->get_waytype()) {
-		case road_wt:
-		{
-			if (cnv->front()->get_cargo_type() == goods_manager_t::passengers) {
-				im = new_component<gui_image_t>(skinverwaltung_t::bushaltsymbol->get_image_id(0));
-			}
-			else {
-				im = new_component<gui_image_t>(skinverwaltung_t::autohaltsymbol->get_image_id(0));
-			}
-			break;
+	// Stop symbols are optional skins. A vehicle add-on may provide a
+	// transport mode for which the base pak has no departure-board symbol.
+	const skin_desc_t *symbol = NULL;
+	const vehicle_t *front = cnv.is_bound() && cnv->get_vehicle_count() ? cnv->front() : NULL;
+	if (front) {
+		switch (front->get_waytype()) {
+			case road_wt:
+				symbol = front->get_cargo_type() == goods_manager_t::passengers
+					? skinverwaltung_t::bushaltsymbol : skinverwaltung_t::autohaltsymbol;
+				break;
+			case track_wt:
+				symbol = front->get_desc()->get_waytype() == tram_wt
+					? skinverwaltung_t::tramhaltsymbol : skinverwaltung_t::zughaltsymbol;
+				break;
+			case tram_wt:        symbol = skinverwaltung_t::tramhaltsymbol; break;
+			case water_wt:       symbol = skinverwaltung_t::schiffshaltsymbol; break;
+			case air_wt:         symbol = skinverwaltung_t::airhaltsymbol; break;
+			case monorail_wt:    symbol = skinverwaltung_t::monorailhaltsymbol; break;
+			case maglev_wt:      symbol = skinverwaltung_t::maglevhaltsymbol; break;
+			case narrowgauge_wt: symbol = skinverwaltung_t::narrowgaugehaltsymbol; break;
+			default: break;
 		}
-		case track_wt: {
-			if (cnv->front()->get_desc()->get_waytype() == tram_wt) {
-				im = new_component<gui_image_t>(skinverwaltung_t::tramhaltsymbol->get_image_id(0));
-			}
-			else {
-				im = new_component<gui_image_t>(skinverwaltung_t::zughaltsymbol->get_image_id(0));
-			}
-			break;
-		}
-		case water_wt:       im = new_component<gui_image_t>(skinverwaltung_t::schiffshaltsymbol->get_image_id(0)); break;
-		case air_wt:         im = new_component<gui_image_t>(skinverwaltung_t::airhaltsymbol->get_image_id(0)); break;
-		case monorail_wt:    im = new_component<gui_image_t>(skinverwaltung_t::monorailhaltsymbol->get_image_id(0)); break;
-		case maglev_wt:      im = new_component<gui_image_t>(skinverwaltung_t::maglevhaltsymbol->get_image_id(0)); break;
-		case narrowgauge_wt: im = new_component<gui_image_t>(skinverwaltung_t::narrowgaugehaltsymbol->get_image_id(0)); break;
-		default:             new_component<gui_empty_t>(); break;
 	}
-	if (im) {
-		im->enable_offset_removal(true);
+	if (symbol) {
+		new_component<gui_image_t>(symbol->get_image_id(0))->enable_offset_removal(true);
+	}
+	else {
+		new_component<gui_empty_t>();
 	}
 }
 

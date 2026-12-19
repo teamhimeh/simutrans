@@ -799,7 +799,9 @@ color_gui_t::color_gui_t() :
 
 	set_resizemode(diagonal_resize);
 	set_min_windowsize( scr_size(max(D_DEFAULT_WIDTH, shortcut_settings.get_min_size().w + 2 * D_MARGIN_LEFT),get_min_windowsize().h+map_settings.get_size().h) );
-	set_windowsize( scr_size(max(D_DEFAULT_WIDTH, shortcut_settings.get_min_size().w + 2 * D_MARGIN_LEFT),get_min_windowsize().h+map_settings.get_size().h) );
+	scr_size initial = get_min_windowsize();
+	initial.h += map_settings.get_size().h;
+	set_windowsize(initial);
 	resize( scr_coord( 0, 0 ) );
 }
 
@@ -968,9 +970,11 @@ bool color_gui_t::action_triggered( gui_action_creator_t *comp, value_t p)
 		break;
 	case IDBTN_RIBI_ARROW:
 		strasse_t::show_masked_ribi ^= 1;
+		welt->set_dirty();
 		break;
 	case IDBTN_ONEWAY_RIBI_ONLY:
 		env_t::show_oneway_ribi_only ^= 1;
+		welt->set_dirty();
 		break;
 	case IDBTN_SHOW_LINE_COLOR:
 		env_t::show_line_colors ^= 1;

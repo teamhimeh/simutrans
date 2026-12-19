@@ -178,6 +178,7 @@ public:
 
 
 convoi_stops_list_t::convoi_stops_list_t(convoihandle_t cnv_)
+	: gui_schedule(NULL)
 {
 	set_table_layout(1,0);
 	this->cnv = cnv_;
@@ -194,13 +195,13 @@ convoi_stops_list_t::convoi_stops_list_t(convoihandle_t cnv_)
 		bt_show_whole_route.disable();
 	}
 	update_schedule();
-	add_listener(this);
 }
 
 
 convoi_stops_list_t::~convoi_stops_list_t()
 {
 	route_overlay.hide();
+	delete gui_schedule;
 }
 
 
@@ -274,6 +275,7 @@ void convoi_stops_list_t::update_schedule()
 	add_component(&bt_show_whole_route);
 	add_component(&lb_route_time);
 	end_table();
+	delete gui_schedule;
 	gui_schedule = cnv->get_schedule()->copy();
 	static cbuffer_t buf;
 	if (gui_schedule->empty()) {
@@ -295,10 +297,13 @@ void convoi_stops_list_t::update_schedule()
 void convoi_stops_list_t::draw(scr_coord offset)
 {
 	const uint8 current = cnv->get_schedule()->get_current_stop();
-	if(  !cnv->get_schedule()->matches(world(),gui_schedule)
-		||  (current >= entries.get_count()  &&  !cnv->get_schedule()->empty())
-		||  (current < entries.get_count()  &&  !entries[ current ]->is_active())  ) {
+	if(  entries.get_count() != cnv->get_schedule()->get_count()
+		||  (!entries.empty() && !cnv->get_schedule()->matches(world(),gui_schedule))  ) {
 		update_schedule();
+		last_route_schedule_count = 0xFFFFFFFFu;
+	}
+	for(  uint32 i=0;  i<entries.get_count();  ++i  ) {
+		entries[i]->set_active(i==current);
 	}
 	update_whole_route_overlay();
 	route_overlay.poll();

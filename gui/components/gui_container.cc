@@ -64,6 +64,12 @@ void gui_container_t::remove_all()
  */
 bool gui_container_t::infowin_event(const event_t *ev)
 {
+	// A newly built nested table may receive its first click without a
+	// preceding mouse move. Only mutations during dispatch invalidate the
+	// component iteration below, not changes made before the input arrived.
+	if(  !inside_infowin_event  &&  (IS_LEFTCLICK(ev) || IS_LEFTRELEASE(ev))  ) {
+		list_dirty = false;
+	}
 	inside_infowin_event = true;
 
 	bool swallowed = false;

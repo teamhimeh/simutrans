@@ -1140,9 +1140,15 @@ void schedule_list_gui_t::show_route_cache(bool const yesno)
 
 	route_display_t::activate(this, &schedule_list_gui_t::hide_route_display);
 
-	// tile count unchanged => assume the route is the same and skip the redraw
+	// Equal-length reroutes still need to move the highlight in both views.
 	if(  tiles.get_count() == route_cache_route.get_count()  ) {
-		return;
+		uint32 i = 0;
+		while(  i < tiles.get_count()  &&  tiles[i] == route_cache_route.at(i)  ) {
+			++i;
+		}
+		if(  i == tiles.get_count()  ) {
+			return;
+		}
 	}
 
 	if(  !route_cache_route.empty()  ) {
