@@ -123,6 +123,7 @@ static Uint8 blank_cursor[] = {
 static SDL_Window   *window    = NULL;
 static SDL_Renderer *renderer  = NULL;
 static SDL_Texture  *screen_tx = NULL;
+static bool          refresh_texture = false;
 
 /* The framebuffer is ours: contiguous, and its pitch in pixels is fb_pitch. */
 static PIXVAL *framebuffer = NULL;
@@ -640,59 +641,26 @@ static void internal_destroy_texture()
 
 static bool internal_create_surfaces(int tex_width, int tex_height)
 {
-	// The pixel format needs to match the graphics code within simgraph16.cc.
-	// Note that alpha is handled by simgraph16, not by SDL.
-	const SDL_PixelFormat pixel_format = SDL_PIXELFORMAT_RGB565;
-
+	// Classic Simutrans presents simgraph16's RGB565 framebuffer directly.
+	// The renderer lives for the window's lifetime, the texture until resize.
 	if(  !renderer  ) {
-		/* SDL2->SDL3: SDL_CreateRenderer takes a driver name instead of an
-		 * index and a flag set. The ACCELERATED/SOFTWARE flags no longer exist;
-		 * SDL3 picks the best available driver itself and falls back on its
-		 * own, so the explicit fallback of simsys_s2 has no counterpart. */
 		renderer = SDL_CreateRenderer( window, NULL );
 		if(  !renderer  ) {
-			dbg->error( "internal_create_surfaces(SDL3)", "No suitable SDL3 renderer found: %s", SDL_GetError() );
+			dbg->error( "internal_create_surfaces(SDL3)", "Could not create renderer: %s", SDL_GetError() );
 			return false;
 		}
-
-		// SDL2->SDL3: vsync is a separate call rather than a creation flag.
-		SDL_SetRenderVSync( renderer, sync_blit ? 1 : SDL_RENDERER_VSYNC_DISABLED );
-
-		DBG_DEBUG("internal_create_surfaces(SDL3)", "Using renderer: %s, format: %s",
-			SDL_GetRendererName( renderer ), SDL_GetPixelFormatName( pixel_format ));
+		if(  sync_blit  ) SDL_SetRenderVSync( renderer, 1 );
 	}
-
+	SDL_Texture *next = SDL_CreateTexture( renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, tex_width, tex_height );
+	if(  !next  ) {
+		dbg->error( "internal_create_surfaces(SDL3)", "Could not create texture: %s", SDL_GetError() );
+		return false;
+	}
 	internal_destroy_texture();
-	screen_tx = SDL_CreateTexture( renderer, pixel_format, SDL_TEXTUREACCESS_STREAMING, tex_width, tex_height );
-	if(  !screen_tx  ) {
-		dbg->error( "internal_create_surfaces(SDL3)", "Couldn't create texture: %s", SDL_GetError() );
-		return false;
-	}
-
-	/* SDL2->SDL3: SDL_HINT_RENDER_SCALE_QUALITY was replaced by a per-texture
-	 * scale mode. Non-integer window scaling gets linear filtering, integer
-	 * scaling stays nearest so the pixels are not smeared. */
-	const bool integer_scaling = (x_scale & (SCALE_NEUTRAL_X - 1)) == 0  &&  (y_scale & (SCALE_NEUTRAL_Y - 1)) == 0;
-	SDL_SetTextureScaleMode( screen_tx, integer_scaling ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR );
-
-	/* The format has to be exactly COLOUR_DEPTH bits with no alpha, or the
-	 * PIXVALs written by simgraph16 mean something else on screen. Checked
-	 * rather than assumed.
-	 *
-	 * SDL2->SDL3: SDL_PixelFormatEnumToMasks was replaced by
-	 * SDL_GetPixelFormatDetails, which returns a pointer OWNED BY SDL. Unlike
-	 * SDL_AllocFormat it must not be freed. */
-	const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails( pixel_format );
-	if(  !details  ) {
-		dbg->error( "internal_create_surfaces(SDL3)", "Pixel format error: %s", SDL_GetError() );
-		return false;
-	}
-	if(  details->bits_per_pixel != COLOUR_DEPTH  ||  details->Amask != 0  ) {
-		dbg->error( "internal_create_surfaces(SDL3)", "Pixel format error. Bpp got %d, needed %d. Amask got %u, needed 0.",
-			details->bits_per_pixel, COLOUR_DEPTH, details->Amask );
-		return false;
-	}
-
+	screen_tx = next;
+	const bool integer_scale = x_scale % SCALE_NEUTRAL_X == 0 && y_scale % SCALE_NEUTRAL_Y == 0;
+	SDL_SetTextureScaleMode( screen_tx, integer_scale ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR );
+	refresh_texture = true;
 	return true;
 }
 
@@ -719,6 +687,19 @@ int dr_os_open(int screen_width, int screen_height, sint16 fs)
 	flags |= SDL_WINDOW_RESIZABLE;
 #endif
 
+#ifdef _WIN32
+	// Windows window coordinates count physical pixels. Keep the requested
+	// logical playing area at high DPI and leave room for the title and taskbar.
+	if (!fullscreen) {
+		const SDL_DisplayID display = current_display();
+		const float scale = SDL_GetDisplayContentScale(display);
+		SDL_Rect work;
+		if (scale > 0 && SDL_GetDisplayUsableBounds(display, &work)) {
+			screen_width = min(int(screen_width * scale + 0.5f), work.w * 95 / 100);
+			screen_height = min(int(screen_height * scale + 0.5f), work.h * 90 / 100);
+		}
+	}
+#endif
 	window = SDL_CreateWindow( SIM_TITLE, screen_width, screen_height, flags );
 	if(  window == NULL  ) {
 		dbg->error( "dr_os_open(SDL3)", "Could not open the window: %s", SDL_GetError() );
@@ -885,45 +866,27 @@ void dr_prepare_flush()
 void dr_flush()
 {
 	display_flush_buffer();
-
-	if(  !screen_tx  ||  !framebuffer  ) {
-		return;
+	if(  !framebuffer  ) return;
+	if(  screen_tx  ) {
+		if(  refresh_texture  ||  !use_dirty_tiles  ) {
+			refresh_texture = !SDL_UpdateTexture( screen_tx, NULL, framebuffer, fb_pitch * int(sizeof(PIXVAL)) );
+		}
+		// Omit padding columns when the window width is not divisible by 16.
+		SDL_FRect source = { 0, 0, float(display_get_width()), float(display_get_height()) };
+		SDL_RenderTexture( renderer, screen_tx, &source, NULL );
+		SDL_RenderPresent( renderer );
 	}
-
-	if(  !use_dirty_tiles  ) {
-		SDL_UpdateTexture( screen_tx, NULL, framebuffer, fb_pitch * (int)sizeof(PIXVAL) );
-	}
-
-	/* SDL2->SDL3: SDL_RenderCopy became SDL_RenderTexture and its rectangles
-	 * are floats. The source rectangle is the LOGICAL screen and not the padded
-	 * pitch, so the alignment padding never reaches the window. */
-	const SDL_FRect src = { 0.0f, 0.0f, (float)min( display_get_width(), fb_pitch ), (float)min( display_get_height(), fb_height ) };
-
-	SDL_RenderTexture( renderer, screen_tx, &src, NULL );
-	SDL_RenderPresent( renderer );
 }
 
-
-void dr_textur(int xp, int yp, int w, int h)
+void dr_textur(int x, int y, int w, int h)
 {
-	if(  !use_dirty_tiles  ||  !screen_tx  ||  !framebuffer  ) {
-		return;
+	if(  !screen_tx  ||  !use_dirty_tiles  ||  refresh_texture  ||  !framebuffer  ) return;
+	// Dirty rectangles are tile-aligned and can extend past the last row.
+	if(  x < 0  ||  y < 0  ||  x >= fb_pitch  ||  y >= fb_height  ) return;
+	SDL_Rect rect = { x, y, min(w, fb_pitch - x), min(h, fb_height - y) };
+	if(  rect.w > 0  &&  rect.h > 0  ) {
+		refresh_texture = !SDL_UpdateTexture( screen_tx, &rect, framebuffer + y * fb_pitch + x, fb_pitch * int(sizeof(PIXVAL)) );
 	}
-
-	SDL_Rect r;
-	r.x = xp;
-	r.y = yp;
-	r.w = xp + w > fb_pitch  ? fb_pitch  - xp : w;
-	r.h = yp + h > fb_height ? fb_height - yp : h;
-
-	if(  r.w <= 0  ||  r.h <= 0  ) {
-		return;
-	}
-
-	const int pitch_bytes = fb_pitch * (int)sizeof(PIXVAL);
-	SDL_UpdateTexture( screen_tx, &r,
-		(const Uint8 *)framebuffer + (size_t)yp * pitch_bytes + (size_t)xp * sizeof(PIXVAL),
-		pitch_bytes );
 }
 
 
@@ -1193,6 +1156,10 @@ static void internal_GetEvents()
 	DBG_DEBUG("SDL_EVENT", "0x%X", event.type);
 
 	switch(  event.type  ) {
+
+		case SDL_EVENT_RENDER_DEVICE_RESET:
+			if(  screen_tx  ) internal_create_surfaces( fb_pitch, fb_height );
+			break;
 
 		/* Deliberately NOT also SDL_EVENT_WINDOW_CLOSE_REQUESTED. Closing the
 		 * last window delivers both that event and SDL_EVENT_QUIT - SDL3 posts
