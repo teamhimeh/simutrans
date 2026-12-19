@@ -1,0 +1,3 @@
+# Signs
+roadsign "*NoEntry*" sign=barred
+roadsign "*Minimum*" sign=speed upright=1 digitScale=.01 board=1b64be

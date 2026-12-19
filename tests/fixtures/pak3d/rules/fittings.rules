@@ -1,0 +1,20 @@
+roadsign "Gantry *" sign=guide truss=1 board=008855
+roadsign "Gantry live" electronic=1 board=433335
+roadsign "Gantry hazard" sign=warning
+roadsign "Exit" sign=guide
+roadsign "Zebra" sign=diamond
+roadsign "Limit" sign=speed
+field "Orchard" crop=rows flowers=1
+wayobject "Feeder" mast=1 mastCantilever=1
+wayobject "Wire ?" omitPost=1
+wayobject "Mast *" doubleArm=1 armReach=.5 upperArmEnd=-1
+wayobject "Mast near" postFront=1
+wayobject "Glazing *" windowHeight=.12 panes=4
+wayobject "Glazing high" windowBase=.15
+wayobject "Pots left" plantSide=-1
+wayobject "Pots right" plantSide=1
+wayobject "Center feed" collector=center
+wayobject "Lights sparse" lights=2
+wayobject "Lights dense" lights=4 alternateLights=1
+building "Steps *" stairsOnly=1
+building "Steps back" reverseStairs=1

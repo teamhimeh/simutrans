@@ -1,0 +1,88 @@
+§# Simutrans 3D transport add-on
+S3D_RoadGarden
+Tree-lined boulevard
+S3D_RoadBrick
+Red brick street
+S3D_RoadConcrete
+Concrete road
+S3D_RoadExpress
+Expressway
+S3D_RoadLocal
+Residential street
+S3D_RoadCoast
+Coastal road
+S3D_MaglevTrack
+Maglev track
+S3D_MaglevElevated
+Maglev elevated track
+S3D_MaglevDepot
+Maglev depot
+S3D_MaglevStop
+Maglev platform
+S3D_MaglevPower
+Maglev power supply
+S3D_MaglevBridge
+Maglev bridge
+S3D_MaglevTunnel
+Maglev tunnel
+S3D_MaglevSignal
+Maglev block signal
+S3D_MaglevChooseSignal
+Maglev choose signal
+S3D_NarrowTrack
+Narrow track
+S3D_NarrowElevated
+Narrow elevated track
+S3D_NarrowDepot
+Narrow depot
+S3D_NarrowStop
+Narrow platform
+S3D_NarrowPower
+Narrow power supply
+S3D_NarrowBridge
+Narrow bridge
+S3D_NarrowTunnel
+Narrow tunnel
+S3D_NarrowSignal
+Narrow block signal
+S3D_NarrowChooseSignal
+Narrow choose signal
+S3D_Maglev_120
+Maglev 120
+S3D_Narrow_70
+Narrow 70
+S3D_CanalStop
+Canal passenger pier
+Finding route...
+Finding route...
+S3D_E233_Leading
+JR East E233 Chuo / Leading
+S3D_E233_Motor
+JR East E233 Chuo / Motor
+S3D_E233_Trailer
+JR East E233 Chuo / Trailer
+S3D_E233_Trailing
+JR East E233 Chuo / Trailing
+S3D_313_Leading
+JR Central 313 / Leading
+S3D_313_Motor
+JR Central 313 / Motor
+S3D_313_Trailing
+JR Central 313 / Trailing
+# OTRP tool names
+groundobj builder
+Place scenery
+way builder
+Build ways and bridges
+wayobj builder
+Build overhead lines and way objects
+halt builder
+Build stops and extensions
+roadsign builder
+Build signals and signs
+goods route search
+Passenger and freight route search
+Pax route search
+Passenger and freight route search
+Export map image
+Export full map as PNG

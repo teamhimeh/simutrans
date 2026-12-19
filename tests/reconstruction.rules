@@ -1,0 +1,12 @@
+# The same identifier has different reconstruction properties in each category.
+vehicle "Altered" spriteScaleX=.75 spriteScaleY=1.5 spriteViews=12 spriteRoofCut=.6
+vehicle "No corners" spriteCorners=0 spriteRoof=rear
+building "Altered" spriteScaleY=1.25 spriteViews=1 spriteProjection=raw spriteShape=box
+building "Paving" spriteShape=ground
+building "Storage tank" spriteShape=cylinder spriteGround=0
+building "Low stop" spriteCanopy=none spritePlatformHeight=.055
+pedestrian "Test" spriteSides=4 spriteBands=3 spriteMaxHeight=.09
+tree "Test" spriteShape=cross
+groundobj "Test" spriteShape=board
+field "Test" spriteShape=crop crop=rows
+way "Test" spriteFasciaDepth=.07 spriteFasciaColor=ff0000

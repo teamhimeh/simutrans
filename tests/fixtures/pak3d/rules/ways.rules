@@ -1,0 +1,26 @@
+# Small image-only pak. Some ways are scenery, others carry traffic.
+way "Arterial" requires=road kind=highway piece=4 fullDeck=1 tone=424242
+wayobject "Barrier" kind=edge front=1 back=1
+way "Stripe *" requires=tram kind=roadmark
+way "Stripe shadow" kind=shade
+way "Stripe divider" kind=median
+way "Bed ??" kind=garden spriteTile=1 flower=cc9900
+way "Bed 02" flower=cc3300
+way "Footpath *" kind=walk spriteTile=1
+way "Drain" kind=channel
+way "Pool" kind=basin
+way "Concourse" frameLegs=1
+
+# Two members share a span record. The panel sequence is oriented.
+span bow shape=arch panels=F0,-1,-1/1,T1,-1/1,-1,R0 rise=1.2 bars=7 barInset=1.2
+span fan shape=stayed anchors=1.2,1.45,1.7,1.95,2.2,2.75,3.25 stiffeners=4
+way "Arch *" kind=arch bridgePart=1 span=bow
+way "Arch rear" piece=2
+way "Arch front" piece=1
+way "Pier *" kind=pier bridgePart=1
+way "Pier outer" bent=flared seamPier=1
+way "Truss" stayCarrier=1
+way "Stayed" span=fan
+
+vehicle "Hauler" tractorLength=.25
+vehicle "Cargo (A)" longDrawbar=1

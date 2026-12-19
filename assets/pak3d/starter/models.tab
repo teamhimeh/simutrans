@@ -1,0 +1,636 @@
+# descriptor or @category   OBJ   scale   yaw-degrees   [footprint]
+@materials materials-v1.png 1 0
+@house	house.obj	1	0
+@office	office.obj	1	0
+@apartment	apartment.obj	1	0
+@factory	factory.obj	1	0
+@townhall	townhall.obj	1	0
+@depot	depot.obj	1	0
+@station	station.obj	1	0
+@station-building	station-building.obj	1	0
+@bus-stop	bus-stop.obj	1	0
+@landmark	landmark.obj	1	0
+@tree	tree.obj	1	0
+@pine	pine.obj	1	0
+@signal	signal.obj	1	0
+@power	power.obj	1	0
+@catenary	catenary.obj	1	0
+@tunnel	tunnel.obj	1	0
+@bus	bus.obj	1	0
+@truck	truck.obj	1	0
+@train	train.obj	1	0
+@car	car.obj	1	0
+@person	person.obj	1	0
+@ship	ship.obj	1	0
+@aircraft	aircraft.obj	1	0
+@tram	tram.obj	1	0
+@monorail	monorail.obj	1	0
+@maglev	maglev.obj	1	0
+@narrowgauge	narrowgauge.obj	1	0
+@dock	dock.obj	1	0
+@shipyard	shipyard.obj	1	0
+@hangar	hangar.obj	1	0
+@air-stop	air-stop.obj	1	0
+@terminal	terminal.obj	1	0
+@streetlight	streetlight.obj	1	0
+@street-furniture	street-furniture.obj	1	0
+@house-1	house-1.obj	1	0
+@house-2	house-2.obj	1	0
+@house-3	house-3.obj	1	0
+@house-4	house-4.obj	1	0
+@house-5	house-5.obj	1	0
+@house-6	house-6.obj	1	0
+@house-7	house-7.obj	1	0
+@house-8	house-8.obj	1	0
+@house-9	house-9.obj	1	0
+@house-10	house-10.obj	1	0
+@house-11	house-11.obj	1	0
+@apartment-1	apartment-1.obj	1	0
+@apartment-2	apartment-2.obj	1	0
+@apartment-3	apartment-3.obj	1	0
+@apartment-4	apartment-4.obj	1	0
+@apartment-5	apartment-5.obj	1	0
+@apartment-6	apartment-6.obj	1	0
+@apartment-7	apartment-7.obj	1	0
+@apartment-8	apartment-8.obj	1	0
+@apartment-9	apartment-9.obj	1	0
+@apartment-10	apartment-10.obj	1	0
+@apartment-11	apartment-11.obj	1	0
+@office-1	office-1.obj	1	0
+@office-2	office-2.obj	1	0
+@office-3	office-3.obj	1	0
+@office-4	office-4.obj	1	0
+@office-5	office-5.obj	1	0
+@office-6	office-6.obj	1	0
+@office-7	office-7.obj	1	0
+@office-8	office-8.obj	1	0
+@office-9	office-9.obj	1	0
+@office-10	office-10.obj	1	0
+@office-11	office-11.obj	1	0
+@factory-1	factory-1.obj	1	0
+@factory-2	factory-2.obj	1	0
+@factory-3	factory-3.obj	1	0
+@factory-4	factory-4.obj	1	0
+@factory-5	factory-5.obj	1	0
+@station-building-1	station-building-1.obj	1	0
+@station-building-2	station-building-2.obj	1	0
+@station-building-3	station-building-3.obj	1	0
+@person-1	person-1.obj	1	0
+@person-2	person-2.obj	1	0
+@person-3	person-3.obj	1	0
+@person-4	person-4.obj	1	0
+@person-5	person-5.obj	1	0
+@person-6	person-6.obj	1	0
+@person-7	person-7.obj	1	0
+1Diesellokomotive	train-local.obj	1	0
+Passagierwagen	coach.obj	1	0
+S3D_Maglev_120	maglev.obj	1	0
+S3D_Narrow_70	narrowgauge.obj	1	0
+S3D_E233_Leading	emu-e233-leading.obj	1	0
+S3D_E233_Motor	emu-e233-motor.obj	1	0
+S3D_E233_Trailer	emu-e233-trailer.obj	1	0
+S3D_E233_Trailing	emu-e233-trailing.obj	1	0
+S3D_313_Leading	emu-313-leading.obj	1	0
+S3D_313_Motor	emu-313-motor.obj	1	0
+S3D_313_Trailing	emu-313-trailing.obj	1	0
+1Ellok	train.obj	1	0
+3Ben185	train.obj	1	0
+NS1600	train.obj	1	0
+3Diesellokomotive	train-local.obj	1	0
+BRV36	train-local.obj	1	0
+SD40-2-back	train-local.obj	1	0
+SD40-2-front	train-local.obj	1	0
+0Ben103	loco-tee.obj	1	0
+1Ben140	loco-electric.obj	1	0
+2Ben155	loco-electric.obj	1	0
+BB1280	loco-electric.obj	1	0
+BB200	loco-electric.obj	1	0
+Be5-7	loco-electric.obj	1	0
+CC7100	loco-electric.obj	1	0
+Class86	loco-electric.obj	1	0
+E44	loco-electric.obj	1	0
+NS1000	loco-electric.obj	1	0
+2Diesellokomotive	loco-diesel.obj	1	0
+Br118DR	loco-diesel.obj	1	0
+Br234	loco-diesel.obj	1	0
+1TPEllok	loco-diesel.obj	1	0
+F7back	loco-diesel.obj	1	0
+221A	loco-steam.obj	1	0
+A3-5	loco-steam.obj	1	0
+BR01	loco-steam.obj	1	0
+BR38	loco-steam.obj	1	0
+BR39	loco-steam.obj	1	0
+BR45	loco-steam.obj	1	0
+JR_9600	loco-steam.obj	1	0
+kkStB110	loco-steam.obj	1	0
+Borsig	loco-steam.obj	1	0
+2Garrat	loco-steam.obj	1	0
+Adler	loco-steam.obj	1	0
+1Dampflokomotive	loco-tank.obj	1	0
+BR85	loco-tank.obj	1	0
+Eb3-5	loco-tank.obj	1	0
+Ed2x2	loco-tank.obj	1	0
+Hunslet	loco-tank.obj	1	0
+JNR_C11	loco-tank.obj	1	0
+kkStB91	loco-tank.obj	1	0
+1Garrat	loco-tank.obj	1	0
+3Garrat	loco-tank.obj	1	0
+TPPassagierwagen	coach.obj	1	0
+JR-OHA35	coach-blue.obj	1	0
+SlamdoorExpress	coach-blue.obj	1	0
+PrPersonenwagen	coach-green.obj	1	0
+AdlerPersonenwagen	coach-green.obj	1	0
+Pferdebahnwagen	coach-green.obj	1	0
+Postwagen	coach-mail.obj	1	0
+PrPostwagen	coach-mail.obj	1	0
+Mailwagon	coach-mail.obj	1	0
+DoubleDecker	coach-double.obj	1	0
+Grossraumwagen	coach-express.obj	1	0
+Br614car	coach-dmu.obj	1	0
+TPBeiwagen	coach-dmu.obj	1	0
+TPSchienenbus	railbus.obj	1	0
+Br614front	railbus.obj	1	0
+Br614back	railbus.obj	1	0
+T13	tram.obj	1	0
+Lowa	tram.obj	1	0
+Tatra-T4	tram.obj	1	0
+Pferdebahn	tram-team.obj	1	0
+T24	tram-green.obj	1	0
+Tram_GT6_Kopf	tram-green.obj	1	0
+Tram_GT6_Ende	tram-green.obj	1	0
+CombinoShortA(Mc)	tram-green.obj	1	0
+CombinoShortB(Mc)	tram-green.obj	1	0
+TB13	tram-trailer.obj	1	0
+TB24	tram-trailer.obj	1	0
+Lowa_Anhaenger	tram-trailer.obj	1	0
+Tatra-T4_Wagon	tram-trailer.obj	1	0
+CombinoShort(T)	tram-trailer.obj	1	0
+CombinoShortE(T)	tram-trailer.obj	1	0
+JNR-Mc101	commuter.obj	1	0
+JNR-Mtc100	commuter-rear.obj	1	0
+JNR-Tc100	commuter-rear.obj	1	0
+JNR-Mt100	commuter-motor.obj	1	0
+JNR-M101	commuter-car.obj	1	0
+JRE-Tcf233	emu-e233-leading.obj	1	0
+JRE-Mp233	emu-e233-motor.obj	1	0
+JRE-Mpp233	emu-e233-motor.obj	1	0
+JRE-T233	emu-e233-trailer.obj	1	0
+JRE-T233cb	emu-e233-trailing.obj	1	0
+XTest	monorail.obj	1	0
+XMail	monorail.obj	1	0
+ICE_TD-front	train-express.obj	1	0
+Concept1Front	train-express.obj	1	0
+H-Trans-Tigress-II-Front	train-express.obj	1	0
+2Ellok	train-express.obj	1	0
+ICE_TD-back	train-express-rear.obj	1	0
+Concept1Rear	train-express-rear.obj	1	0
+H-Trans-Tigress-II-Back	train-express-rear.obj	1	0
+ICE_TD-car	train-express-car.obj	1	0
+Concept1Mail	train-express-car.obj	1	0
+Concept1Pass	train-express-car.obj	1	0
+H-Trans-Tiger-Car	train-express-car.obj	1	0
+H-Trans-Tiger-Mail-Car	train-express-car.obj	1	0
+X2000front	train-speed.obj	1	0
+Concept2Front	train-speed.obj	1	0
+H-Trans-Pantheress	train-speed.obj	1	0
+X2000back	train-speed-rear.obj	1	0
+Concept2Rear	train-speed-rear.obj	1	0
+H-Trans-Pantheress-Back	train-speed-rear.obj	1	0
+X2000car	train-speed-car.obj	1	0
+Concept2Mail	train-speed-car.obj	1	0
+Concept2Pass	train-speed-car.obj	1	0
+Boxcar	wagon-box.obj	1	0
+Buchwagen	wagon-box.obj	1	0
+Moebelwagen	wagon-box.obj	1	0
+Papierwagen	wagon-box.obj	1	0
+Mailcontainerwagon	wagon-container.obj	1	0
+MoebelContainer	wagon-container.obj	1	0
+PlastikContainer	wagon-container.obj	1	0
+OelContainer	wagon-container.obj	1	0
+Cargosprinter-Mittel	wagon-container.obj	1	0
+Cargosprinter-Front	cargo-leading.obj	1	0
+Cargosprinter-Steuer	cargo-trailing.obj	1	0
+NeuOelwagen	wagon-tank.obj	1	0
+Oelwagen	wagon-tank.obj	1	0
+OldOil	wagon-tank.obj	1	0
+Staubkesselwagen	wagon-silo.obj	1	0
+Ucy	wagon-silo.obj	1	0
+Autotransportwagen	wagon-carrier.obj	1	0
+Laaekks553_a	wagon-carrier.obj	1	0
+Laaekks553_b	wagon-carrier.obj	1	0
+Hochbordwagen	wagon-open.obj	1	0
+Klappdeckelwagen	wagon-open.obj	1	0
+old_open_car	wagon-open.obj	1	0
+wastewagon	wagon-open.obj	1	0
+Erzwagen	wagon-hopper.obj	1	0
+Kohlewagen	wagon-hopper.obj	1	0
+Holzwagen	wagon-stake.obj	1	0
+Bretterwagen	wagon-stake.obj	1	0
+Stahlwagen	wagon-stake.obj	1	0
+Flachwagen	wagon-flat.obj	1	0
+CarFlat	wagon-flat.obj	1	0
+EinheitsTender	wagon-tender.obj	1	0
+JR_9600_tender	wagon-tender.obj	1	0
+221A_tender	wagon-tender.obj	1	0
+A3-5_tender	wagon-tender.obj	1	0
+BR38-Tender	wagon-tender.obj	1	0
+kkStB_tender	wagon-tender.obj	1	0
+"Borsig Tender"	wagon-tender.obj	1	0
+"Crampton 80 Tender"	wagon-tender.obj	1	0
+"General Tender"	wagon-tender.obj	1	0
+"Crampton No80"	loco-steam.obj	1	0
+"The General"	loco-steam.obj	1	0
+Bus	bus.obj	1	0
+Buessig	bus-city.obj	1	0
+Doubledeck_city_bus	bus-express.obj	1	0
+T21_bus	bus-vintage.obj	1	0
+DaimlerStoll	bus-vintage.obj	1	0
+setra_S10	bus-coach.obj	1	0
+BuessingLinie	bus-coach.obj	1	0
+Serj-Mini	bus-mini.obj	1	0
+Gelenkbus_Front	bus-articulated.obj	1	0
+Gelenkbus_Ende	bus-tail.obj	1	0
+JumboCruiser	bus-jumbo.obj	1	0
+JumboCruiserBack1	bus-jumbo-tail.obj	1	0
+JumboCruiserBack2	bus-jumbo-tail.obj	1	0
+@citycar-orange_bus	bus-orange.obj	1	0
+Buchtransporter	truck.obj	1	0
+Papiertransporter	truck.obj	1	0
+Kunststofftransporter	truck.obj	1	0
+Buchanhaenger	trailer-box.obj	1	0
+Buchtrailer	trailer-box.obj	1	0
+Buchtrailer2	trailer-box.obj	1	0
+Papieranhaenger	trailer-box.obj	1	0
+Kunststofanhaenger	trailer-box.obj	1	0
+TIRpaper	trailer-box.obj	1	0
+TIRPlastikContainer	trailer-box.obj	1	0
+TIRMoebelContainer	trailer-box.obj	1	0
+HVPosttransporter	truck-mail.obj	1	0
+Posttransporter	truck-mail.obj	1	0
+Mailtrailer	trailer-mail.obj	1	0
+SMPoiltruck	truck-tanker.obj	1	0
+Tanklastzug	truck-tanker.obj	1	0
+Cementtrailer	trailer-tanker.obj	1	0
+Oelanhaenger	trailer-tanker.obj	1	0
+Oiltrailer	trailer-tanker.obj	1	0
+TIROelContainer	trailer-tanker.obj	1	0
+GarbageTruck	truck-waste.obj	1	0
+Deponielaster	truck-waste.obj	1	0
+Deponielaster2	truck-waste.obj	1	0
+Kohletransporter	truck-dump.obj	1	0
+Erztransporter	truck-dump.obj	1	0
+Heavy_ore_truck	truck-dump.obj	1	0
+Sandtransporter	truck-dump.obj	1	0
+Stonetransporter	truck-dump.obj	1	0
+Kohleanhaenger	trailer-dump.obj	1	0
+Erzanhaenger	trailer-dump.obj	1	0
+Erztrailer	trailer-dump.obj	1	0
+Sandanhaenger	trailer-dump.obj	1	0
+Stoneanhaenger	trailer-dump.obj	1	0
+Holztransporter	truck-logs.obj	1	0
+Brettertransporter	truck-logs.obj	1	0
+Holzanhaenger	trailer-logs.obj	1	0
+Holztrailer	trailer-logs.obj	1	0
+Bretteranhaenger	trailer-logs.obj	1	0
+Stahltransporter	truck-steel.obj	1	0
+Autotransporter	truck-steel.obj	1	0
+Stahlanhaenger	trailer-steel.obj	1	0
+TIRsteel	trailer-steel.obj	1	0
+Autotrailer	trailer-steel.obj	1	0
+Autotransportanhaenger	trailer-steel.obj	1	0
+RenaultTH5	truck-tractor.obj	1	0
+VolvoFH12	truck-tractor.obj	1	0
+HJMAvia	truck-tractor.obj	1	0
+FordZugmaschine	truck-longnose.obj	1	0
+Mack_Truck_01	truck-longnose.obj	1	0
+@citycar-green_car	car-green.obj	1	0
+@citycar-yellow_car	car-yellow.obj	1	0
+@citycar-FordT	car-veteran.obj	1	0
+@citycar-Pickup	car-pickup.obj	1	0
+@citycar-Roadster	car-roadster.obj	1	0
+@citycar-Ambulanz	car-ambulance.obj	1	0
+@citycar-Motorrad	motorbike.obj	1	0
+DC-3	air-dc3.obj	1	0
+Lockheed10-Electra	air-dc3.obj	1	0
+Ju52	air-dc3.obj	1	0
+Hadley-Page-V1500	air-dc3.obj	1	0
+MailExpress	air-dc3.obj	1	0
+@airborne/DC-3	air-dc3-flying.obj	1	0
+@airborne/Lockheed10-Electra	air-dc3-flying.obj	1	0
+@airborne/Ju52	air-dc3-flying.obj	1	0
+@airborne/Hadley-Page-V1500	air-dc3-flying.obj	1	0
+@airborne/MailExpress	air-dc3-flying.obj	1	0
+Fokker_F27	air-turboprop.obj	1	0
+Guppy	air-turboprop.obj	1	0
+SuperConstellation	air-turboprop.obj	1	0
+@airborne/Fokker_F27	air-turboprop-flying.obj	1	0
+@airborne/Guppy	air-turboprop-flying.obj	1	0
+@airborne/SuperConstellation	air-turboprop-flying.obj	1	0
+A380	air-widebody.obj	1	0
+@airborne/A380	air-widebody-flying.obj	1	0
+JumboJet	air-jumbo.obj	1	0
+707	air-jumbo.obj	1	0
+@airborne/JumboJet	air-jumbo-flying.obj	1	0
+@airborne/707	air-jumbo-flying.obj	1	0
+IL-76	air-freighter.obj	1	0
+@airborne/IL-76	air-freighter-flying.obj	1	0
+Lockhead_Tristar	air-regional.obj	1	0
+Comet	air-regional.obj	1	0
+"FDA_01 Embraer170"	air-regional.obj	1	0
+@airborne/Lockhead_Tristar	air-regional-flying.obj	1	0
+@airborne/Comet	air-regional-flying.obj	1	0
+"@airborne/FDA_01 Embraer170"	air-regional-flying.obj	1	0
+Concorde	air-supersonic.obj	1	0
+@airborne/Concorde	air-supersonic-flying.obj	1	0
+Blimp	airship.obj	1	0
+Zeppelin	airship.obj	1	0
+FastFerry	ferry-cat.obj	1	0
+SlowFerry	ferry-coastal.obj	1	0
+Postschiff	ferry-coastal.obj	1	0
+Viggen	ferry-coastal.obj	1	0
+Tugboat	ferry-coastal.obj	1	0
+Steamer	ferry-steamer.obj	1	0
+EnCo_Container_Ship	ship-container.obj	1	0
+EnCo_Paper_Ship	ship-container.obj	1	0
+Moebelschiff	ship-container.obj	1	0
+EnCo_Oil_Ship	ship-tanker.obj	1	0
+Oilbarge	ship-tanker.obj	1	0
+EnCo_Cement_Ship	ship-tanker.obj	1	0
+EnCo_Car_Ship	ship-bulk.obj	1	0
+EnCo_Steel_Ship	ship-bulk.obj	1	0
+EnCo_Wood_Ship	ship-bulk.obj	1	0
+EnCo_Bulk_Ship	ship-bulk.obj	1	0
+Muellschiff	ship-bulk.obj	1	0
+logs	ship-bulk.obj	1	0
+Godm_Spitz	ship-sail.obj	1	0
+Schooner_Bark	ship-sail.obj	1	0
+Turgot	ship-sail.obj	1	0
+schooner	ship-sail.obj	1	0
+teaclipper	ship-sail.obj	1	0
+PostStop	postbox.obj	1	0	footprint
+HallBusStop	bus-hall.obj	1	0	footprint
+LongBusStop	bus-benches.obj	1	0	footprint
+CarStop	truck-yard.obj	1	0	footprint
+FreightTrainStop	goods-platform.obj	1	0	footprint
+PSFreightTrainStop	goods-platform.obj	1	0	footprint
+SandStationMHz	flag-stop.obj	1	0	footprint
+MonorailFoundation	monorail-base.obj	1	0	footprint
+MonorailGround	monorail-base.obj	1	0	footprint
+LeuchtturmShipStop	beacon-pier.obj	1	0	footprint
+LargeShipStop	crane-pier.obj	1	0	footprint
+leftShipStop	crane-pier.obj	1	0	footprint
+rightShipStop	cargo-pier.obj	1	0	footprint
+Tennis_Court	tennis-court.obj	1	0	footprint
+STADIUM2	stadium.obj	1	0	footprint
+10_WOHN	church.obj	1	0	footprint
+A1_ALTE_KIRCHE	church.obj	1	0	footprint
+Raven_Kirche	church.obj	1	0	footprint
+KingsbridgeMonastry	abbey.obj	1	0	footprint
+A6_DOME	cathedral.obj	1	0	footprint
+A2_SCHLOSS1	castle.obj	1	0	footprint
+A4_SCHLOSS2	castle.obj	1	0	footprint
+Feste	castle.obj	1	0	footprint
+A3_BURG1	ruins.obj	1	0	footprint
+RUIN_0	ruins.obj	1	0	footprint
+Residenz	palace.obj	1	0	footprint
+A5_STONEHENGE	megaliths.obj	1	0	footprint
+Patricks_Rock	basalt.obj	1	0	footprint
+Gymnasium	school.obj	1	0	footprint
+COM_02_19	school.obj	1	0	footprint
+Theatre	theatre.obj	1	0	footprint
+Windmill	windmill.obj	1	0	footprint
+Lighthouse	lighthouse.obj	1	0	footprint
+OldTownhall	townhall.obj	1	0	footprint
+00_01_CITY	townhall.obj	1	0	footprint
+01_CITY	townhall.obj	1	0	footprint
+02_CITY	townhall.obj	1	0	footprint
+03_CITY	townhall.obj	1	0	footprint
+03_CITY_A	townhall.obj	1	0	footprint
+03_CITY_B	townhall.obj	1	0	footprint
+03_CITY_C	townhall.obj	1	0	footprint
+04_CITY	townhall.obj	1	0	footprint
+04_CITY_A	townhall.obj	1	0	footprint
+04_CITY_B	townhall.obj	1	0	footprint
+04_CITY_C	townhall.obj	1	0	footprint
+DenkDirk	landmark.obj	1	0	footprint
+DenkFlor	landmark.obj	1	0	footprint
+DenkHajo	landmark.obj	1	0	footprint
+DenkMHz	landmark.obj	1	0	footprint
+DenkOwen	landmark.obj	1	0	footprint
+DenkSeth	landmark.obj	1	0	footprint
+DenkTomas	landmark.obj	1	0	footprint
+DenkTrikky	landmark.obj	1	0	footprint
+DenkVM	landmark.obj	1	0	footprint
+DenkVolker	landmark.obj	1	0	footprint
+RES_00_09	pond.obj	1	0	footprint
+RES_00_06	fountain.obj	1	0	footprint
+COM_12_04	fountain.obj	1	0	footprint
+RES_01_09	pool.obj	1	0	footprint
+COM_01_04	bird-park.obj	1	0	footprint
+COM_02_04	park.obj	1	0	footprint
+IND_01_01	parking.obj	1	0	footprint
+COM_02_02	parking.obj	1	0	footprint
+Car_StationBlg	parking.obj	1	0	footprint
+COM_00_02	fuel.obj	1	0	footprint
+TANKE	fuel.obj	1	0	footprint
+Autohaus	showroom.obj	1	0	footprint
+COM_03_14	pharmacy.obj	1	0	footprint
+CHEMIST	pharmacy.obj	1	0	footprint
+COM_01_09	cinema.obj	1	0	footprint
+BigPostOffice	post.obj	1	0	footprint
+PostOffice	post.obj	1	0	footprint
+COM_03_15	bank.obj	1	0	footprint
+COM_00_05	bank.obj	1	0	footprint
+COM_00_01	shop.obj	1	0	footprint
+COM_00_11	shop.obj	1	0	footprint
+COM_11_10	shop.obj	1	0	footprint
+COM_11_12	shop.obj	1	0	footprint
+Buchgrosshandel	shop.obj	1	0	footprint
+Moebelhaus	shop.obj	1	0	footprint
+COM_00_06	cafe.obj	1	0	footprint
+COM_02_13	cafe.obj	1	0	footprint
+COM_10_07	cafe.obj	1	0	footprint
+COM_10_02	orchard.obj	1	0	footprint
+COM_10_05	orchard.obj	1	0	footprint
+COM_10_01	hay.obj	1	0	footprint
+COM_10_10	hay.obj	1	0	footprint
+COM_01_01	balloon.obj	1	0	footprint
+RES_00_23	round-flats.obj	1	0	footprint
+IND_00_03	tanks.obj	1	0	footprint
+IND_01_09	tanks.obj	1	0	footprint
+IND_02_09	tanks.obj	1	0	footprint
+Fluid_StationBlg	tanks.obj	1	0	footprint
+IND_01_03	gas-holder.obj	1	0	footprint
+Gas_StationBlg	gas-holder.obj	1	0	footprint
+IND_00_05	reservoir.obj	1	0	footprint
+IND_00_09	silos.obj	1	0	footprint
+IND_02_02	silos.obj	1	0	footprint
+Cementmill	silos.obj	1	0	footprint
+Concretefactory	silos.obj	1	0	footprint
+IND_00_04	arched-shed.obj	1	0	footprint
+IND_00_01	warehouse.obj	1	0	footprint
+IND_00_02	warehouse.obj	1	0	footprint
+Goods_StationBlg	warehouse.obj	1	0	footprint
+Avila_Warehouse_StationBlg	warehouse.obj	1	0	footprint
+IND_02_01	yard.obj	1	0	footprint
+Materialswholesale	yard.obj	1	0	footprint
+scrap_yard	yard.obj	1	0	footprint
+Bulk_StationBlg	yard.obj	1	0	footprint
+Saegewerk	sawmill.obj	1	0	footprint
+SaegewerkMHz	sawmill.obj	1	0	footprint
+IND_01_07	substation.obj	1	0	footprint
+IND_00_18	power-plant.obj	1	0	footprint
+Geokraftwerk	power-plant.obj	1	0	footprint
+Kohlekraftwerk	power-plant.obj	1	0	footprint
+Oelkraftwerk	power-plant.obj	1	0	footprint
+Muellkraftwerk	power-plant.obj	1	0	footprint
+Incinerator	power-plant.obj	1	0	footprint
+Raffinerie	refinery.obj	1	0	footprint
+2Raffinerie	refinery.obj	1	0	footprint
+3Raffinerie	refinery.obj	1	0	footprint
+ChemicalPlant	refinery.obj	1	0	footprint
+Oelbohrinsel	oil-rig.obj	1	0	footprint
+Oelpumpe	pumpjack.obj	1	0	footprint
+Oelfeld	oil-field.obj	1	0	footprint
+Sandquarry	sandpit.obj	1	0	footprint
+Erzbergwerk	mine.obj	1	0	footprint
+Kohlegrube	mine.obj	1	0	footprint
+Stonequarry	quarry.obj	1	0	footprint
+Nutzwald	plantation.obj	1	0	footprint
+PVkraftwerk	solar-field.obj	1	0	footprint
+Rinnenkraftwerk	solar-field.obj	1	0	footprint
+thermisches_Solarkraftwerk	solar-field.obj	1	0	footprint
+Turmkraftwerk	solar-tower.obj	1	0	footprint
+Aufwindkraftwerk	solar-tower.obj	1	0	footprint
+Windkraftwerk	turbine.obj	1	0	footprint
+VictorianStation	station-building.obj	1	0	footprint
+Avila_Small_StationBlg	station-building.obj	1	0	footprint
+MHzSmallStation	station-building.obj	1	0	footprint
+Avila_Big_StationBlg	station-building-1.obj	1	0	footprint
+Eingang	station-building-2.obj	1	0	footprint
+Control_StationBlg	station-building-3.obj	1	0	footprint
+Vorplatz	station-building-3.obj	1	0	footprint
+IND_00_12	factory.obj	1	0	footprint
+IND_00_16	factory.obj	1	0	footprint
+IND_01_13	factory.obj	1	0	footprint
+IND_01_15	factory.obj	1	0	footprint
+Stahlwerk	factory.obj	1	0	footprint
+IND_00_06	factory-1.obj	1	0	footprint
+IND_01_04	factory-1.obj	1	0	footprint
+IND_01_10	factory-1.obj	1	0	footprint
+IND_02_06	factory-1.obj	1	0	footprint
+Moebelfabrik	factory-1.obj	1	0	footprint
+IND_00_10	factory-2.obj	1	0	footprint
+IND_01_06	factory-2.obj	1	0	footprint
+IND_01_11	factory-2.obj	1	0	footprint
+Autohersteller	factory-2.obj	1	0	footprint
+Druckerei	factory-2.obj	1	0	footprint
+IND_00_14	factory-3.obj	1	0	footprint
+IND_01_08	factory-3.obj	1	0	footprint
+IND_01_12	factory-3.obj	1	0	footprint
+Papierfabrik	factory-3.obj	1	0	footprint
+IND_00_17	factory-4.obj	1	0	footprint
+IND_02_10	factory-4.obj	1	0	footprint
+COM_10_12	factory-4.obj	1	0	footprint
+IND_01_16	factory-5.obj	1	0	footprint
+Pharmaceutics	factory-5.obj	1	0	footprint
+COM_00_10	office.obj	1	0	footprint
+COM_01_10	office.obj	1	0	footprint
+1headquarter	office.obj	1	0	footprint
+COM_00_12	office-1.obj	1	0	footprint
+COM_01_17	office-1.obj	1	0	footprint
+2headquarter	office-1.obj	1	0	footprint
+COM_00_14	office-2.obj	1	0	footprint
+COM_04_15	office-2.obj	1	0	footprint
+COM_00_18	office-3.obj	1	0	footprint
+COM_01_21	office-3.obj	1	0	footprint
+3headquarter	office-3.obj	1	0	footprint
+COM_03_20	office-4.obj	1	0	footprint
+COM_02_17	office-4.obj	1	0	footprint
+4headquarter	office-4.obj	1	0	footprint
+COM_04_13	office-5.obj	1	0	footprint
+COM_03_17	office-6.obj	1	0	footprint
+COM_03_19	office-7.obj	1	0	footprint
+COM_02_16	office-8.obj	1	0	footprint
+COM_01_18	office-8.obj	1	0	footprint
+COM_00_22	office-9.obj	1	0	footprint
+COM_01_22	office-9.obj	1	0	footprint
+5headquarter	office-9.obj	1	0	footprint
+COM_04_14	office-10.obj	1	0	footprint
+COM_01_20	office-11.obj	1	0	footprint
+RES_00_10	apartment.obj	1	0	footprint
+RES_01_08	apartment.obj	1	0	footprint
+RES_10_15	apartment.obj	1	0	footprint
+RES_00_17	apartment-1.obj	1	0	footprint
+RES_01_16	apartment-1.obj	1	0	footprint
+RES_12_15	apartment-1.obj	1	0	footprint
+RES_00_19	apartment-2.obj	1	0	footprint
+RES_01_15	apartment-2.obj	1	0	footprint
+RES_00_11	apartment-3.obj	1	0	footprint
+RES_01_12	apartment-3.obj	1	0	footprint
+RES_00_18	apartment-4.obj	1	0	footprint
+RES_01_17	apartment-4.obj	1	0	footprint
+RES_00_21	apartment-5.obj	1	0	footprint
+RES_01_21	apartment-5.obj	1	0	footprint
+RES_00_12	apartment-6.obj	1	0	footprint
+RES_12_11	apartment-6.obj	1	0	footprint
+RES_01_23	apartment-7.obj	1	0	footprint
+RES_01_18	apartment-8.obj	1	0	footprint
+COM_00_08	apartment-8.obj	1	0	footprint
+RES_02_16	apartment-9.obj	1	0	footprint
+RES_01_22	apartment-10.obj	1	0	footprint
+RES_02_20	apartment-11.obj	1	0	footprint
+RES_00_03	house.obj	1	0	footprint
+RES_01_01	house.obj	1	0	footprint
+RES_10_02	house.obj	1	0	footprint
+RES_11_03	house.obj	1	0	footprint
+RES_11_08	house.obj	1	0	footprint
+RES_12_10	house.obj	1	0	footprint
+RES_00_01	house-1.obj	1	0	footprint
+RES_00_08	house-1.obj	1	0	footprint
+RES_02_01	house-1.obj	1	0	footprint
+COM_00_03	house-1.obj	1	0	footprint
+RES_00_04	house-2.obj	1	0	footprint
+RES_01_10	house-2.obj	1	0	footprint
+RES_12_03	house-2.obj	1	0	footprint
+RES_00_07	house-3.obj	1	0	footprint
+RES_01_07	house-3.obj	1	0	footprint
+RES_10_03	house-3.obj	1	0	footprint
+RES_10_13	house-3.obj	1	0	footprint
+RES_11_02	house-3.obj	1	0	footprint
+RES_00_02	house-4.obj	1	0	footprint
+RES_01_05	house-4.obj	1	0	footprint
+RES_10_05	house-4.obj	1	0	footprint
+RES_11_01	house-4.obj	1	0	footprint
+RES_12_07	house-4.obj	1	0	footprint
+RES_10_04	house-5.obj	1	0	footprint
+RES_10_08	house-5.obj	1	0	footprint
+RES_11_04	house-5.obj	1	0	footprint
+RES_00_13	house-6.obj	1	0	footprint
+RES_12_08	house-6.obj	1	0	footprint
+RES_10_10	house-7.obj	1	0	footprint
+RES_10_14	house-7.obj	1	0	footprint
+RES_11_14	house-7.obj	1	0	footprint
+COM_10_11	house-7.obj	1	0	footprint
+COM_11_11	house-7.obj	1	0	footprint
+RES_01_02	house-8.obj	1	0	footprint
+RES_02_07	house-8.obj	1	0	footprint
+RES_10_11	house-8.obj	1	0	footprint
+RES_10_12	house-8.obj	1	0	footprint
+COM_10_08	house-8.obj	1	0	footprint
+RES_10_01	house-9.obj	1	0	footprint
+RES_12_05	house-9.obj	1	0	footprint
+RES_12_12	house-10.obj	1	0	footprint
+RES_00_16	house-11.obj	1	0	footprint
+RES_11_12	house-11.obj	1	0	footprint
+RES_11_13	house-11.obj	1	0	footprint
+Tower1930	airport-control-tower.obj	1	0	footprint
+TowerMoistboy	airport-control-tower.obj	1	0	footprint
+BigTerminal477	airport-concourse.obj	1	0	footprint
+AirTerminal477	airport-midcentury.obj	1	0	footprint
+ModernAirTerminal477	airport-modern.obj	1	0	footprint
+Terminal1930	airport-early.obj	1	0	footprint
+MainTerminal1930	airport-main.obj	1	0	footprint
+AirStop	airport-jetway.obj	1	0	footprint
+PlainAirStop	airport-apron.obj	1	0	footprint
+AirportShed1930	post.obj	1	0	footprint

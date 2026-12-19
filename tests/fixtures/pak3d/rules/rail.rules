@@ -1,0 +1,23 @@
+way "Main line" tieTone=decdac
+way "Raised *" deck=elevated bendArm=.28 deckSwap=1 deckCurve=1 ties=wood
+way "Viaduct *" deck=elevated rail_bridge=1
+way "Gallery *" deck=elevated concreteDeck=1
+way "Gallery open *" deckWall=fence
+way "Cutting *" deck=ground tunnel_wall=1
+way "Level crossing" crossingOnly=1
+way "Fast line" tiePitch=.021 bendArm=.28
+way "Ladder" ladder=1
+way "Slab" railSlab=1 concreteDeck=1
+way "Tram *" bendArm=.28
+way "Tram green" railSurface=grass
+way "Tram square" railSurface=pavers
+way "Siding" bufferStop=1
+
+way "Beam *" guideway=beam
+way "Linear *" guideway=linear guideBody=linear
+way "Tyre *" guideway=tyre guideBody=tyre highGuide=1
+way "Tyre front" noPier=1
+way "* front" deckPiece=front guideSide=front
+way "* back" deckPiece=back guideSide=back
+way "* center" deckPiece=center guideSide=center
+way "* single" deckPiece=single

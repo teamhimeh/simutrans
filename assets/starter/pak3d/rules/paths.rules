@@ -1,0 +1,17 @@
+# Starter and pak64 examples. Install under the selected pak set.
+way "S3D_RoadGarden" road=garden roadTone=555653 sidewalks=1 verge=garden
+way "S3D_RoadBrick" road=brick roadTone=a06148 pavement=pavers sidewalks=1 stripe=0 verge=brick
+way "S3D_RoadConcrete" road=slab jointShape=slabJoints roadTone=979589 pavement=concrete
+way "S3D_RoadExpress" road=express roadTone=343638 highway=1 sidewalks=0 apronShape=hardShoulder
+way "S3D_RoadLocal" road=local roadTone=636463 sidewalks=1 stripe=0 verge=local
+way "S3D_RoadCoast" road=coast roadTone=545960 sidewalks=1 verge=coast
+way "dirt_road" road=standard pavement=dirt-road roadTone=a38a66 stripe=0
+way "gavel_road" road=standard pavement=gravel-road roadTone=938873 stripe=0
+way "gravel_road" road=standard pavement=gravel-road roadTone=938873 stripe=0
+way "cobblestone_road" road=standard pavement=pavers roadTone=857e72 stripe=0
+way "mip_cobblestone_road" road=standard pavement=pavers roadTone=967969 stripe=0
+way "city_road" road=standard roadTone=505051 sidewalks=1
+way "*wood*" ties=wood
+way "*steel*" ties=steel tieTone=7a6552
+way "S3D_RoadGarden" plantPeriod=1 plantCount=1 plantScale=.84
+way "S3D_RoadCoast" plantCount=0

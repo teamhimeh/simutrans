@@ -1,0 +1,11 @@
+@define combined shell.obj panel dial.obj needle -.35 .03 .02 .05 -120 120 160 tint f6f4ee speed -.35 -.05 .02 .03 tint fffffb clock .1 .02 .02 .04 doorlamp .2 .03 .02 .012
+@define light shell.obj panel dial.obj needle .08 .02 .02 .05 -120 120 160 tint 222222 clock -.1 .02 .02 .03 doorlamp .2 .03 .02 .012
+@define dark shell.obj panel screen.obj needle .15 .01 .01 .04 -120 120 160 tint bbaa00 clock -.1 .02 .02 .03 doorlamp .2 .03 .02 .012
+
+Express = combined
+"City train" = combined
+"Operator's car" = combined
+"Local A (front)" = light
+"Local A (rear)" = light
+"Local B (front)" = dark
+"Local B (rear)" = dark

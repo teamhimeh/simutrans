@@ -1,0 +1,120 @@
+§# Simutrans 3D transport add-on
+S3D_RoadGarden
+街路樹の大通り
+S3D_RoadBrick
+赤レンガ街路
+S3D_RoadConcrete
+コンクリート道路
+S3D_RoadExpress
+高規格道路
+S3D_RoadLocal
+生活道路
+S3D_RoadCoast
+海岸道路
+S3D_MaglevTrack
+リニア軌道
+S3D_MaglevElevated
+リニア高架軌道
+S3D_MaglevDepot
+リニア車庫
+S3D_MaglevStop
+リニア駅
+S3D_MaglevPower
+リニア電化設備
+S3D_MaglevBridge
+リニア橋
+S3D_MaglevTunnel
+リニアトンネル
+S3D_MaglevSignal
+リニア閉塞信号
+S3D_MaglevChooseSignal
+リニア振分信号
+S3D_NarrowTrack
+軽便鉄道軌道
+S3D_NarrowElevated
+軽便鉄道高架軌道
+S3D_NarrowDepot
+軽便鉄道車庫
+S3D_NarrowStop
+軽便鉄道駅
+S3D_NarrowPower
+軽便鉄道電化設備
+S3D_NarrowBridge
+軽便鉄道橋
+S3D_NarrowTunnel
+軽便鉄道トンネル
+S3D_NarrowSignal
+軽便鉄道閉塞信号
+S3D_NarrowChooseSignal
+軽便鉄道振分信号
+S3D_Maglev_120
+リニア120型
+S3D_Narrow_70
+軽便70型
+S3D_CanalStop
+運河旅客桟橋
+Finding route...
+経路を検索中...
+S3D_E233_Leading
+JR東日本 E233系 中央線 先頭車
+S3D_E233_Motor
+JR東日本 E233系 中央線 電動中間車
+S3D_E233_Trailer
+JR東日本 E233系 中央線 付随中間車
+S3D_E233_Trailing
+JR東日本 E233系 中央線 後尾車
+S3D_313_Leading
+JR東海 313系 先頭車
+S3D_313_Motor
+JR東海 313系 電動中間車
+S3D_313_Trailing
+JR東海 313系 後尾車
+# OTRP menu and route search labels specific to this pak
+groundobj builder
+景観物の配置
+way builder
+道路・線路などの建設
+wayobj builder
+架線などの建設
+halt builder
+駅・停留所の建設
+goods route search
+旅客・貨物の経路検索
+Pax route search
+旅客・貨物の経路検索
+From halt:
+出発駅
+To halt:
+到着駅
+From (x,y):
+出発座標 (x,y)
+To (x,y):
+到着座標 (x,y)
+Enter halt names or tile coordinates (x,y) and press Search.
+駅名または座標 (x,y) を入力し、検索を押してください。
+No halt found at From coordinate.
+出発座標に駅が見つかりません。
+No halt found at To coordinate.
+到着座標に駅が見つかりません。
+Total:
+合計
+Export map image
+地図全体をPNGで保存
+Show Whole Route
+全区間のルートを表示
+Show Line Route
+路線全体のルートを表示
+Show the whole route of this schedule on the map and minimap.
+このダイヤの全区間のルートを地図とミニマップに表示します。
+Show tiles of this line's route on the map and minimap.
+この路線のルートを地図とミニマップに表示します。
+show way offset label
+車両の表示位置の補正値を表示
+Route time
+所要時間
+tiles
+タイル
+prohibit one tile way
+1タイルだけの道路・線路の建設を禁止
+always allow closed diagonal
+向かい合う斜めの道路・線路を常に許可

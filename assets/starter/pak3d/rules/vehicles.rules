@@ -1,0 +1,10 @@
+# Articulated buses and cab eye heights in tiles.
+vehicle JumboCruiser jointFront=doubleDeck
+vehicle JumboCruiserBack1 jointRear=doubleDeck
+vehicle JumboCruiserBack2 jointRear=doubleDeck
+vehicle Gelenkbus_Front jointFront=standardBus
+vehicle Gelenkbus_Ende jointRear=standardBus
+vehicle "S3D_313_*" eyeHeight=0.095
+vehicle Fokker_F27 eyeHeight=0.089
+vehicle Guppy eyeHeight=0.089
+vehicle SuperConstellation eyeHeight=0.089

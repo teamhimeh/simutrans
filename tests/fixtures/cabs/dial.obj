@@ -1,0 +1,6 @@
+mtllib glass.mtl
+usemtl dial
+v -.45 -.1 0
+v .45 -.1 0
+v 0 .2 0
+f 1 2 3

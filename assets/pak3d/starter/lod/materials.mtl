@@ -1,0 +1,107 @@
+newmtl plain
+Kd 0.8 0.8 0.8
+Pr 0.85
+Pm 0
+s3d_surface plain
+
+newmtl grass
+Kd 0.8 0.8 0.8
+Pr 0.98
+Pm 0
+s3d_surface grass
+
+newmtl asphalt
+Kd 0.8 0.8 0.8
+Pr 0.93
+Pm 0
+s3d_surface asphalt
+
+newmtl gravel
+Kd 0.8 0.8 0.8
+Pr 0.97
+Pm 0
+s3d_surface gravel
+
+newmtl concrete
+Kd 0.8 0.8 0.8
+Pr 0.88
+Pm 0
+s3d_surface concrete
+
+newmtl brick
+Kd 0.8 0.8 0.8
+Pr 0.92
+Pm 0
+s3d_surface brick
+
+newmtl roof
+Kd 0.8 0.8 0.8
+Pr 0.82
+Pm 0
+s3d_surface roof
+
+newmtl glass
+Kd 0.8 0.8 0.8
+Pr 0.12
+Pm 0.25
+s3d_surface glass
+
+newmtl window
+Kd 0.8 0.8 0.8
+Pr 0.12
+Pm 0.25
+s3d_surface window
+
+newmtl cabin-window
+Kd 0.8 0.8 0.8
+Pr 0.12
+Pm 0.25
+s3d_surface cabin-window
+
+newmtl metal
+Kd 0.8 0.8 0.8
+Pr 0.28
+Pm 0.85
+s3d_surface metal
+
+newmtl water
+Kd 0.8 0.8 0.8
+Pr 0.1
+Pm 0
+s3d_surface water
+
+newmtl foliage
+Kd 0.8 0.8 0.8
+Pr 0.95
+Pm 0
+s3d_surface foliage
+
+newmtl bark
+Kd 0.8 0.8 0.8
+Pr 0.98
+Pm 0
+s3d_surface bark
+
+newmtl paint
+Kd 0.8 0.8 0.8
+Pr 0.32
+Pm 0.12
+s3d_surface paint
+
+newmtl emissive
+Kd 0.8 0.8 0.8
+Pr 0.5
+Pm 0
+s3d_surface emissive
+
+newmtl snow
+Kd 0.8 0.8 0.8
+Pr 0.88
+Pm 0
+s3d_surface snow
+
+newmtl soil
+Kd 0.8 0.8 0.8
+Pr 0.98
+Pm 0
+s3d_surface soil
