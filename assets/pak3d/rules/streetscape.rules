@@ -1,0 +1,51 @@
+# Any decorative way may substitute an assembly using kind=parts partsShape=ID.
+# Positional axes: X across, Y up, Z along the feature. Lengths in tiles.
+scenery "*" floor=.03 walkTint=aaa89f brickTint=a58e74
+scenery way lightShape=edgeLamp
+scenery roadmark lightShape=edgeLamp floor=.024 tone=444648 stripe=e6e3d7
+scenery ballast floor=.018 tone=786f61 stripe=e6b544
+scenery apron floor=.018 tone=71716e stripe=e6b544
+scenery garden floor=.041
+scenery parking walkTint=494e50 markColor=e1ddcb markStart=.06 markEnd=.82 markWidth=.008 markSpacing=.35
+scenery frame partsShape=upright suspendedShape=perimeter
+scenery roof partsShape=canopy halfShape=halfCover width=.99
+scenery pier partsShape=column portalShape=portal height=.45 minGap=.12 capClearance=.045
+scenery passage partsShape=lowWalls
+scenery underpass partsShape=lowWalls
+scenery screen offset=.464
+scenery "*" planterShape=planter treeHeight=.065 treeOffset=.294 treeScale=.84 treeStretch=1.14
+
+shape edgeLamp parts=light
+part edgeLamp.light mirrorX=1 x=.462 y=.034 sx=.012 sy=.01 sz=.012 color=ffefd4 material=emissive
+shape upright parts=leg,cross,beam
+part upright.leg mirrorX=1 mirrorZ=1 x=.45 z=.45 y=.22 sx=.028 sy=.44 sz=.028 color=a8adb1 material=metal
+part upright.cross mirrorZ=1 z=.45 y=.44 sx=.95 sy=.04 sz=.046 color=969e9c
+part upright.beam mirrorX=1 x=.45 y=.44 sx=.046 sy=.04 sz=.95 color=969e9c
+shape perimeter parts=edge,cross,leg
+part perimeter.* material=metal color=a9a8ac
+part perimeter.edge mirrorX=1 x=.476 y=-.012 sx=.048 sy=.032 sz=1
+part perimeter.cross mirrorZ=1 z=.476 y=-.012 sx=.952 sy=.032 sz=.048
+part perimeter.leg raised=1 if=frameLegs scaleY=1 mirrorX=1 mirrorZ=1 x=.476 z=.476 y=-.5 sx=.047 sy=1 sz=.047 color=aaa9a8 material=concrete
+
+shape column parts=post,cap
+shape portal parts=post,cap
+part column.post unless=capOnly scaleY=1 y=.5 sx=.14 sy=1 sz=.16 sxKey=pierWidth szKey=pierDepth color=9da39f material=concrete
+part portal.post scaleY=1 mirrorX=1 x=.41 y=.5 sx=.075 sy=1 sz=.11 color=9da39f material=concrete
+part column.cap anchor=top y=-.023 sx=.93 sy=.065 sz=.15 color=a8aba6 material=concrete
+part portal.cap anchor=top y=-.023 sx=.93 sy=.065 sz=.15 color=a8aba6 material=concrete
+
+shape canopy parts=roof,leg,rib
+part canopy.roof scaleX=1 y=.216 sx=1 sy=.028 sz=1 material=roof
+part canopy.leg across=1 mirrorX=1 x=.4 y=.106 sx=.022 sy=.212 sz=.022 color=808887 material=metal
+part canopy.rib near=1 across=1 count=7 x=-.39 dx=.13 y=.234 sx=.012 sy=.008 sz=.999 color=adaea4 material=metal
+shape halfCover parts=beam,end,roof,edge,rib
+part halfCover.* material=metal
+part halfCover.beam mirrorZ=1 z=.255 y=.191 sx=.998 sy=.036 sz=.025 color=8b9299
+part halfCover.end if=hangingEnds mirrorZ=1 x=-.486 z=.255 y=.153 sx=.026 sy=.057 sz=.025 color=939a9f
+part halfCover.roof unless=bareRoof x=.25 y=.22 sx=.5 sy=.023 sz=1 color=cacbcb material=roof
+part halfCover.edge unless=bareRoof x=.012 y=.206 sx=.022 sy=.051 sz=1 color=989c9e
+part halfCover.rib unless=bareRoof near=1 count=14 x=.25 y=.235 z=-.4642857 dz=.07142857 sx=.5 sy=.009 sz=.011 color=e1e2e1
+shape planter parts=soil
+part planter.soil y=.054 sx=.28 sy=.046 sz=.7 color=697943 material=grass
+shape lowWalls parts=wall
+part lowWalls.wall mirrorX=1 x=.446 y=.09 sx=.03 sy=.145 sz=1 color=969d9a material=concrete

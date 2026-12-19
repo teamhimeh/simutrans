@@ -1852,14 +1852,10 @@ void display_text_label(sint16 xpos, sint16 ypos, const char* text, const player
 }
 
 
-void grund_t::display_overlay(const sint16 xpos, const sint16 ypos)
+void grund_t::display_labels(const sint16 xpos, const sint16 ypos, const bool dirty, const bool projected, const bool show_text)
 {
-	const bool dirty = get_flag(grund_t::dirty);
-#ifdef MULTI_THREAD
-	objlist.display_obj_overlay( xpos, ypos );
-#endif
 	// marker/station text
-	if(  get_flag(has_text)  &&  env_t::show_names  ) {
+	if(  show_text  &&  get_flag(has_text)  &&  env_t::show_names  ) {
 		if(  env_t::show_names & env_t::SHOW_NAME  ) {
 			const char *text = get_text();
 			const sint16 raster_tile_width = get_tile_raster_width();
@@ -1919,7 +1915,7 @@ void grund_t::display_overlay(const sint16 xpos, const sint16 ypos)
 				const sint16 raster_tile_width = get_tile_raster_width();
 				const int width = proportional_string_width( buf ) + 7;
 				int new_xpos = xpos + (raster_tile_width-width)/2;
-				int new_ypos = ypos + raster_tile_width/2;
+				int new_ypos = ypos + (projected ? 0 : raster_tile_width/2);
 				display_text_label( new_xpos, new_ypos, buf, w->get_owner(), dirty );
 			}
 		}
@@ -1931,11 +1927,21 @@ void grund_t::display_overlay(const sint16 xpos, const sint16 ypos)
 				const sint16 raster_tile_width = get_tile_raster_width();
 				const int width = proportional_string_width( buf ) + 7;
 				int new_xpos = xpos + (raster_tile_width-width)/2;
-				int new_ypos = ypos + raster_tile_width/2 + D_LABEL_HEIGHT + D_V_SPACE;
+				int new_ypos = ypos + (projected ? 0 : raster_tile_width/2) + D_LABEL_HEIGHT + D_V_SPACE;
 				display_text_label( new_xpos, new_ypos, buf, w->get_owner(), dirty );
 			}
 		}
 	}
+}
+
+
+void grund_t::display_overlay(const sint16 xpos, const sint16 ypos)
+{
+	const bool dirty = get_flag(grund_t::dirty);
+#ifdef MULTI_THREAD
+	objlist.display_obj_overlay( xpos, ypos );
+#endif
+	display_labels(xpos, ypos, dirty, false);
 
 	if( schiene_t::show_reservations &&  hat_wege()  ) {
 		weg_t* w2 = get_weg_nr(1);

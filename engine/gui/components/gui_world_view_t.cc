@@ -3,7 +3,9 @@
  * (see LICENSE.txt)
  */
 
+#include "../../../src/graphics3d/sim3d.h"
 #include <stdio.h>
+#include <algorithm>
 
 #include "gui_world_view_t.h"
 #include "../../simworld.h"
@@ -34,7 +36,7 @@ world_view_t::world_view_t(scr_size size ) :
 	raster(get_base_tile_raster_width())
 {
 	set_size( size );
-	min_size = size;
+	min_size = get_size();
 
 	world_view_t::view_list.append(this);
 }
@@ -60,6 +62,19 @@ world_view_t::~world_view_t()
  */
 bool world_view_t::infowin_event(const event_t* ev)
 {
+	if (sim3d::active()) {
+		if (IS_RIGHTCLICK(ev)) {
+			preview_start_yaw = preview_yaw;
+			preview_start_pitch = preview_pitch;
+			return true;
+		}
+		if (IS_RIGHTDRAG(ev)) {
+			preview_yaw = preview_start_yaw + (ev->mx - ev->cx) * .012f;
+			preview_pitch = std::clamp(preview_start_pitch + (ev->my - ev->cy) * .012f, -1.3f, 1.3f);
+			return true;
+		}
+		if (IS_RIGHTRELEASE(ev)) return true;
+	}
 	if(IS_LEFTRELEASE(ev)) {
 		koord3d const& pos = get_location();
 		if (welt->is_within_limits(pos.get_2d())) {
@@ -74,6 +89,15 @@ bool world_view_t::infowin_event(const event_t* ev)
 
 void world_view_t::internal_draw(const scr_coord offset, obj_t const* const obj)
 {
+	const scr_coord preview_pos = get_pos() + offset + scr_coord(1, 1);
+	const scr_size preview_size = get_size() - scr_size(2, 2);
+	if (sim3d::world_preview(get_location(), obj, preview_pos.x, preview_pos.y,
+	                        preview_size.w, preview_size.h, preview_yaw, preview_pitch)) {
+		display_ddd_box_clip_rgb(preview_pos.x - 1, preview_pos.y - 1,
+		                        preview_size.w + 2, preview_size.h + 2,
+		                        color_idx_to_rgb(MN_GREY0), color_idx_to_rgb(MN_GREY4));
+		return;
+	}
 	display_set_image_proc(false);
 
 	const koord3d here3d    = get_location();
@@ -239,6 +263,7 @@ void world_view_t::internal_draw(const scr_coord offset, obj_t const* const obj)
  */
 void world_view_t::set_size(scr_size size)
 {
+	if (sim3d::active()) size = scr_size(max(size.w, 128), max(size.h, 96));
 	gui_component_t::set_size(size);
 	calc_offsets(size, 5);
 }

@@ -2103,14 +2103,18 @@ ribi_t::ribi vehicle_t::get_image_direction() const
 #ifdef MULTI_THREAD
 void vehicle_t::display_overlay(int xpos, int ypos) const
 {
-	if(  !cnv  ) {
+	display_status_at(xpos, ypos, false);
+}
 #else
 void vehicle_t::display_after(int xpos, int ypos, bool is_global) const
 {
-	if(  !is_global  ||  !cnv  )  {
+	if (is_global) display_status_at(xpos, ypos, false);
+}
 #endif
-		return;
-	}
+
+bool vehicle_t::display_status_at(int xpos, int ypos, bool projected) const
+{
+	if (!cnv) return false;
 	PIXVAL color = 0; // not used, but stop compiler warning about uninitialized
 	constexpr uint16 tooltip_text_size = 1024;
 	char tooltip_text[tooltip_text_size];
@@ -2156,9 +2160,12 @@ void vehicle_t::display_after(int xpos, int ypos, bool is_global) const
 				state = env_t::CONVOI_ERROR_TOOLTIPS;
 			}
 		}
-		if( state == env_t::CONVOI_ERROR_TOOLTIPS || state == env_t::CONVOI_MOUSEOVER_TOOLTIPS ) {
-			// nothing to show
-			return;
+		if (state == env_t::CONVOI_ERROR_TOOLTIPS || state == env_t::CONVOI_MOUSEOVER_TOOLTIPS) {
+			if (!projected) return false;
+			const auto status = cnv->get_state();
+			if (status != convoi_t::NO_ROUTE && status != convoi_t::WAITING_FOR_CLEARANCE_TWO_MONTHS &&
+				status != convoi_t::CAN_START_TWO_MONTHS) return false;
+			state = env_t::ALL_CONVOI_TOOLTIPS;
 		}
 		const route_t* const route = cnv->get_route();
 		grund_t const* const gr = route->get_count() > 0 ? welt->lookup(route->back()) : NULL;
@@ -2273,8 +2280,16 @@ void vehicle_t::display_after(int xpos, int ypos, bool is_global) const
 				}
 				break;
 
+			case convoi_t::ROUTING_1:
+				if (projected) tstrncpy(states_text, translator::translate("Finding route..."), lengthof(states_text));
+				break;
+			case convoi_t::ENTERING_DEPOT:
+				if (projected) tstrncpy(states_text, translator::translate("go home"), lengthof(states_text));
+				break;
+			case convoi_t::WAITING_FOR_LEAVING_DEPOT:
 			case convoi_t::LEAVING_DEPOT:
-				tstrncpy( states_text, translator::translate("Leaving depot!"), lengthof(states_text) );
+				if (projected || cnv->get_state()==convoi_t::LEAVING_DEPOT)
+					tstrncpy( states_text, translator::translate("Leaving depot!"), lengthof(states_text) );
 				break;
 
 			case convoi_t::WAITING_FOR_CLEARANCE_TWO_MONTHS:
@@ -2305,10 +2320,14 @@ void vehicle_t::display_after(int xpos, int ypos, bool is_global) const
 	}
 	// something to show?
 	if(  tooltip_text[0] && (!env_t::show_only_own_vehicle_states||welt->get_active_player()==cnv->get_owner())  ) {
-		const int raster_width = get_current_tile_raster_width();
-		get_screen_offset( xpos, ypos, raster_width );
-		xpos += tile_raster_scale_x(get_xoff(), raster_width);
-		ypos += tile_raster_scale_y(get_yoff(), raster_width)+14;
+		if (!projected) {
+			const int raster_width = get_current_tile_raster_width();
+			get_screen_offset( xpos, ypos, raster_width );
+			xpos += tile_raster_scale_x(get_xoff(), raster_width);
+			ypos += tile_raster_scale_y(get_yoff(), raster_width)+14;
+		} else {
+			xpos -= proportional_string_width(tooltip_text) / 2;
+		}
 		if(ypos>LINESPACE+32  &&  ypos+LINESPACE<display_get_clip_wh().yy) {
 			display_ddd_proportional_clip( xpos, ypos, color, color_idx_to_rgb(COL_BLACK), tooltip_text, true );
 			if(  state==env_t::LINE_NAME_TOOLTIPS  ||  state==env_t::LINE_NAME_AND_STATES_TOOLTIPS  ) {
@@ -2325,8 +2344,10 @@ void vehicle_t::display_after(int xpos, int ypos, bool is_global) const
 					display_fillbox_wh_clip_rgb( xpos, ypos-D_WAITINGBAR_WIDTH, tooltip_width+4, D_WAITINGBAR_WIDTH, color_idx_to_rgb(lh->get_colour()), dirty );
 				}
 			}
+			return true;
 		}
 	}
+	return false;
 }
 
 
@@ -7968,3 +7989,13 @@ const char *air_vehicle_t::is_deletable(const player_t *player)
 	}
 	return NULL;
 }
+
+float air_vehicle_t::get_render_flying_height() const {
+        if(is_on_ground()) return 0;
+        float h = flying_height;
+        const int target = target_height - get_pos().z*TILE_HEIGHT_STEP;
+        const float step = float(steps)*TILE_HEIGHT_STEP/256.f;
+        if(flying_height<target)h+=step;
+        else if(flying_height>target)h-=step;
+        return h;
+    }

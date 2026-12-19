@@ -23,6 +23,7 @@
 #include "descriptor/sound_desc.h"
 #include "obj/zeiger.h"
 #include "display/viewport.h"
+#include "../src/graphics3d/sim3d.h"
 
 
 karte_ptr_t interaction_t::world;
@@ -311,14 +312,25 @@ bool interaction_t::process_event( event_t &ev )
 	// Handle map drag with right-click
 
 	static bool left_drag = false;
+	static sint16 right_drag_x = 0, right_drag_y = 0;
 
 	if(IS_RIGHTCLICK(&ev)) {
+		right_drag_x = ev.mx;
+		right_drag_y = ev.my;
 		display_show_pointer(false);
 	}
 	else if(IS_RIGHTRELEASE(&ev)) {
 		display_show_pointer(true);
 	}
 	else if(IS_RIGHTDRAG(&ev)) {
+		// Touch/finger events and the native GUI debugger can arrive here
+		// without passing through SDL's relative mouse mode.
+		if (sim3d::active()) {
+			sim3d::rotate_view(ev.mx - right_drag_x, ev.my - right_drag_y);
+			right_drag_x = ev.mx;
+			right_drag_y = ev.my;
+			return true;
+		}
 		// unset following
 		world->get_viewport()->set_follow_convoi( convoihandle_t() );
 		catch_dragging();

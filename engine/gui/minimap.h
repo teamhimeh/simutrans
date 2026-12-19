@@ -349,6 +349,11 @@ public:
 	}
 	void clear_highlighted_depots() { highlighted_depot_positions.clear(); }
 
+	// This ordered list is also the source for the live 3D route overlay.
+	const vector_tpl<koord3d> &get_highlighted_route() const { return highlighted_route_tiles; }
+	const vector_tpl<koord> &get_highlighted_depots() const { return highlighted_depot_positions; }
+	const vector_tpl<halthandle_t> &get_route_halts() const { return route_search_highlighted_halts; }
+	const vector_tpl<halthandle_t> &get_transfer_halts() const { return route_search_transfer_halts; }
 	void set_highlighted_route(const vector_tpl<koord3d> &tiles) {
 		highlighted_route_tiles.clear();
 		for (koord3d const& k : tiles) { highlighted_route_tiles.append(k); }

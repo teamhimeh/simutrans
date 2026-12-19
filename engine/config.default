@@ -1,0 +1,16 @@
+BACKEND := sdl3
+OSTYPE := mac
+CC := clang
+CXX := clang++
+AV_FOUNDATION := 1
+USE_ZSTD := 1
+MSG_LEVEL := 1
+SDL3_CONFIG := ../tools/sdl3-config.sh
+HOMEBREW_PREFIX := $(shell brew --prefix)
+CFLAGS += -O2 -I../build/deps/include -I$(HOMEBREW_PREFIX)/include -DGL_SILENCE_DEPRECATION
+CXXFLAGS += -std=c++17
+LDFLAGS += -L../build/deps/lib -L$(HOMEBREW_PREFIX)/lib -framework OpenGL
+SOURCES += display/sim3d.cc
+PROGDIR := ../build
+BUILDDIR := ../build/pak-sprites-objects
+PROG := simutrans-pak-3d

@@ -39,6 +39,9 @@ scenario_frame_t::scenario_frame_t() : savegame_frame_t(NULL, true, NULL, false)
 	}
 	this->add_path(pakset_scenario);
 
+	if (!env_t::classic_2d && !env_t::is_traffic_viewer()) {
+		top_frame.new_component_span<gui_label_t>("Save your current game before choosing a scenario.", 2);
+	}
 	easy_server.init( button_t::square_automatic, "Start this as a server");
 	if (env_t::is_traffic_viewer()) easy_server.disable();
 	bottom_left_frame.add_component(&easy_server);

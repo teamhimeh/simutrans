@@ -148,6 +148,10 @@ void simgraph_resize(scr_size new_window_size);
 bool display_load_font(const char *fname, bool reload = false);
 
 image_id get_image_count();
+// Borrow the unscaled pak data only until a reload. The zoom cache may
+// contain a different number of words and is shared with the 2D renderer.
+const uint16 *display_get_base_rle(image_id image, size_t &words);
+uint16 display_get_player_ramps(int player);
 void register_image(class image_t *);
 
 // delete all images above a certain number ...

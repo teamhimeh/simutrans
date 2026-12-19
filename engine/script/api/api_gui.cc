@@ -1,3 +1,4 @@
+#include "../../../src/graphics3d/sim3d.h"
 /*
  * This file is part of the Simutrans project under the Artistic License.
  * (see LICENSE.txt)
@@ -386,10 +387,10 @@ static unsigned int get_mouse_key_mod(HSQUIRRELVM vm, SQInteger shift_index, SQI
 	return (shift ? SIM_MOD_SHIFT : SIM_MOD_NONE) | (ctrl ? SIM_MOD_CTRL : SIM_MOD_NONE);
 }
 
-static void queue_left_mouse_event(event_class_t event_class, sint32 mx, sint32 my, sint32 cx, sint32 cy, int button_state, unsigned int key_mod)
+static void queue_mouse_event(event_class_t event_class, sint32 mx, sint32 my, sint32 cx, sint32 cy, int button_state, unsigned int key_mod, unsigned int button = MOUSE_LEFTBUTTON)
 {
 	event_t *event = new event_t(event_class);
-	event->ev_code = MOUSE_LEFTBUTTON;
+	event->ev_code = button;
 	event->mx = mx;
 	event->my = my;
 	event->cx = cx;
@@ -410,8 +411,8 @@ static SQInteger click(HSQUIRRELVM vm)
 	const sint32 y = param<sint32>::get(vm, 3);
 	const unsigned int key_mod = get_mouse_key_mod(vm, 4, 5);
 
-	queue_left_mouse_event(EVENT_CLICK, x, y, x, y, MOUSE_LEFTBUTTON, key_mod);
-	queue_left_mouse_event(EVENT_RELEASE, x, y, x, y, 0, key_mod);
+	queue_mouse_event(EVENT_CLICK, x, y, x, y, MOUSE_LEFTBUTTON, key_mod);
+	queue_mouse_event(EVENT_RELEASE, x, y, x, y, 0, key_mod);
 
 	return SQ_OK;
 }
@@ -429,11 +430,58 @@ static SQInteger drag(HSQUIRRELVM vm)
 	const sint32 to_y = param<sint32>::get(vm, 5);
 	const unsigned int key_mod = get_mouse_key_mod(vm, 6, 7);
 
-	queue_left_mouse_event(EVENT_CLICK, from_x, from_y, from_x, from_y, MOUSE_LEFTBUTTON, key_mod);
-	queue_left_mouse_event(EVENT_DRAG, to_x, to_y, from_x, from_y, MOUSE_LEFTBUTTON, key_mod);
-	queue_left_mouse_event(EVENT_RELEASE, to_x, to_y, from_x, from_y, 0, key_mod);
+	queue_mouse_event(EVENT_CLICK, from_x, from_y, from_x, from_y, MOUSE_LEFTBUTTON, key_mod);
+	queue_mouse_event(EVENT_DRAG, to_x, to_y, from_x, from_y, MOUSE_LEFTBUTTON, key_mod);
+	queue_mouse_event(EVENT_RELEASE, to_x, to_y, from_x, from_y, 0, key_mod);
 
 	return SQ_OK;
+}
+
+// Exercise the same right-drag component events as native mouse input.
+static SQInteger right_drag(HSQUIRRELVM vm)
+{
+	const sint32 x = param<sint32>::get(vm, 2), y = param<sint32>::get(vm, 3);
+	const sint32 tx = param<sint32>::get(vm, 4), ty = param<sint32>::get(vm, 5);
+	queue_mouse_event(EVENT_CLICK, x, y, x, y, MOUSE_RIGHTBUTTON, 0, MOUSE_RIGHTBUTTON);
+	queue_mouse_event(EVENT_DRAG, tx, ty, x, y, MOUSE_RIGHTBUTTON, 0, MOUSE_RIGHTBUTTON);
+	queue_mouse_event(EVENT_RELEASE, tx, ty, x, y, 0, 0, MOUSE_RIGHTBUTTON);
+	return SQ_OK;
+}
+
+static SQInteger camera3d(HSQUIRRELVM vm)
+{
+    SQFloat x,y,z,yaw,pitch;
+    if(SQ_FAILED(sq_getfloat(vm,2,&x))||SQ_FAILED(sq_getfloat(vm,3,&y))||SQ_FAILED(sq_getfloat(vm,4,&z))||SQ_FAILED(sq_getfloat(vm,5,&yaw))||SQ_FAILED(sq_getfloat(vm,6,&pitch))) return sq_raise_error(vm,"Expected gui.camera3d(x,y,z,yaw,pitch)");
+    sim3d::set_camera(float(x),float(y),float(z),float(yaw),float(pitch));
+    return SQ_OK;
+}
+static SQInteger camera3d_state(HSQUIRRELVM vm)
+{
+    auto state=sim3d::camera_state();sq_pushstring(vm,state.c_str(),-1);return 1;
+}
+static SQInteger visual3d(HSQUIRRELVM vm)
+{
+    const char *name = param<const char *>::get(vm, 2);
+    const bool value = param<bool>::get(vm, 3);
+    if (!sim3d::visual_option(name, value)) return sq_raise_error(vm, "Unknown 3D visual option");
+    return SQ_OK;
+}
+static SQInteger transport3d_state(HSQUIRRELVM vm)
+{
+    auto state=sim3d::transport_state();sq_pushstring(vm,state.c_str(),-1);return 1;
+}
+static SQInteger project3d(HSQUIRRELVM vm)
+{
+    koord3d p=param<koord3d>::get(vm,2);int x=0,y=0;
+    if(!sim3d::project(p,x,y)){sq_pushnull(vm);return 1;}
+    sq_newtable(vm);create_slot(vm,"x",x,false,-1);create_slot(vm,"y",y,false,-1);return 1;
+}
+static SQInteger inspect3d(HSQUIRRELVM vm)
+{
+    const char *id = sim3d::inspect_pak(param<sint32>::get(vm,2),param<sint32>::get(vm,3));
+    if (id) sq_pushstring(vm,id,-1);
+    else sq_pushnull(vm);
+    return 1;
 }
 
 void export_gui(HSQUIRRELVM vm, bool scenario)
@@ -442,6 +490,12 @@ void export_gui(HSQUIRRELVM vm, bool scenario)
 	 * Table with methods to access gui functions.
 	 */
 	begin_class(vm, "gui", 0);
+	register_function(vm,camera3d,"camera3d",6,".nnnnn");
+	register_function(vm,camera3d_state,"camera3d_state",1,".");
+	register_function(vm,visual3d,"visual3d",3,".sb");
+	register_function(vm,project3d,"project3d",2,".x");
+	register_function(vm,inspect3d,"inspect3d",3,".ii");
+    register_function(vm,transport3d_state,"transport3d_state",1,".");
 
 	if (scenario) {
 		/**
@@ -594,5 +648,6 @@ void export_gui(HSQUIRRELVM vm, bool scenario)
 	* @param ctrl true to drag with ctrl pressed.
 	*/
 	register_function(vm, drag, "drag", -5, ".iiiibb");
+	register_function(vm, right_drag, "right_drag", 5, ".iiii");
 	end_class(vm);
 }

@@ -1,0 +1,5 @@
+# Numbered variants are discovered alongside the base model in models.tab.
+fallback "@house" apartmentAbove=3
+fallback "@tree" alternate=@pine every=3 width=2.1 height=1.6 baseScale=.75 scaleSteps=70 scatterSteps=60
+profile residential heightPerLevel=.015 maxHeightScale=1.15
+profile commercial heightPerLevel=.018 maxHeightScale=1.18

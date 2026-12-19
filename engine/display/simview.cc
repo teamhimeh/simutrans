@@ -1,3 +1,4 @@
+#include "../../src/graphics3d/sim3d.h"
 /*
  * This file is part of the Simutrans project under the Artistic License.
  * (see LICENSE.txt)
@@ -99,8 +100,46 @@ static bool can_multithreading = true;
 #endif
 
 
+static int get_light_level(karte_t *welt)
+{
+	if(grund_t::underground_mode == grund_t::ugm_all) {
+		return 0;
+	}
+	else if(!env_t::night_shift) {
+		return env_t::daynight_level;
+	}
+	else {
+		// calculate also days if desired
+		uint32 month = welt->get_last_month();
+		const uint32 ticks_this_month = welt->get_ticks() % welt->ticks_per_world_month;
+		uint32 hours2;
+		if (env_t::show_month > env_t::DATE_FMT_MONTH) {
+			static sint32 days_per_month[12]={31,28,31,30,31,30,31,31,30,31,30,31};
+			hours2 = (((sint64)ticks_this_month*days_per_month[month]) >> (welt->ticks_per_world_month_shift-17));
+			hours2 = ((hours2*3) / 8192) % 48;
+		}
+		else {
+			hours2 = ( (ticks_this_month * 3) >> (welt->ticks_per_world_month_shift-4) )%48;
+		}
+		return hours2night[hours2]+env_t::daynight_level;
+	}
+}
+
+
 void main_view_t::display(bool force_dirty)
 {
+	const int light_level = get_light_level(welt);
+	sim3d::world_view(welt, light_level);
+	if (sim3d::active()) {
+		display_set_image_proc(true);
+		display_set_clip_wh(0,0,display_get_width(),display_get_height());
+		display_fillbox_wh_rgb(0,0,display_get_width(),display_get_height(),sim3d::transparent_pixel,true);
+		mark_screen_dirty();
+		welt->unset_dirty();
+		sim3d::world_overlays();
+		sim3d::hud();
+		return;
+	}
 	const uint32 rs = get_random_seed();
 
 #if COLOUR_DEPTH != 0
@@ -155,29 +194,7 @@ void main_view_t::display(bool force_dirty)
 	const int const_x_off = viewport->get_x_off();
 	const int const_y_off = viewport->get_y_off();
 
-	// change to night mode?
-	// images will be recalculated only, when there has been a change, so we set always
-	if(grund_t::underground_mode == grund_t::ugm_all) {
-		display_day_night_shift(0);
-	}
-	else if(!env_t::night_shift) {
-		display_day_night_shift(env_t::daynight_level);
-	}
-	else {
-		// calculate also days if desired
-		uint32 month = welt->get_last_month();
-		const uint32 ticks_this_month = welt->get_ticks() % welt->ticks_per_world_month;
-		uint32 hours2;
-		if (env_t::show_month > env_t::DATE_FMT_MONTH) {
-			static sint32 days_per_month[12]={31,28,31,30,31,30,31,31,30,31,30,31};
-			hours2 = (((sint64)ticks_this_month*days_per_month[month]) >> (welt->ticks_per_world_month_shift-17));
-			hours2 = ((hours2*3) / 8192) % 48;
-		}
-		else {
-			hours2 = ( (ticks_this_month * 3) >> (welt->ticks_per_world_month_shift-4) )%48;
-		}
-		display_day_night_shift(hours2night[hours2]+env_t::daynight_level);
-	}
+	display_day_night_shift(light_level);
 
 	// not very elegant, but works:
 	// fill everything with black for Underground mode ...

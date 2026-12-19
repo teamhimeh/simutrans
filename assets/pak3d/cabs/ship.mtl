@@ -1,0 +1,78 @@
+newmtl m1
+Kd 0.086274512 0.098039217 0.11764706
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m2
+Kd 0.19215687 0.20784314 0.22745098
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m3
+Kd 0.65882355 0.68235296 0.69803923
+Pr 0.31999999
+Pm 0.79000002
+s3d_surface cab-satin
+
+newmtl m4
+Kd 0.64133334 0.6210196 0.56298041
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m5
+Kd 0.86666667 0.8392157 0.76078433
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m6
+Kd 0.71066666 0.68815684 0.62384313
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m7
+Kd 0.19215687 0.20784314 0.22745098
+Pr 0.31999999
+Pm 0.79000002
+s3d_surface cab-satin
+
+newmtl m8
+Kd 0.52549022 0.32156864 0.20392157
+Pr 0.38
+Pm 0
+s3d_surface cab-wood
+
+newmtl m9
+Kd 0.38360786 0.23474512 0.14886275
+Pr 0.38
+Pm 0
+s3d_surface cab-wood
+
+newmtl m10
+Kd 0.19215687 0.20784314 0.22745098
+Pr 0.54000002
+Pm 0
+s3d_surface cab-leather
+
+newmtl m11
+Kd 0.19215687 0.20784314 0.22745098
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m12
+Kd 0.82352942 0.79607844 0.74901962
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m13
+Kd 0.82352942 0.79607844 0.74901962
+Pr 0.92000002
+Pm 0
+s3d_surface cab-fabric
+

@@ -1,0 +1,40 @@
+# Proportions and texture sources for native 2D sprites.
+# Override any key on vehicle "ID" or building "ID" in a pak-specific file.
+# XYZ are local width / height / length. Dimensions are in map tiles.
+reconstruction "*" spriteScaleX=1 spriteScaleY=1 spriteScaleZ=1
+
+# Vehicle orientations use the bit order S W SW SE N E NE NW.
+# Estimate length from the artwork only if no length is supplied by the game.
+reconstruction "vehicle_*" spriteViews=255 spriteCorners=1 spriteRoof=auto spriteRoofCut=-1
+reconstruction "vehicle_*" spriteLengthFactor=1.1 spriteLengthExtra=0 spriteMinLength=.26 spriteMaxLength=1.3
+reconstruction "vehicle_*" spriteGuessWidth=.092 spriteWidthFactor=1 spriteMinWidth=.061 spriteMaxWidth=.125
+reconstruction "vehicle_*" spriteDepthRatio=.5 spriteHeightFactor=1.08 spriteMaxHeight=.181
+reconstruction "vehicle_*" spriteMinBeam=.76 spriteEndScale=.86 spriteBevel=.16
+reconstruction "vehicle_rail" spriteGuessWidth=.106 spriteWidthFactor=1.1 spriteMinWidth=.085 spriteMaxWidth=.132
+reconstruction "vehicle_car" spriteLengthFactor=.7 spriteMinLength=.125 spriteMaxLength=.26
+reconstruction "vehicle_car" spriteGuessWidth=.073 spriteWidthFactor=.8 spriteMinWidth=.055 spriteMaxWidth=.101
+reconstruction "vehicle_ship" spriteMinWidth=.09 spriteMaxWidth=.42 spriteMaxHeight=.8 spriteDepthRatio=.27 spriteKeel=.86 spriteDecks=1
+reconstruction "vehicle_air" spriteLengthFactor=.75 spriteLengthExtra=.35 spriteMinLength=.36 spriteMaxLength=1.12
+reconstruction "vehicle_air" spriteMinWidth=.09 spriteMaxWidth=.42 spriteMaxHeight=.8 spriteWings=1 spriteWingRatio=.55 spriteLift=-.035
+
+# Building views are relative to the current layout, in quarter-turns.
+reconstruction "building" spriteViews=15 spriteLayers=both spriteProjection=rectified spriteShape=auto
+reconstruction "building" spriteTrees=1 spriteGround=1 spriteTowers=1
+
+# Stops preserve the foreground/background split across the running lane.
+reconstruction "stop_*" spriteLayers=both spriteShape=auto spriteCanopy=auto spritePlatformOuter=.455 spritePlatformColor=8e8b83
+reconstruction "stop_rail" spritePlatformHeight=.082 spritePlatformInner=.117 spriteCanopyHeight=.335
+reconstruction "stop_road" spritePlatformHeight=.035 spritePlatformInner=.244 spriteCanopyHeight=.30
+reconstruction "stop_road" spriteShelterLimit=.72 spriteStopOffset=.333 spriteStopWidth=.158 spriteStopBase=.032 spriteStopFrame=7c858a
+
+# Isometric road paint. Lift values are relative to the road surface.
+reconstruction "roadmark" spriteLayers=both spriteFrontLift=.005 spriteBackLift=.003 spritePaintBias=.0006
+reconstruction "roadmark" spriteFasciaDepth=.092 spriteFasciaColor=919591
+
+# Silhouettes. Use spriteShape=cross or board to keep cutouts instead.
+reconstruction "tree" spriteShape=revolve spriteBands=16 spriteSides=8 spriteThickness=.87 spriteUVWidth=.92
+reconstruction "tree" spriteWidthFactor=1.18 spriteHeightFactor=1.16 spriteShadowCutoff=40
+reconstruction "pedestrian" spriteShape=revolve spriteBands=6 spriteSides=8 spriteThickness=.58 spriteUVWidth=.92
+reconstruction "pedestrian" spriteWidthFactor=.78 spriteHeightFactor=.8 spriteMaxWidth=.08 spriteMaxHeight=.15
+reconstruction "groundobj" spriteShape=auto spriteTop=.5 spriteMinAspect=.5 spriteBands=10 spriteSides=8 spriteThickness=.87
+reconstruction "field" spriteShape=auto spriteTop=.375 spriteMinWidth=.5

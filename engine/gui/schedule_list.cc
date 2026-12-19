@@ -406,7 +406,7 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 
 	bt_show_route_cache.init(button_t::roundbox_state, "Show Route Cache",
 		scr_coord(RIGHT_COLUMN_OFFSET+D_BUTTON_WIDTH+D_H_SPACE, right_bt_y+D_BUTTON_HEIGHT+D_V_SPACE),
-		scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
+		scr_size(env_t::classic_2d ? D_BUTTON_WIDTH : 2*D_BUTTON_WIDTH+D_H_SPACE, D_BUTTON_HEIGHT));
 	bt_show_route_cache.set_tooltip("Show tiles of this line's route on the map and minimap.");
 	bt_show_route_cache.set_visible(false);
 	bt_show_route_cache.add_listener(this);

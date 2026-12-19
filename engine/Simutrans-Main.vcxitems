@@ -192,6 +192,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)gui\money_frame.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)gui\obj_info.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)gui\optionen.cc" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)gui\pak_startup.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)gui\pakselector.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)gui\pakinstaller.cc" />
     <ClCompile Include="$(MSBuildThisFileDirectory)gui\password_frame.cc" />
@@ -562,6 +563,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)gui\money_frame.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)gui\obj_info.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)gui\optionen.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)gui\pak_startup.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)gui\pakselector.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)gui\pakinstaller.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)gui\password_frame.h" />

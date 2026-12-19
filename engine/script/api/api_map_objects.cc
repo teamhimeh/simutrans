@@ -700,6 +700,8 @@ void export_map_objects(HSQUIRRELVM vm)
 	 * @typemask dir()
 	 */
 	register_function_fv(vm, &get_way_ribi, "get_dirs", 1, "x", freevariable<bool>(false) );
+	/** Whether the live way topology forms a diagonal, independent of sprite availability. */
+	register_method(vm, &weg_t::calc_diagonal, "is_diagonal");
 	/**
 	 * Return directions of this way. Some signs restrict available directions.
 	 * @returns direction

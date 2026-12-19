@@ -23,6 +23,8 @@ private:
 	koord area, offset;
 	/// images
 	image_id image, foreground_image;
+	/// A road preview with no exit (0) differs from a non-road marker (-1).
+	sint8 preview_road_ribi = -1;
 
 public:
 	zeiger_t(loadsave_t *file);
@@ -50,6 +52,9 @@ public:
 	void set_foreground_image( image_id b );
 	/// get front image
 	image_id get_front_image() const OVERRIDE {return foreground_image;}
+
+	void set_preview_road_ribi(ribi_t::ribi dirs);
+	sint8 get_preview_road_ribi() const { return preview_road_ribi; }
 
 	bool has_managed_lifecycle() const OVERRIDE;
 };

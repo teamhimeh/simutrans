@@ -1,0 +1,9 @@
+# Live overlays for the four common cab.tab "readings" layouts.
+# Metres in the panel frame, angles in degrees. The fixed dials are OBJ data.
+instruments "*" y=.001 z=.034 bearingOffset=90 compassX=.147 needleX=-.147 digitsX=-.147
+instruments "*" needleStart=-132 needleSweep=264 needleRadius=.04536 needleTint=dc451d
+instruments "*" speedLimit=160 digitsLimit=160 digitsTint=ca7623 segments=30 step=.0036 digitsSpacing=.029
+instruments road digitsX=0
+instruments rail needleX=0 needleRadius=.04872 needleTint=9e2714 speedLimit=360 digitsLimit=360 digitsTint=49b090
+instruments ship compassX=0 digitsX=.147 speedLimit=111.12 digitsLimit=111.12 digitsTint=5cb6b6
+instruments aircraft attitudeX=0 digitsLimit=1100 digitsTint=a0b6be

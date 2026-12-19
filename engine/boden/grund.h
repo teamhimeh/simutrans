@@ -606,6 +606,9 @@ public:
 	 */
 	void display_overlay(sint16 xpos, sint16 ypos);
 
+	// Shared station, label, factory and way text, without sprite/dirty side effects.
+	void display_labels(sint16 xpos, sint16 ypos, bool dirty, bool projected, bool show_text = true);
+
 	inline obj_t *first_obj() const { return objlist.bei(offsets[flags/has_way1]); }
 	obj_t *suche_obj(obj_t::typ typ) const { return objlist.suche(typ,0); }
 	obj_t *obj_remove_top() { return objlist.remove_last(); }

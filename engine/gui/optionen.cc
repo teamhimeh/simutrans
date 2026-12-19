@@ -33,9 +33,10 @@ enum BUTTONS {
 	BUTTON_PLAYER_COLORS,
 	BUTTON_SAVE_GAME,
 	BUTTON_DISPLAY,
-	BUTTON_LOAD_SCENARIO,
+	BUTTON_JOIN_GAME,
 	BUTTON_SOUND,
 	BUTTON_SCENARIO_INFO,
+	BUTTON_LOAD_SCENARIO,
 	BUTTON_INSTALL,
 	BUTTON_QUIT
 };
@@ -46,8 +47,9 @@ static char const *const option_buttons_text[] =
 	"Spieler(mz)", "Load game",
 	"Farbe", "Speichern",
 	"Helligk.", "join game",
-	"Sound", "Scenario", "Install",
-	"Beenden"
+	"Sound", "Scenario information",
+	"Load scenario",
+	"Install", "Beenden"
 };
 
 
@@ -61,18 +63,19 @@ optionen_gui_t::optionen_gui_t() :
 	set_force_equal_columns(true);
 
 	for(  uint i=0;  i<lengthof(option_buttons);  i++  ) {
-
-		add_component(option_buttons + i);
-		option_buttons[i].init(button_t::roundbox | button_t::flexible, option_buttons_text[i]);
+		// Classic Simutrans offers scenario loading on the start screen.
+		if (i == BUTTON_LOAD_SCENARIO && env_t::classic_2d) continue;
+		if (i == BUTTON_INSTALL) new_component_span<gui_divider_t>(2);
+		const char *label = i == BUTTON_SCENARIO_INFO && env_t::classic_2d ? "Scenario" : option_buttons_text[i];
+		add_component(option_buttons + i, i == BUTTON_LOAD_SCENARIO ? 2 : 1);
+		option_buttons[i].init(button_t::roundbox | button_t::flexible, label);
 		option_buttons[i].add_listener(this);
 
-		if (i == BUTTON_SCENARIO_INFO) {
-			// Enable/disable scenario button
-			if(  !welt->get_scenario()->active()  ) {
-				option_buttons[BUTTON_SCENARIO_INFO].disable();
-			}
-			// Squeeze in divider
-			new_component_span<gui_divider_t>(2);
+		if (env_t::is_traffic_viewer() && (i == BUTTON_SAVE_GAME || i == BUTTON_JOIN_GAME)) {
+			option_buttons[i].disable();
+		}
+		if (i == BUTTON_SCENARIO_INFO && !welt->get_scenario()->active()) {
+			option_buttons[i].disable();
 		}
 	}
 
@@ -117,11 +120,10 @@ bool optionen_gui_t::action_triggered( gui_action_creator_t *comp,value_t /* */)
 		delete tmp_tool;
 	}
 	else if(  comp == option_buttons + BUTTON_LOAD_SCENARIO  ) {
+		welt->set_tool(tool_t::dialog_tool[DIALOG_SCENARIO], welt->get_active_player());
+	}
+	else if(  comp == option_buttons + BUTTON_JOIN_GAME  ) {
 		destroy_win(this);
-		// tool_t *tmp_tool = create_tool( DIALOG_SCENARIO | DIALOGE_TOOL );
-		// welt->set_tool( tmp_tool, welt->get_active_player() );
-		// since init always returns false, it is safe to delete immediately
-		// delete tmp_tool;
 		create_win( new server_frame_t(), w_info, magic_server_frame_t );
 	}
 	else if(  comp == option_buttons + BUTTON_SAVE_GAME  ) {

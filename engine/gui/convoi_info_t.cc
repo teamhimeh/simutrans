@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 #include "convoi_info_t.h"
+#include "../../src/graphics3d/sim3d.h"
 
 #include "../vehicle/simvehicle.h"
 #include "../simcolor.h"
@@ -148,6 +149,14 @@ void convoi_info_t::init(convoihandle_t cnv)
 		{
 			add_component(&view);
 			view.set_obj(cnv->front());
+
+			if (!env_t::classic_2d) {
+				first_person_button.init(button_t::roundbox_state | button_t::flexible, "First person");
+				first_person_button.set_tooltip("Follow from the driver's seat. Click again for the exterior view. (F5)");
+				first_person_button.add_listener(this);
+				first_person_button.set_visible(sim3d::active());
+				add_component(&first_person_button);
+			}
 		}
 		end_table();
 	}
@@ -559,6 +568,14 @@ void convoi_info_t::draw(scr_coord pos, scr_size size)
 
 	// update button & labels
 	follow_button.pressed = (welt->get_viewport()->get_follow_convoi()==cnv);
+	if (!env_t::classic_2d) {
+		if (first_person_button.is_visible() != sim3d::active()) {
+			first_person_button.set_visible(sim3d::active());
+			reset_min_windowsize();
+			size = get_windowsize();
+		}
+		first_person_button.pressed = follow_button.pressed && sim3d::first_person();
+	}
 	update_labels();
 
 	route_bar.set_base(cnv->get_route()->get_count()-1);
@@ -668,6 +685,12 @@ void convoi_info_t::show_route(bool const yesno)
  */
 bool convoi_info_t::action_triggered( gui_action_creator_t *comp,value_t /* */)
 {
+	if (comp == &first_person_button && sim3d::active()) {
+		const bool leave_cab = is_weltpos() && sim3d::first_person();
+		welt->get_viewport()->set_follow_convoi(cnv);
+		sim3d::set_first_person(!leave_cab);
+		return true;
+	}
 	// follow convoi on map?
 	if(comp == &follow_button) {
 		if(welt->get_viewport()->get_follow_convoi()==cnv) {

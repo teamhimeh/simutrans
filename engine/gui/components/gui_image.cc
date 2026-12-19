@@ -3,6 +3,7 @@
  * (see LICENSE.txt)
  */
 
+#include "../../../src/graphics3d/sim3d.h"
 #include "gui_image.h"
 #include "../gui_frame.h"
 
@@ -19,6 +20,7 @@ gui_image_t::gui_image_t( const image_id i, const uint8 p, control_alignment_t a
 
 scr_size gui_image_t::get_min_size() const
 {
+	if (preview_vehicle && sim3d::active()) return scr_size(96, 64);
 	if( id  !=  IMG_EMPTY ) {
 		scr_coord_val x,y,w,h;
 		display_get_base_image_offset( id, &x, &y, &w, &h );
@@ -36,8 +38,18 @@ scr_size gui_image_t::get_min_size() const
 }
 
 
+void gui_image_t::set_vehicle_preview(const vehicle_desc_t *desc)
+{
+	preview_vehicle = desc;
+	set_size(get_min_size());
+}
+
 void gui_image_t::set_size( scr_size size_par )
 {
+	if (preview_vehicle && sim3d::active()) {
+		gui_component_t::set_size(scr_size(96, 64));
+		return;
+	}
 	if( id  !=  IMG_EMPTY ) {
 
 		scr_coord_val x,y,w,h;
@@ -74,6 +86,8 @@ void gui_image_t::set_image( const image_id i, bool remove_offsets ) {
  * Draw the component
  */
 void gui_image_t::draw( scr_coord offset ) {
+	if (preview_vehicle && sim3d::vehicle_preview(preview_vehicle, pos.x + offset.x, pos.y + offset.y, size.w, size.h)) return;
+
 
 	if(  id!=IMG_EMPTY  ) {
 		scr_coord_val x,y,w,h;

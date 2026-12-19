@@ -99,6 +99,11 @@ resolution dr_query_screen_resolution();
 int dr_os_open(int w, int h, sint16 fullscreen);
 void dr_os_close();
 
+#ifdef SIMUTRANS_SDL3
+namespace pak_startup { int start(int argc, char **argv); }
+void dr_set_startup_title();
+#endif
+
 // returns the locale; NULL if unknown
 const char *dr_get_locale_string();
 
@@ -154,7 +159,7 @@ bool check_and_set_dir(const char *path, const char *info, char *result, const c
 
 /**
 * Sets the base_dir
-* @param base_dir_arg : command line argument "-set_basedir"
+* @param base_dir_arg : command line argument "-set_workdir", or cwd for "-use_workdir"
 * @param executable_path : Path to executable (as stored in argv[0])
 */
 bool dr_set_basedir(const char *base_dir_arg, char *executable_path);

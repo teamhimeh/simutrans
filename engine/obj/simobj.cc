@@ -14,6 +14,7 @@
 #include "../display/simgraph.h"
 #include "../display/simimg.h"
 #include "../display/viewport.h"
+#include "../../src/graphics3d/sim3d.h"
 #include "../player/simplay.h"
 #include "../gui/obj_info.h"
 #include "../gui/simwin.h"
@@ -342,6 +343,12 @@ void obj_t::display_after(int xpos, int ypos, bool) const
  */
 void obj_t::mark_image_dirty(image_id image, sint16 yoff) const
 {
+	// The 3D renderer repaints the entire viewport. Avoid projecting a
+	// sprite's former position for 2D damage tracking on every move.
+	// Switching back to 2D already invalidates the map.
+	if (sim3d::active()) {
+		return;
+	}
 	if(  image != IMG_EMPTY  ) {
 		const sint16 rasterweite = get_tile_raster_width();
 		int xpos=0, ypos=0;

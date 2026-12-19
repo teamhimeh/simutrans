@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -365,27 +366,33 @@ int dr_stat(const char *path, struct stat *buf)
 bool check_and_set_dir( const char *path, const char *info, char *result, const char *testfile)
 {
 	if(  path  &&  *path  ) {
+		// A failed resource probe must leave the caller's working directory
+		// available for the next candidate.
+		if (testfile) {
+			std::string file(path);
+			if (file.back() != '/' && file.back() != *PATH_SEPARATOR) {
+				file += PATH_SEPARATOR;
+			}
+			file += testfile;
+			FILE *probe = dr_fopen(file.c_str(), "r");
+			if (!probe) {
+				printf("WARNING: Objects not found in %s \"%s\"!\n", info, path);
+				return false;
+			}
+			fclose(probe);
+		}
 		bool ok = !dr_chdir(path);
-		// Attempt to create it (if we aren't testing for an existing directory containing a file).
-		if(!ok && !testfile) {
+		if (!ok && !testfile) {
 			dr_mkdir(path);
 			ok = !dr_chdir(path);
 		}
-		else if(testfile) {
-			FILE* testf = fopen(testfile,"r");
-			ok = ok && testf;
-			if(testf) {
-				fclose(testf);
+		if (ok && dr_getcwd(result, PATH_MAX-1)) {
+			if (result[strlen(result) - 1] != *PATH_SEPARATOR) {
+				strcat(result, PATH_SEPARATOR);
 			}
-		}
-		if(!ok) {
-			printf("WARNING: Objects not found in %s \"%s\"!\n",  info, path);
-		}
-		else {
-			dr_getcwd( result, PATH_MAX-1 );
-			strcat( result, PATH_SEPARATOR );
 			return true;
 		}
+		printf("WARNING: Cannot use %s \"%s\"!\n", info, path);
 	}
 	return false;
 }
@@ -399,7 +406,7 @@ bool check_and_set_dir( const char *path, const char *info, char *result, const 
 * The directory will be determined in the following order
 * -set_XXXdir Path (command line option)
 * SIMUTRANS_XXXDIR (environment variable)
-* (in case of data_dir current path, then executable path)
+* (for data_dir: executable directory first on Windows, working directory first elsewhere)
 * (for user_dir and install_dir: machine dependent default directories)
 *
 * The pak_dir contains the complete path to the current pak, since it could be in different locations
@@ -407,13 +414,37 @@ bool check_and_set_dir( const char *path, const char *info, char *result, const 
 */
 bool dr_set_basedir(const char * data_dir_arg, char * executable_path)
 {
+#ifdef __APPLE__
+	// Directory probes below change cwd, so preserve an absolute executable
+	// location before probing. A relative .app launch must remain relocatable.
+	char absolute_executable[PATH_MAX];
+	if (realpath(executable_path, absolute_executable)) {
+		executable_path = absolute_executable;
+	}
+#endif
 	bool found_basedir = false;
 #ifdef __ANDROID__
 	found_basedir = check_and_set_dir( SDL_AndroidGetInternalStoragePath(), "Android Internal Storage", env_t::data_dir, "config/simuconf.tab");
 #else
-	found_basedir = check_and_set_dir( data_dir_arg, "-set_basedir", env_t::data_dir, "config/simuconf.tab");
+	found_basedir = check_and_set_dir( data_dir_arg, "-set_workdir", env_t::data_dir, "config/simuconf.tab");
 	if( !found_basedir ) {
 		found_basedir = check_and_set_dir( getenv("SIMUTRANS_BASEDIR"), "SIMUTRANS_BASEDIR", env_t::data_dir, "config/simuconf.tab");
+#ifdef _WIN32
+		// sysmain supplies the absolute UTF-8 module path. A shortcut or
+		// shell can have another Simutrans installation as its working directory.
+		if (!found_basedir) {
+			const std::string program(executable_path);
+			const size_t separator = program.find_last_of("\\/");
+			if (separator != std::string::npos) {
+				// Keep the separator so a drive root remains e.g. C:\ (absolute).
+				const std::string dir = program.substr(0, separator + 1);
+				found_basedir = check_and_set_dir(dir.c_str(), "program dir", env_t::data_dir, "config/simuconf.tab");
+			}
+		}
+		if (!found_basedir) {
+			found_basedir = check_and_set_dir(".", "working directory", env_t::data_dir, "config/simuconf.tab");
+		}
+#else
 		if( !found_basedir ) {
 			dr_getcwd(env_t::data_dir, lengthof(env_t::data_dir));
 			strcat( env_t::data_dir, PATH_SEPARATOR );
@@ -439,7 +470,16 @@ bool dr_set_basedir(const char * data_dir_arg, char * executable_path)
 								env_t::data_dir[strlen(env_t::data_dir) - 1] = 0;
 							}
 							strcat(env_t::data_dir, "/Resources/simutrans/");
-							found_basedir = true;
+							found_basedir = check_and_set_dir(env_t::data_dir, "application bundle", env_t::data_dir, "config/simuconf.tab");
+						}
+						else {
+							// The development executable lives next to the packaged app.
+							// Resolve its resources independently of the caller's cwd.
+							char bundled_data[PATH_MAX];
+							const int n = snprintf(bundled_data, sizeof(bundled_data), "%s/Simutrans Pak 3D.app/Contents/Resources/simutrans", testpath);
+							if (n > 0 && size_t(n) < sizeof(bundled_data)) {
+								found_basedir = check_and_set_dir(bundled_data, "sibling application bundle", env_t::data_dir, "config/simuconf.tab");
+							}
 						}
 #else
 						// Detect if simutrans has been installed by the system and try to locate the installation relative to the binary location
@@ -458,6 +498,7 @@ bool dr_set_basedir(const char * data_dir_arg, char * executable_path)
 				}
 			}
 		}
+#endif
 	}
 #endif
 	if (!found_basedir) {
@@ -500,7 +541,7 @@ char const *dr_query_homedir()
 	strcat(buffer, PATH_SEPARATOR);
 	strcat(buffer, foldername);
 #elif defined __APPLE__
-	sprintf(buffer, "%s/Library/Simutrans", getenv("HOME"));
+	sprintf(buffer, "%s/Library/Simutrans 3D", getenv("HOME"));
 #elif defined __HAIKU__
 	BPath userDir;
 	find_directory(B_USER_DIRECTORY, &userDir);
@@ -545,7 +586,7 @@ char const *dr_query_installdir()
 	strcat(buffer, foldername);
 #elif defined __APPLE__
 	int maxlen = PATH_MAX + 22;
-	unsigned n = snprintf(buffer, maxlen, "%s/Library/Simutrans/paksets", getenv("HOME"));
+	unsigned n = snprintf(buffer, maxlen, "%s/Library/Simutrans 3D/paksets", getenv("HOME"));
 	if (n >= maxlen) {
 		return NULL;
 	}
@@ -1440,7 +1481,11 @@ int sysmain(int const argc, char** const argv)
 #endif
 
 	setlocale( LC_CTYPE, "" );
+#ifdef SIMUTRANS_SDL3
+	return pak_startup::start(argc, argv);
+#else
 	return simu_main(argc, argv);
+#endif
 
 #ifdef _WIN32
 	// Cleanup for dynamic allocation, probably unnescescary.

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <math.h>
 
+#include "../../src/graphics3d/sim3d.h"
 #include "../simcolor.h"
 #include "../simconvoi.h"
 #include "../simdebug.h"
@@ -118,10 +119,23 @@ sint64 player_t::add_maintenance(sint64 change, waytype_t const wt)
 }
 
 
+// Free flight moves the 3D camera independently of the isometric viewport.
+// Use the same test when booking a transaction and when drawing it again.
+static bool project_money_message(const karte_t &world, koord pos, scr_coord &screen)
+{
+	const grund_t *ground = world.lookup_kartenboden(pos);
+	return ground && sim3d::project_visible(ground->get_pos(), screen.x, screen.y);
+}
+
+
 void player_t::add_money_message(const sint64 amount, const koord pos)
 {
 	if(amount != 0  &&  player_nr != 1) {
-		if(  koord_distance(welt->get_viewport()->get_world_position(),pos)<2*(uint32)(display_get_width()/get_tile_raster_width())+3  ) {
+		scr_coord screen;
+		const bool near_view = sim3d::active()
+			? project_money_message(*welt, pos, screen)
+			: koord_distance(welt->get_viewport()->get_world_position(),pos)<2*(uint32)(display_get_width()/get_tile_raster_width())+3;
+		if(  near_view  ) {
 			// only display, if near the screen ...
 			add_message(amount, pos);
 
@@ -218,13 +232,25 @@ void player_t::income_message_t::operator delete(void *p)
 void player_t::display_messages()
 {
 	const viewport_t *vp = welt->get_viewport();
+	const bool projected = sim3d::active();
 
 	FOR(slist_tpl<income_message_t*>, const m, messages) {
-
-		const scr_coord scr_pos = vp->get_screen_coord(koord3d(m->pos,welt->lookup_hgt(m->pos)),koord(0,m->alter >> 4)) + scr_coord((get_tile_raster_width()-display_calc_proportional_string_len_width(m->str, 0x7FFF))/2,0);
+		scr_coord scr_pos;
+		if(  projected  ) {
+			if(  !project_money_message(*welt, m->pos, scr_pos)  ) {
+				continue;
+			}
+			// Projection already returns the tile centre. Keep the rising
+			// text in screen pixels, independent of the 2D zoom level.
+			scr_pos.x -= proportional_string_width(m->str) / 2;
+			scr_pos.y += (m->alter >> 4) - LINESPACE;
+		}
+		else {
+			scr_pos = vp->get_screen_coord(koord3d(m->pos,welt->lookup_hgt(m->pos)),koord(0,m->alter >> 4)) + scr_coord((get_tile_raster_width()-proportional_string_width(m->str))/2,0);
+		}
 
 		display_shadow_proportional_rgb( scr_pos.x, scr_pos.y, PLAYER_FLAG|color_idx_to_rgb(player_color_1+3), color_idx_to_rgb(COL_BLACK), m->str, true);
-		if(  m->pos.x < 3  ||  m->pos.y < 3  ) {
+		if(  !projected  &&  (m->pos.x < 3  ||  m->pos.y < 3)  ) {
 			// very close to border => renew background
 			welt->set_background_dirty();
 		}

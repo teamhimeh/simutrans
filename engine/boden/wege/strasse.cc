@@ -376,8 +376,12 @@ FLAGGED_PIXVAL strasse_t::get_outline_colour() const {
 	return 0;
 }
 
+bool strasse_t::shows_ribi_arrow() const {
+	return show_masked_ribi  &&  (!env_t::show_oneway_ribi_only  ||  overtaking_mode<=oneway_mode)  &&  !way_building;
+}
+
 image_id strasse_t::get_front_image() const {
-	if(  skinverwaltung_t::ribi_arrow!=NULL  &&  show_masked_ribi  &&  (!env_t::show_oneway_ribi_only  ||  overtaking_mode<=oneway_mode)  &&  !way_building  ) {
+	if(  skinverwaltung_t::ribi_arrow!=NULL  &&  shows_ribi_arrow()  ) {
 		return skinverwaltung_t::ribi_arrow->get_image_id(get_ribi());
 	} else {
 		return weg_t::get_front_image();

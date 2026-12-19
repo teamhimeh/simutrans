@@ -103,6 +103,9 @@ private:
 	 */
 	koord get_map2d_coord( const koord3d& ) const;
 
+	/// Store the viewport offsets without triggering a new 3D camera jump.
+	void set_world_offsets(koord ij, sint16 x, sint16 y);
+
 	/**
 	 * Returns the viewport_coord coordinates of the requested map2d_coord coordinate.
 	 */
@@ -174,6 +177,9 @@ public:
 	 * Set center viewport position, taking height into account
 	 */
 	void change_world_position( const koord3d& ij );
+
+	/// Pan from the minimap, retaining the current 3D view for the entire drag.
+	void recenter_from_minimap(const koord3d& target, bool dragging);
 
 	/**
 	 * Set center viewport position, placing a in-game koord3d under the desired screen position.

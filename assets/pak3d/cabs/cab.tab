@@ -1,0 +1,5 @@
+# Vehicle ID or common kind, eye-space shell, optional instrument panel and live readings.
+@rail rail.obj panel rail-panel.obj readings rail pose 0 0 -0.88 32 1
+@road road.obj panel road-panel.obj readings road pose 0 0 -0.88 32 1
+@aircraft aircraft.obj panel aircraft-panel.obj readings aircraft pose 0 0 -0.88 38 1
+@ship ship.obj panel ship-panel.obj readings ship pose 0 0 -0.88 32 1

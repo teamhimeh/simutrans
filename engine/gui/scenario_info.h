@@ -9,6 +9,7 @@
 
 #include "gui_frame.h"
 #include "simwin.h"
+#include "components/gui_button.h"
 #include "components/gui_flowtext.h"
 #include "components/gui_tab_panel.h"
 
@@ -20,6 +21,7 @@ class scenario_info_t : public gui_frame_t, private action_listener_t
 {
 private:
 	gui_tab_panel_t tabs;
+	button_t load_scenario;
 
 	gui_flowtext_t info, goal, rule, result, about, error, debug_msg;
 

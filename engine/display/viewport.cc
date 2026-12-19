@@ -1,3 +1,4 @@
+#include "../../src/graphics3d/sim3d.h"
 /*
  * This file is part of the Simutrans project under the Artistic License.
  * (see LICENSE.txt)
@@ -44,6 +45,8 @@ koord viewport_t::get_viewport_coord( const koord& coord ) const
 
 scr_coord viewport_t::get_screen_coord( const koord3d& pos, const koord& off) const
 {
+	int px,py;
+	if (sim3d::project(pos,px,py)) return scr_coord(px,py);
 	// Historic disheartening comment to be preserved:
 	// better not try to twist your brain to follow the retransformation ...
 
@@ -70,6 +73,8 @@ scr_coord viewport_t::scale_offset( const koord &value )
 // change the center viewport position
 void viewport_t::change_world_position( koord new_ij, sint16 new_xoff, sint16 new_yoff )
 {
+	// The 3D renderer follows the continuous vehicle pose itself.
+	if (sim3d::active() && !follow_convoi.is_bound()) { if (auto gr=world->lookup_kartenboden(new_ij)) sim3d::focus(gr->get_pos()); }
 	// truncate new_xoff, modify new_ij.x
 	new_ij.x -= new_xoff/cached_img_size;
 	new_ij.y += new_xoff/cached_img_size;
@@ -86,8 +91,12 @@ void viewport_t::change_world_position( koord new_ij, sint16 new_xoff, sint16 ne
 	new_ij -= koord( lines, lines );
 	new_yoff -= (cached_img_size/2)*lines;
 
-	new_ij = world->get_closest_coordinate(new_ij);
+	set_world_offsets(world->get_closest_coordinate(new_ij), new_xoff, new_yoff);
+}
 
+
+void viewport_t::set_world_offsets(koord new_ij, sint16 new_xoff, sint16 new_yoff)
+{
 	//position changed? => update and mark dirty
 	if(new_ij!=ij_off  ||  new_xoff!=x_off  ||  new_yoff!=y_off) {
 		ij_off = new_ij;
@@ -96,6 +105,20 @@ void viewport_t::change_world_position( koord new_ij, sint16 new_xoff, sint16 ne
 		world->set_dirty();
 		update_cached_values();
 	}
+}
+
+
+void viewport_t::recenter_from_minimap(const koord3d& target, bool dragging)
+{
+	if (!sim3d::active()) {
+		change_world_position(target);
+		return;
+	}
+	// The 2D projection subtracts a height-dependent offset from both axes.
+	// In 3D the clicked map tile itself is the focus, even on high ground.
+	const koord tile = world->get_closest_coordinate(target.get_2d());
+	sim3d::pan_from_minimap(tile, dragging);
+	set_world_offsets(tile, 0, 0);
 }
 
 
@@ -141,6 +164,7 @@ void viewport_t::change_world_position(const koord3d& pos, const koord& off, scr
 
 grund_t* viewport_t::get_ground_on_screen_coordinate(scr_coord screen_pos, sint32 &found_i, sint32 &found_j, const bool intersect_grid) const
 {
+	if (sim3d::active()) { int x=0,y=0; auto g=sim3d::pick(screen_pos.x,screen_pos.y,x,y,intersect_grid); found_i=x;found_j=y;return g; }
 	const int rw1 = cached_img_size;
 	const int rw2 = rw1/2;
 	const int rw4 = rw1/4;
@@ -250,6 +274,13 @@ grund_t* viewport_t::get_ground_on_screen_coordinate(scr_coord screen_pos, sint3
 
 koord3d viewport_t::get_new_cursor_position( const scr_coord &screen_pos, bool grid_coordinates )
 {
+	if (sim3d::active()) {
+		int x=0,y=0; auto g=sim3d::pick(screen_pos.x,screen_pos.y,x,y,grid_coordinates);
+		if (!g) return koord3d::invalid;
+		sint8 h=g->get_disp_height();
+		if (grid_coordinates) h=g->get_hoehe(world->get_corner_to_operate(koord(x,y)));
+		return koord3d(x,y,h);
+	}
 	const int rw4 = cached_img_size/4;
 
 	int offset_y = 0;

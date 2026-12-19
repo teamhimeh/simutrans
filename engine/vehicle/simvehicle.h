@@ -471,10 +471,10 @@ public:
 
 	// sets or query begin and end of convois
 	void set_leading(bool janein) {leading = janein;}
-	bool is_leading() {return leading;}
+	bool is_leading() const {return leading;}
 
 	void set_last(bool janein) {last = janein;}
-	bool is_last() {return last;}
+	bool is_last() const {return last;}
 
 	// marks the vehicle as really used
 	void set_driven() { has_driven = true; }
@@ -513,6 +513,9 @@ public:
 
 	// true, if this vehicle did not moved for some time
 	bool is_stuck() OVERRIDE;
+
+	// Shared native status text/settings; projected positions omit 2D sprite offsets.
+	bool display_status_at(int xpos, int ypos, bool projected) const;
 
 	// this routine will display a tooltip for lost, on depot order, and stuck vehicles
 #ifdef MULTI_THREAD
@@ -947,6 +950,9 @@ public:
 	void rdwr_from_convoi(loadsave_t *file) OVERRIDE;
 
 	int get_flyingheight() const {return flying_height-get_hoff()-2;}
+    // Physical height above get_pos().z, interpolated just like display_after.
+    // Kept separate from the historical sprite-offset getter.
+    float get_render_flying_height() const;
 	int get_targetheight() const {return target_height-get_hoff()-2;}
 
 	// image: when flying empty, on ground the plane

@@ -3,6 +3,7 @@
  * (see LICENSE.txt)
  */
 
+#include "../../../src/graphics3d/sim3d.h"
 #include "../../simdebug.h"
 #include "gui_image_list.h"
 #include "../../display/simgraph.h"
@@ -90,15 +91,11 @@ void gui_image_list_t::draw(scr_coord parent_pos)
 				display_ddd_box_clip_rgb(xpos, ypos, grid.x, grid.y, color_idx_to_rgb(MN_GREY4), color_idx_to_rgb(MN_GREY0));
 			}
 
-			// Get image data
-			scr_coord_val x,y,w,h;
-			display_get_base_image_offset( idata.image, &x, &y, &w, &h );
-
-			// calculate image offsets
-			y = -y + (grid.y-h) - 6; // align to bottom mark
-			x = -x + 2;              // Add 2 pixel margin
-			//display_base_img(idata.image, xpos + placement.x, ypos + placement.y, player_nr, false, true);
-			display_base_img(idata.image, xpos + x, ypos + y, player_nr, false, true);
+			if (idata.preview_bearing < 0 || !sim3d::vehicle_preview(idata.text, xpos + 2, ypos + 2, grid.x - 4, grid.y - 8, idata.preview_bearing)) {
+				scr_coord_val x, y, w, h;
+				display_get_base_image_offset(idata.image, &x, &y, &w, &h);
+				display_base_img(idata.image, xpos - x + 2, ypos - y + grid.y - h - 6, player_nr, false, true);
+			}
 
 			// If necessary, display a number:
 			if(idata.count > 0) {

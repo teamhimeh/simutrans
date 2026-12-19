@@ -51,6 +51,8 @@ private:
 	vector_tpl<koord> offsets; /**< Offsets are stored. */
 
 	sint16            raster;  /**< For this rastersize. */
+	float preview_yaw = .75f, preview_pitch = .40f;
+	float preview_start_yaw = .75f, preview_start_pitch = .40f;
 	scr_size min_size;  ///< set by constructor
 
 protected:

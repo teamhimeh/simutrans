@@ -135,6 +135,7 @@ public:
 
 	void set_way_building(bool yesno) {way_building = yesno;}
 
+	bool shows_ribi_arrow() const;
 	image_id get_front_image() const OVERRIDE;
 	
 	virtual FLAGGED_PIXVAL get_outline_colour() const OVERRIDE;

@@ -1009,6 +1009,10 @@ Flug_tab
 旅客機
 follow me
 追跡
+First person
+一人称視点
+Follow from the driver's seat. Click again for the exterior view. (F5)
+運転席から前方を見ます。もう一度押すと車外からの追跡に戻ります。（F5）
 Follow the convoi on the map.
 この編成を追ってマップを移動します
 font size
@@ -1279,6 +1283,8 @@ load height data from file
 地形データをファイルから読み込みます
 Load scenario
 シナリオを読み込む
+Save your current game before choosing a scenario.
+シナリオを選ぶ前に、今のゲームを保存してください。
 loaded
 乗車中
 loaded passenger/freight

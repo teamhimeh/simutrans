@@ -22,12 +22,12 @@ PRODUCTVERSION RES_VERSION_NUMBER
   BLOCK "040904E4"
   {
    VALUE "CompanyName",      "Simutrans Team"
-   VALUE "FileDescription",  "Simutrans"
+   VALUE "FileDescription",  "Simutrans 3D (OTRP)"
    VALUE "FileVersion",      VERSION_NUMBER
-   VALUE "InternalName",     "SIMUTRANS"
+   VALUE "InternalName",     "simutrans-3d"
    VALUE "LegalCopyright",   "\251 Hj. Malthaner '97-'04 Simutrans Team '05-'13"
-   VALUE "OriginalFilename", "SIMUTRANS.EXE"
-   VALUE "ProductName",      "Simutrans"
+   VALUE "OriginalFilename", "simutrans-3d.exe"
+   VALUE "ProductName",      "Simutrans 3D"
    VALUE "ProductVersion",   VERSION_NUMBER
   }
 

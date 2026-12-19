@@ -1453,13 +1453,15 @@ public:
 	bool is_work_network_safe() const OVERRIDE { return true; }
 };
 
+namespace sim3d { bool active(); }
+
 class tool_show_ribi_t : public tool_t {
 public:
 	tool_show_ribi_t() : tool_t(TOOL_SHOW_RIBI| SIMPLE_TOOL) {}
 	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("view masked ribi"); }
 	bool is_selected() const OVERRIDE { return strasse_t::show_masked_ribi; }
 	bool init( player_t * ) override {
-		if(  skinverwaltung_t::ribi_arrow  ) {
+		if(  skinverwaltung_t::ribi_arrow  ||  sim3d::active()  ) {
 			strasse_t::show_masked_ribi ^= 1;
 			welt->set_dirty();
 		} else {

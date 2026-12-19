@@ -1,0 +1,100 @@
+# Road surfaces, lane markings and junctions. Later assignments override
+# individual properties. A road without a style uses its speed and sidewalk.
+profile road urbanTone=505051 highwayTone=373b3e ruralTone=424448 highwaySpeed=100
+profile express road=express roadTone=343638 highway=1 sidewalks=0 apronShape=hardShoulder
+# Half gauges, half widths, sleeper pitch and bend control arms are in tiles.
+profile rail gauge=0.020 bed=0.068 tieEnd=0.047
+profile narrow gauge=0.015 bed=0.051 tieEnd=0.037
+profile timber tiePitch=0.026 ballast=806956 tieTone=574233
+profile concrete tiePitch=0.023 ballast=868585 tieTone=b9b7ad
+# Transverse sections: x0,y0,x1,y1,material,RGB[,mirror] in tile units.
+profile road sidewalkShape=footway shoulderShape=shoulder barrier=crashRail
+section footway strips=.20,.0249,.20,.034,concrete,817d74,mirror;.20,.034,.212,.035,concrete,c6c2b6,mirror;.50,0,.50,.034,concrete,79796e,mirror;.186,.0254,.20,.0254,concrete,6d6b63,mirror
+section footway walk=.212,.034,.4,.034,concrete,aaa69a,mirror green=.4,.034,.5,.034,grass,6b7752,mirror outer=.4,.034,.5,.034,concrete,aaa69a,mirror
+section footway near=.1865,.026,.1995,.026,metal,282b29,mirror,.76,.844;.1865,.0266,.1995,.0266,metal,7e7971,mirror,.762,.766,7,.012;.20,.0351,.212,.0351,concrete,706b63,mirror,.11,.112,8,.11
+section footway junction=.1865,.026,.1995,.026,metal,282b29,mirror,.76,.844;.1865,.0266,.1995,.0266,metal,7e7971,mirror,.762,.766,7,.012;.20,.0351,.212,.0351,concrete,706b63,mirror,.44,.442,5,.11
+section footway curve=.2,.025,.2,.034,concrete,817d74,mirror;.2,.035,.212,.035,concrete,c6c2b6,mirror;.212,.034,.3,.034,concrete,aaa69a,mirror
+section shoulder strips=.2,.025,.265,-.001,gravel,867c68,mirror bridge=.2005,.032,.2475,.032,concrete,ada99e,mirror
+section shoulder curve=.2,.025,.23,.025,asphalt,625f59,mirror;.23,.025,.265,-.001,gravel,867c68,mirror
+section hardShoulder strips=.199,.025,.231,.025,asphalt,625f59,mirror near=.184,.0255,.196,.0255,asphalt,292b2c,mirror,.00694444,.01794444,36,.02777778
+section crashRail strips=.236,.042,.236,.055,metal,989d9c,mirror;.2335,.055,.2385,.055,metal,c1c2b9,mirror
+section crashRail posts=4 postX=.239 postY=.028 postWidth=.004 postHeight=.056 postMaterial=plain postTone=666966 postCap=.004 capTone=e0ad4d
+section slabJoints strips=-.2,.0255,.2,.0255,plain,57594f,once,.125,.13,4,.25;-.0015,.0255,.0015,.0255,plain,646455 junction=-.2,.0255,.2,.0255,plain,57594f,once,.625,.63,2,.25
+section brick walk=.212,.034,.4,.034,concrete,c2ae8a,mirror posts=2 postPhase=.4 postX=.23 postY=.052 postWidth=.009 postHeight=.036 postTone=444847
+section coast posts=5 postX=.452 postY=.064 postWidth=.006 postHeight=.041 postTone=547983
+section garden strips=.3175,.0346,.3825,.0346,pavers,ac8063,mirror;.3955,.035,.4045,.035,concrete,c7bca2,mirror
+section coast strips=.438,.044,.466,.044,concrete,e0dcd1,mirror;.438,.034,.438,.044,concrete,9e9b8c,mirror;.466,.044,.466,.034,concrete,9e9b8c,mirror;.452,.062,.452,.065,metal,487989,mirror;.4502,.065,.4538,.065,metal,83a2a7,mirror;.452,.081,.452,.084,metal,487989,mirror;.4502,.084,.4538,.084,metal,83a2a7,mirror
+section local strips=.13,.02545,.182,.02545,asphalt,537664,mirror;.127,.0259,.131,.0259,paint,ecdfc7,mirror
+section brick strips=.168,.0256,.184,.0256,concrete,b9a383,mirror
+
+# Contact plane at y=0. Each head's origin is its own rail centre.
+profile rail headShape=flatHead
+profile narrow headShape=flatHead
+section flatHead web=.00056 webTone=705141 strips=-.00145,0,.00145,0,metal,b5b3ab far=-.0023,0,.0023,0,metal,b5b3ab
+section flatHead close=.00056,-.0016,.00145,-.001,metal,886955,mirror;.00145,-.001,.00145,0,metal,948371,mirror
+
+profile roadSlab depth=.09 underside=646967 fascia=919591 panel=e1e2e0 panelBacking=544c4f post=797373
+
+# Guideway strips follow both straight and curved routes. "uncovered"
+# supplies a girder where no slab exists, "edge" omits the junction area.
+section tyre strips=-.117,.076,.117,.076,concrete,d5d5cd;.037,.09,.071,.09,asphalt,626262,mirror
+section tyre uncovered=-.169,.061,.169,.061,concrete,b4b4b4;.169,-.065,-.169,-.065,concrete,91968b;.169,.061,.169,-.065,concrete,91968b,mirror
+section tyre near=.117,.076,.117,.061,concrete,9c9c97,mirror;.0465,.0907,.0615,.0907,asphalt,757573,mirror;.071,.09,.071,.076,concrete,535451,mirror;.037,.076,.037,.09,concrete,60625c,mirror
+section tyre edge=.104,.119,.116,.119,metal,b9c0bd,mirror;.116,.119,.116,.075,metal,878f8a,mirror;.104,.075,.104,.119,metal,606664,mirror
+section linear strips=-.1535,.07,.1535,.07,concrete,e4e1dc;.1535,.07,.1535,.012,concrete,bebdb7,mirror;.0625,.075,.0815,.075,metal,a69999,mirror
+section linear near=.0675,.0755,.0765,.0755,metal,c9c1be,mirror
+section linear uncovered=.1535,.012,.1535,0,concrete,bebdb7,mirror
+section linear guide=.115,.155,.137,.155,concrete,eeeeee,mirror;.137,.155,.137,.07,concrete,c4c8c9,mirror;.115,.07,.115,.155,concrete,dddede,mirror
+section suspended strips=-.058,.342,.058,.342,metal,d7dbd8;.058,.267,-.058,.267,metal,adb4b3;.058,.342,.058,.267,metal,adb4b3,mirror;.018,.266,-.018,.266,metal,393e40;.048,.268,.048,.245,metal,d4d6d4,mirror
+section lattice strips=-.058,.342,.058,.342,metal,6288b2;.058,.267,-.058,.267,metal,96532c;.058,.342,.058,.267,metal,96532c,mirror;.018,.266,-.018,.266,metal,393e40;.048,.268,.048,.245,metal,f09722,mirror
+
+# Span and guard profiles shared between rail and road tiles.
+profile viaduct depth=.065 trussDepth=.081 rim=.026 bevel=.026 shoulder=.042 top=a9afab underside=656e70 fascia=a1a59f slope=818785
+profile viaduct trussInset=.011 trussHeight=.286 braceRise=.24 girderWidth=.016 girderHeight=.014
+guard "*" inset=.002 width=.018 height=.081 cap=d0cfbf toe=.006 step=.024 shoulder=.035 toeTone=777f7e slopeTone=9da2a0
+guard "*" reflectorTone=f5c463 postWidth=.005 postTone=626d71
+guard parapet reflector=1
+guard divider height=.049 wall=989f9d reflector=1
+guard low height=.04 toe=0 reflector=1
+guard light lamp=.31 mast=.24 mastTone=808788 overhang=.012 head=.034 lightTone=faf3d2 reflector=1
+guard noise panel=screen postHeight=.202
+guard hedge width=.046 height=.04 toe=0 panel=plants
+guard fence height=.04 toe=0 panel=crossbars postHeight=.095
+section screen strips=0,.081,0,.157,screen,91acbb;0,.154,0,.157,metal,7f8e91;0,.157,-.006,.192,screen,91acbb;-.006,.189,-.006,.192,metal,7f8e91;-.006,.192,-.018,.218,screen,91acbb;-.018,.215,-.018,.218,metal,7f8e91;-.018,.218,-.038,.232,screen,91acbb;-.038,.229,-.038,.232,metal,7f8e91
+section plants strips=-.021,.04,-.021,.093,grass,586a36;-.021,.093,.021,.093,grass,76884b;.021,.093,.021,.04,grass,475e35
+section crossbars strips=0,.064,0,.069,metal,535c5c;0,.089,0,.096,metal,768183
+
+# Outer wall of an underground track slab. The inner side stays open.
+profile rail gallery=gallery
+section gallery strips=-.016,0,-.016,.29,concrete,444244;-.016,.29,-.032,.37,concrete,373639;-.032,.37,-.076,.438,concrete,2a292c;-.076,.438,0,.438,concrete,474546;0,.438,0,0,concrete,484748
+section gallery near=-.019,.083,-.019,.09,metal,262528;-.019,.108,-.019,.115,metal,262528;-.019,.26,-.019,.267,metal,262528;-.018,0,-.018,.29,metal,323134,once,.13,.135;-.018,0,-.018,.29,metal,323134,once,.38,.385;-.018,0,-.018,.29,metal,323134,once,.63,.635;-.018,0,-.018,.29,metal,323134,once,.88,.885;-.023,.198,-.023,.227,metal,29282b,once,.38,.62;-.024,.204,-.024,.221,emissive,fff2ce,once,.4,.6
+
+# Airfield paths. A taxi exit starts where the runway ends.
+profile runway width=.96 extension=.96 pavement=404245 paint=f4f1df edge=.432 edgeWidth=.014 lineWidth=.021
+profile runway thresholds=5 first=.07 pitch=.075 stripeWidth=.042 thresholdLamp=48ec87
+profile runway lights=1 lamp=ffefd4 fitting=6d7270 lampOffset=.461 lampAt=.72 lampSize=.016
+profile taxiway width=.76 extension=.98 pavement=83837f paint=f7bd32 edge=.338 gap=.016 edgeWidth=.005 lineWidth=.011 seam=515150
+profile taxiway lights=1 lamp=4382ff lampOffset=.372 lampAt=.53 lampSize=.016
+
+# Shared placement distances, measured in tiles. Frequencies are in whole tiles.
+profile way detailRange=9 closeRange=3 decorationLift=.04
+profile way lampRange=50 cornerLampRange=40 furnitureRange=14 plantRange=36 boardRange=50
+profile road bridgeSpeed=80 cornerY=.034 cornerTone=aaa69a arrowEvery=6 furnitureEvery=3
+profile road plantPeriod=5 plantCount=2 plantScale=.53 plantX=.447 plantY=.033 plantWidth=.75
+profile viaduct roadHalf=.277 trackHalf=.195 waterHalf=.46 guard=bac0bc beam=818a88
+
+# A leading @ on a colour lets the way supply its own tone.
+profile monorail shape=monorail
+profile maglev shape=maglev
+section monorail strips=-.07,.03,.07,.03,concrete,@909d9b;-.035,.09,.035,.09,concrete,d5dbd3;.035,.045,.035,.105,concrete,aebbb7,mirror
+section maglev strips=-.12,.04,.12,.04,concrete,@b6c3c6;-.08,.07,.08,.07,concrete,586f7c;.0925,.09,.1175,.09,concrete,e0e5df,mirror
+section maglev guide=.105,.042,.105,.118,concrete,dedede,mirror;.0905,.118,.1195,.118,concrete,eeeeee,mirror
+
+# The infrastructure kind chooses a waterway. A basin fills the entire tile.
+waterway "*" shape=canal
+waterway channel shape=channel
+waterway stream shape=stream
+waterway basin fullTile=1 level=.034 water=4f9baa
+section canal strips=-.435,.026,.435,.026,concrete,c0bba3;-.36,.034,.36,.034,water,4f9baa;.364,.075,.454,.075,concrete,d2ccb5,mirror
+section channel strips=-.195,.026,.195,.026,concrete,c0bba3;-.12,.034,.12,.034,water,4f9baa;.124,.075,.214,.075,concrete,d2ccb5,mirror
+section stream strips=-.335,.026,.335,.026,concrete,c0bba3;-.26,.034,.26,.034,water,4f9baa;.264,.075,.354,.075,concrete,d2ccb5,mirror

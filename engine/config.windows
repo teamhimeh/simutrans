@@ -1,0 +1,15 @@
+# Windows x64, MSYS2 MINGW64. See tools/build_windows.sh.
+BACKEND := sdl3
+OSTYPE := mingw
+USE_ZSTD := 1
+MSG_LEVEL := 1
+OPTIMISE := 0
+CFLAGS += -O2
+CXXFLAGS += -std=gnu++17 -Wa,-mbig-obj
+# Use the same project-local SDL3 headers and import library in every build.
+SDL3_CONFIG :=
+MINGDIR := ../build/windows/sdk
+LDFLAGS += -L$(MINGDIR)/lib
+SOURCES += display/sim3d.cc
+LIBS += -lopengl32
+PROG := simutrans-3d.exe

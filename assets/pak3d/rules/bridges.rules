@@ -1,0 +1,55 @@
+# Bridge parts drawn as decorative ways. The road/rail supplies its own deck.
+# piece=1 foreground, 2 background, 3 middle, 4 standalone. Matching pair
+# names identify opposite members without relying on a naming convention.
+# Dimensions are in tile units. Span heights below select *sprite layers*,
+# not metres. All selectors are replaceable by a local pak.
+
+# Panel syntax: integer offset from the reference layer, or two alternatives
+# separated by '/'. F and R require forward/reverse dead ends, T a through
+# way, unprefixed panels accept any connection along this axis. The number
+# of entries is the span length. For example, a five-panel bridge:
+# way "MyRibLeft"  kind=arch piece=2 bridgePart=1 span=short
+# way "MyRibRight" kind=arch piece=1 bridgePart=1 span=short
+# span short shape=arch panels=F0,0,T1,0,R0 rise=.8 bars=3 tint=efca40
+span "*" searchWidth=4 deckTolerance=1 looseOffset=.36 rim=.012
+# Automatic supports below running ways, separate from hand-placed bents.
+# way "My-Road" pierProfile=slender
+# bridge "My-Bridge" pierProfile=slender
+# deckPier slender interval=4 stemWidth=.1 cap=ffcc44
+deckPier "*" interval=3 deckDepth=.063 minHeight=.105 capHeight=.058 capLimit=.29 overlap=.004
+deckPier "*" stemDepth=.116 stemWidth=.133 stem=a7aaa4 capDepth=.155 capSpread=1.63 cap=babdb7
+deckPier "*" footY=.015 footDepth=.16 footHeight=.034 footWidth=.177 foot=979b97
+deckPier "*" clear=.366 portalHalf=.315 maxShift=.26 cornerPitch=.389 postWidth=.073 post=a6a9a5
+deckPier "*" collarDrop=.014 collarDepth=.104 collarHeight=.03 collarWidth=.088 collar=b2b5b0
+deckPier "*" headMargin=.05 seatMargin=.066 headDepth=.111 head=bfc1bc
+deckPier "*" sillY=-.034 sillDepth=.118 sillHeight=.07 sillMargin=.083 sill=969e9a
+deckPier "*" braceDrop=.62 braceLength=.714 braceRatio=.72 braceWidth=.082 brace=b6b8b4
+
+# Profiles shared by all decorative ways, overridable by individual way rows.
+bent "*" stone=b4b4ac cap=cdcdc5 deckDepth=.063 capHeight=.061 spreadMax=.875 spreadMargin=.18 diagonalSpread=.555
+bent "*" stemDepth=.15 stemRatio=.643 seatHeight=.019 seatCount=2 seatPitch=.222 seatWidth=.097 seatDepth=.129 seat=51585a
+bent "*" postWidth=.085 headDepth=.114 portalReach=.105 portalPitch=.40 headMargin=.094
+bent "*" clear=.397 diagonalClear=.351 diagonalReach=.263 roundRadius=.044 roundSides=12
+bent "*" foot=999b98 collar=b9baba link=c7c7c5 flare=999b92 plinth=91938e
+bent flared depth=.18 baseRatio=.30 shoulderRatio=.85 footWidth=.74 headOffset=.405 headWidth=.42 webWidth=.32
+bent gantry stone=aaaaaa cap=e0e0df
+bent narrow stone=b8bdbf cap=cdcdcd postWidth=.052 headDepth=.087 portalHalf=.418
+bent tram stemDepth=.105 stemWidth=.105 capHeight=.036 capWidth=.45
+bent "*" armFoot=.37 armTop=.22 armWidth=.115 armCapDepth=.16 armCapWidth=.476
+bent "*" footLip=.02 footHeight=.036 collarDepth=.116 collarHeight=.034 collarWidth=.103 propDrop=.075 propRatio=.77 propWidth=.033
+bent "*" braceHeight=.053 braceWidth=.073 linkLength=.45 linkHeight=.044 linkWidth=.066 tieRatio=.48 tieHeight=.034
+bent "*" plinthDepthLip=.044 plinthHeight=.035 plinthWidthLip=.046 capLip=.034
+# Direct bridge descriptors can select trussProfile=... for the running deck.
+# Decorative ways can select a named bridgeProfile or bent.
+profile runningTruss rim=.012 rise=.366 base=.019 chord=.035 diagonal=.029 rail=.008 railY=.064 tie=.033
+profile runningTruss posts=3 postStart=.15 postPitch=.3 postY=.042 postWidth=.006 postHeight=.052
+profile openTruss rise=.39 chordHeight=.046 chordWidth=.051 topHeight=.036 topWidth=.038 diagonal=.035 tie=.038 lattice=.019 handrail=cdc9c0 post=9c9896
+profile openTruss beamTint=c3c8c7 offset=.008 railY=.046 railHeight=.056 railWidth=.022 jointDepth=.092 jointHeight=.059 jointWidth=.046
+profile openTruss posts=5 postPitch=.18 postDepth=.008 postHeight=.059 postWidth=.028 floorBeamX=.43 floorBeamY=-.046 floorBeamDepth=.045 floorBeamHeight=.036
+profile shortArch rise=.365 risePerTile=.055 riseLimit=.825 base=.036 ribWidth=.031 hangerWidth=.009 chordHeight=.06 chordWidth=.052 searchWidth=4 searchLength=16
+profile shortArch beamTint=c3c8c7 offset=.008 segments=4 lodSegments=2 shortSegments=10 shortLodSegments=6 hangerY=.022 braceY=.021 braceWidth=.014
+profile shortArch barEvery=2 barStart=.36 barWidth=.025 barHeight=.025 tieStart=.34 tieWidth=.016 tieHeight=.018
+profile plateGirder depth=.102 concreteWidth=.123 steelWidth=.019 flangeWidth=.072 stiffeners=6
+profile plateGirder beamTint=c3c8c7 offset=-.046 centreY=-.092 bottom=-.139 top=-.049 flangeHeight=.014 slant=.08 slantOffset=.017 slantWidth=.013 ribDepth=.011 ribWidth=.057
+profile singleTower height=.93 depth=.075 width=.069 cable=848989 count=4
+profile singleTower offset=.008 base=-.045 tip=.085 pitch=.084 step=.187 anchorY=.013 reach=.48 wire=.008

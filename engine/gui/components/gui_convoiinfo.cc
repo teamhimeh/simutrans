@@ -7,6 +7,7 @@
  * Convoi info stats, like loading status bar
  */
 
+#include "../../../src/graphics3d/sim3d.h"
 #include "gui_convoiinfo.h"
 #include "../../simworld.h"
 #include "../../vehicle/simvehicle.h"
@@ -43,6 +44,11 @@ public:
 		// this should work with any vehicle size ...
 		scr_size s(0,0);
 		unsigned count = cnv.is_bound() ? cnv->get_vehicle_count() : 0;
+		if (count && sim3d::active()) {
+			s = scr_size(min(240u, 48u * count), 40);
+			if (display_images) sim3d::world_preview(cnv->front()->get_pos(), cnv->front(), p.x, p.y - s.h / 2, s.w, s.h);
+			return s;
+		}
 		for(unsigned i=0; i<count; i++) {
 			scr_coord_val x, y, w, h;
 			const image_id image = cnv->get_vehikel(i)->get_loaded_image();

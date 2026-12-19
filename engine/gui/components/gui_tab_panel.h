@@ -6,8 +6,10 @@
 #ifndef GUI_COMPONENTS_GUI_TAB_PANEL_H
 #define GUI_COMPONENTS_GUI_TAB_PANEL_H
 
+#include <stdio.h>
 
 #include "../../display/simimg.h"
+#include "../../tpl/vector_tpl.h"
 
 #include "../../descriptor/skin_desc.h"
 
@@ -49,6 +51,33 @@ public:
 	static scr_coord_val header_vsize;
 
 	gui_tab_panel_t();
+
+	const char *get_accessibility_role() const OVERRIDE { return "tabpanel"; }
+	void get_accessibility_children(vector_tpl<gui_component_t *> &children) const OVERRIDE
+	{
+		if (gui_component_t *shown = get_aktives_tab()) {
+			children.append(shown);
+		}
+	}
+	void add_accessibility_properties(accessibility_property_collector_t &collector) const OVERRIDE
+	{
+		collector.add("active_tab", get_active_tab_index());
+		collector.add("header_height", required_size.h);
+		// Local hit targets for visible tabs. Mirror infowin_event's overflow arrows.
+		const bool overflow = required_size.w > size.w || offset_tab > 0;
+		int x = D_H_SPACE + (overflow ? D_ARROW_LEFT_WIDTH : 0);
+		const int limit = size.w - (overflow ? D_ARROW_RIGHT_WIDTH : 0);
+		int i = 0;
+		for (const auto &entry : tabs) {
+			if (i >= offset_tab && x < limit) {
+				char key[32];
+				snprintf(key, sizeof(key), "tab_%d_x", i);
+				collector.add(key, x + min(int(entry.width), limit - x) / 2);
+				x += entry.width;
+			}
+			++i;
+		}
+	}
 
 	/**
 	 * Add new tab to tab bar

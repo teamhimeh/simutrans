@@ -70,6 +70,15 @@ private:
 public:
 	gui_combobox_t(gui_scrolled_list_t::item_compare_func cmp = 0);
 
+	const char *get_accessibility_role() const OVERRIDE { return "combobox"; }
+	void add_accessibility_properties(accessibility_property_collector_t &collector) const OVERRIDE
+	{
+		collector.add("choice_count", count_elements());
+		collector.add("selection", droplist.get_selection());
+		collector.add("previous_x", bt_prev.get_pos().x + bt_prev.get_size().w / 2);
+		collector.add("next_x", bt_next.get_pos().x + bt_next.get_size().w / 2);
+	}
+
 	bool infowin_event(event_t const*) OVERRIDE;
 
 	bool action_triggered(gui_action_creator_t*, value_t) OVERRIDE;

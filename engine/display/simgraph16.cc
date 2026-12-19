@@ -1,3 +1,4 @@
+#include "../../src/graphics3d/sim3d.h"
 /*
  * This file is part of the Simutrans project under the Artistic License.
  * (see LICENSE.txt)
@@ -349,6 +350,7 @@ struct imd {
 	sint16 base_h; // height
 
 	PIXVAL* base_data; // original image data
+	uint32 base_len;
 };
 
 // Flags for recoding
@@ -2201,6 +2203,7 @@ void register_image(image_t *image_in)
 
 	// since we do not recode them, we can work with the original data
 	image->base_data = image_in->data;
+	image->base_len = image_in->len;
 
 	// now find out, it contains player colors
 
@@ -2228,6 +2231,18 @@ void display_free_all_images_above( image_id above )
 	}
 }
 
+
+const uint16 *display_get_base_rle(image_id image, size_t &words)
+{
+	words = image < anz_images ? images[image].base_len : 0;
+	return words ? images[image].base_data : NULL;
+}
+
+uint16 display_get_player_ramps(int player)
+{
+	const int index = player >= 0 && player < MAX_PLAYER_COUNT ? player : 0;
+	return player_offsets[index][0] | (uint16(player_offsets[index][1]) << 8);
+}
 
 // query offsets
 void display_get_image_offset(image_id image, scr_coord_val *xoff, scr_coord_val *yoff, scr_coord_val *xw, scr_coord_val *yw)
@@ -3784,6 +3799,18 @@ void display_blend_wh_rgb(scr_coord_val xp, scr_coord_val yp, scr_coord_val w, s
 {
 	if(  clip_lr( &xp, &w, CR0.clip_rect.x, CR0.clip_rect.xx )  &&  clip_lr( &yp, &h, CR0.clip_rect.y, CR0.clip_rect.yy )  ) {
 		const PIXVAL alpha = (percent_blend*64)/100;
+
+		// The 3D world lives behind the software UI. Keep its transparency key
+		// intact when a save/load progress overlay dims the software framebuffer.
+		if (sim3d::active() && alpha > 0 && alpha < 64) {
+			for (scr_coord_val y=0; y<h; y++) {
+				PIXVAL *dest=textur+xp+(yp+y)*disp_width;
+				for (scr_coord_val x=0; x<w; x++)
+					if (dest[x]!=sim3d::transparent_pixel)
+						dest[x]=display_blend_colors(dest[x],colval,percent_blend);
+			}
+			return;
+		}
 
 		switch( alpha ) {
 			case 0: // nothing to do ...
@@ -5922,6 +5949,22 @@ static raw_image_t *capture_snapshot(const scr_rect &area)
 	clipped_area.clip(scr_rect(0, 0, disp_actual_width, disp_height));
 	if (clipped_area.w <= 0 || clipped_area.h <= 0) {
 		return NULL;
+	}
+
+	std::vector<unsigned char> rgb;
+	int physical_width=0,physical_height=0;
+	if (sim3d::capture(rgb,physical_width,physical_height)) {
+		// MCP and the in-game screenshot command both capture the composited
+		// GPU image. Convert the requested logical rectangle to Retina pixels.
+		const int x0 = clipped_area.x * physical_width / disp_actual_width;
+		const int y0 = clipped_area.y * physical_height / disp_height;
+		const int x1 = (clipped_area.x + clipped_area.w) * physical_width / disp_actual_width;
+		const int y1 = (clipped_area.y + clipped_area.h) * physical_height / disp_height;
+		raw_image_t *img = new raw_image_t(x1-x0, y1-y0, raw_image_t::FMT_RGB888);
+		for (int y=y0; y<y1; ++y) {
+			memcpy(img->access_pixel(0,y-y0), rgb.data() + (size_t(y)*physical_width+x0)*3, size_t(x1-x0)*3);
+		}
+		return img;
 	}
 
 	raw_image_t *img = new raw_image_t(clipped_area.w, clipped_area.h, raw_image_t::FMT_RGB888);

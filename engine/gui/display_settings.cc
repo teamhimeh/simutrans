@@ -54,6 +54,8 @@ enum {
 	IDBTN_CHANGE_FONT,
 	IDBTN_INFINITE_SCROLL,
 	IDBTN_RIBI_ARROW,
+	IDBTN_SHOW_RESERVATIONS,
+	IDBTN_SHOW_OWNER,
 	IDBTN_ONEWAY_RIBI_ONLY,
 	IDBTN_SHOW_LINE_COLOR,
 	IDBTN_SHOW_CONVOY_LOADINGLEVEL,
@@ -545,6 +547,14 @@ traffic_settings_t::traffic_settings_t()
 	buttons[ IDBTN_ALWAYS_ALLOW_CLOSED_DIAGONAL ].set_tooltip( translator::translate("Way and tunnel building tools allow closed diagonals by default.") );
 	buttons[ IDBTN_ALWAYS_ALLOW_CLOSED_DIAGONAL ].pressed = env_t::always_allow_closed_diagonal;
 	add_component( buttons + IDBTN_ALWAYS_ALLOW_CLOSED_DIAGONAL, 2 );
+
+	// Keep the extended controls when switching a 3D session to the 2D map.
+	if (!env_t::classic_2d) {
+		buttons[IDBTN_SHOW_RESERVATIONS].init(button_t::square_state, "show/hide block reservations");
+		add_component(buttons+IDBTN_SHOW_RESERVATIONS, 2);
+		buttons[IDBTN_SHOW_OWNER].init(button_t::square_state, "show/hide object owner");
+		add_component(buttons+IDBTN_SHOW_OWNER, 2);
+	}
 }
 
 bool traffic_settings_t::action_triggered( gui_action_creator_t *comp, value_t v )
@@ -801,6 +811,12 @@ color_gui_t::color_gui_t() :
 	set_min_windowsize( scr_size(max(D_DEFAULT_WIDTH, shortcut_settings.get_min_size().w + 2 * D_MARGIN_LEFT),get_min_windowsize().h+map_settings.get_size().h) );
 	scr_size initial = get_min_windowsize();
 	initial.h += map_settings.get_size().h;
+	if (!env_t::classic_2d) {
+		// Fit the extended traffic page where the screen permits.
+		const int available = display_get_height() - env_t::iconsize.h - 2 * D_TITLEBAR_HEIGHT;
+		const int desired = traffic_settings.get_min_size().h + D_TITLEBAR_HEIGHT + D_TAB_HEADER_HEIGHT + D_MARGIN_BOTTOM;
+		initial.h = max(initial.h, min(desired, available));
+	}
 	set_windowsize(initial);
 	resize( scr_coord( 0, 0 ) );
 }
@@ -972,6 +988,14 @@ bool color_gui_t::action_triggered( gui_action_creator_t *comp, value_t p)
 		strasse_t::show_masked_ribi ^= 1;
 		welt->set_dirty();
 		break;
+	case IDBTN_SHOW_RESERVATIONS:
+		strasse_t::show_reservations = schiene_t::show_reservations = !schiene_t::show_reservations;
+		welt->set_dirty();
+		break;
+	case IDBTN_SHOW_OWNER:
+		obj_t::show_owner = !obj_t::show_owner;
+		welt->set_dirty();
+		break;
 	case IDBTN_ONEWAY_RIBI_ONLY:
 		env_t::show_oneway_ribi_only ^= 1;
 		welt->set_dirty();
@@ -1033,9 +1057,11 @@ void color_gui_t::draw(scr_coord pos, scr_size size)
 	buttons[IDBTN_SHOW_ONLY_OWN_VEHICLE_STATES].pressed = env_t::show_only_own_vehicle_states;
 	buttons[IDBTN_SHOW_ONLY_OWN_VEHICLE_STATES].enable();
 	buttons[IDBTN_RIBI_ARROW].pressed = strasse_t::show_masked_ribi;
-	buttons[IDBTN_RIBI_ARROW].enable(skinverwaltung_t::ribi_arrow!=NULL);
+	buttons[IDBTN_RIBI_ARROW].enable(skinverwaltung_t::ribi_arrow!=NULL || sim3d::active());
+	buttons[IDBTN_SHOW_RESERVATIONS].pressed = schiene_t::show_reservations;
+	buttons[IDBTN_SHOW_OWNER].pressed = obj_t::show_owner;
 	buttons[IDBTN_ONEWAY_RIBI_ONLY].pressed = env_t::show_oneway_ribi_only;
-	buttons[IDBTN_ONEWAY_RIBI_ONLY].enable(skinverwaltung_t::ribi_arrow!=NULL);
+	buttons[IDBTN_ONEWAY_RIBI_ONLY].enable(skinverwaltung_t::ribi_arrow!=NULL || sim3d::active());
 	buttons[IDBTN_PROHIBIT_ONE_TILE_WAY].pressed = env_t::prohibit_one_tile_way;
 	buttons[IDBTN_ALWAYS_ALLOW_CLOSED_DIAGONAL].pressed = env_t::always_allow_closed_diagonal;
 

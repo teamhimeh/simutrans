@@ -1,0 +1,11 @@
+# Signs use local axes across/up/along the governed way. Rotations, track curvature,
+# driving side, signal aspects and crossing state follow the simulation.
+crossing "*" gateOffset=.234 gateSetback=.168 gateLength=.424 stripes=8 lampOn=ff3223 lampOff=5d2d29 board=257390 red=d13526 green=65d7a2
+roadsign "*" signWidth=1 signHeight=1 signLength=1 steel=858b88 black=252b2e white=edece2 yellow=e8b321
+
+# Contact, messenger and dropper wires, in tile coordinates. The height
+# adjustment is relative to the common wire-to-collector contact point.
+wayobject "*" wireWidth=.00088 wireTint=393939 wireLift=0 wireDetailDistance=12
+wayobject "*" rigidWidth=.006 rigidTint=836252 trolleyWidth=.001 trolleyTint=444a47 trolleyOffset=.0125
+wayobject "*" messengerRise=.019 messengerGap=.016 messengerWidth=.00076 messengerTint=4f504c wireSegments=4
+wayobject "*" dropperWidth=.00055 dropperTint=595a55 dropperPeriod=2

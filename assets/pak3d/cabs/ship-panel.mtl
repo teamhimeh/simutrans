@@ -1,0 +1,324 @@
+newmtl m1
+Kd 0.60000002 0.3764706 0.22745098
+Pr 0.38
+Pm 0
+s3d_surface cab-wood
+
+newmtl m2
+Kd 0.14117648 0.16078432 0.18039216
+Pr 0.54000002
+Pm 0
+s3d_surface cab-leather
+
+newmtl m3
+Kd 0.46666667 0.45882353 0.43921569
+Pr 0.92000002
+Pm 0
+s3d_surface cab-fabric
+
+newmtl m4
+Kd 0.090196081 0.10588235 0.1254902
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m5
+Kd 0.2 0.21960784 0.23921569
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m6
+Kd 0.20392157 0.23137255 0.25490198
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m7
+Kd 0.57647061 0.64313728 0.62352943
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m8
+Kd 0.95294118 0.60000002 0.21568628
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m9
+Kd 0.25882354 0.3019608 0.3137255
+Pr 0.28999999
+Pm 0.1
+s3d_surface cab-lacquer
+
+newmtl m10
+Kd 0.83137256 0.24705882 0.18431373
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m11
+Kd 0.062745102 0.074509807 0.090196081
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m12
+Kd 0.76078433 0.60784316 0.34901962
+Pr 0.31999999
+Pm 0.79000002
+s3d_surface cab-satin
+
+newmtl m13
+Kd 0.031372551 0.043137256 0.050980393
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m14
+Kd 0.1254902 0.16078432 0.18039216
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m15
+Kd 0.20392157 0.22745098 0.24705882
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m16
+Kd 0.14117648 0.16078432 0.18039216
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m17
+Kd 0.14117648 0.16078432 0.18039216
+Pr 0.85000002
+Pm 0
+s3d_surface plain
+
+newmtl m18
+Kd 0.14117648 0.16078432 0.18039216
+Pr 0.92000002
+Pm 0
+s3d_surface cab-fabric
+
+newmtl m19
+Kd 0.60000002 0.3764706 0.22745098
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m20
+Kd 0.32549021 0.71372551 0.5411765
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m21
+Kd 0.062745102 0.078431375 0.090196081
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m22
+Kd 0.21568628 0.23921569 0.25882354
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m23
+Kd 0.16392156 0.18180393 0.19670589
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m24
+Kd 0.50588238 0.53725493 0.51764709
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m25
+Kd 0.7764706 0.78039217 0.7019608
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m26
+Kd 0.16078432 0.18039216 0.19607843
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m27
+Kd 0.086274512 0.098039217 0.11372549
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m28
+Kd 0.74901962 0.7764706 0.78431374
+Pr 0.31999999
+Pm 0.79000002
+s3d_surface cab-satin
+
+newmtl m29
+Kd 0.59607846 0.33725491 0.1882353
+Pr 0.38
+Pm 0
+s3d_surface cab-wood
+
+newmtl m30
+Kd 0.28235295 0.2 0.13333334
+Pr 0.38
+Pm 0
+s3d_surface cab-wood
+
+newmtl m31
+Kd 0.68235296 0.70980394 0.72156864
+Pr 0.31999999
+Pm 0.79000002
+s3d_surface cab-satin
+
+newmtl m32
+Kd 0.65882355 0.25490198 0.1882353
+Pr 0.28999999
+Pm 0.1
+s3d_surface cab-lacquer
+
+newmtl m33
+Kd 0.16078432 0.18039216 0.19607843
+Pr 0.28999999
+Pm 0.1
+s3d_surface cab-lacquer
+
+newmtl m34
+Kd 0.070588239 0.090196081 0.10588235
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m35
+Kd 0.44313726 0.27450982 0.19215687
+Pr 0.38
+Pm 0
+s3d_surface cab-wood
+
+newmtl m36
+Kd 0.070588239 0.090196081 0.10588235
+Pr 0.54000002
+Pm 0
+s3d_surface cab-leather
+
+newmtl m37
+Kd 0.72549021 0.56470591 0.32549021
+Pr 0.31999999
+Pm 0.79000002
+s3d_surface cab-satin
+
+newmtl m38
+Kd 0.031372551 0.039215688 0.035294119
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m39
+Kd 0.1882353 0.21960784 0.23529412
+Pr 0.56
+Pm 0
+s3d_surface cab-vinyl
+
+newmtl m40
+Kd 0.074509807 0.098039217 0.10588235
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m41
+Kd 0.062745102 0.12156863 0.14117648
+Pr 0.18000001
+Pm 0
+s3d_surface cab-dial
+
+newmtl m42
+Kd 0.082352944 0.1254902 0.12941177
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m43
+Kd 0.51372552 0.64705884 0.6156863
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m44
+Kd 0.25490198 0.40392157 0.39215687
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m45
+Kd 0.84705883 0.30588236 0.16862746
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m46
+Kd 0.086274512 0.10196079 0.11372549
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m47
+Kd 0.47058824 0.52549022 0.54509807
+Pr 0.31999999
+Pm 0.79000002
+s3d_surface cab-satin
+
+newmtl m48
+Kd 0.062745102 0.10588235 0.1254902
+Pr 0.18000001
+Pm 0
+s3d_surface cab-dial
+
+newmtl m49
+Kd 0.51764709 0.60000002 0.61960787
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m50
+Kd 0.72156864 0.26666668 0.14509805
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m51
+Kd 0.078431375 0.10588235 0.11764706
+Pr 0.75
+Pm 0
+s3d_surface cab-seal
+
+newmtl m52
+Kd 0.027450981 0.074509807 0.086274512
+Pr 0.18000001
+Pm 0
+s3d_surface cab-dial
+
+newmtl m53
+Kd 0.36078432 0.71372551 0.71372551
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+
+newmtl m54
+Kd 0.14431374 0.28549021 0.28549021
+Pr 0.85000002
+Pm 0
+s3d_surface emissive
+

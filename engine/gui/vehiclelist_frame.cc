@@ -3,6 +3,7 @@
  * (see LICENSE.txt)
  */
 
+#include "../../src/graphics3d/sim3d.h"
 #include "gui_theme.h"
 #include "vehiclelist_frame.h"
 
@@ -125,7 +126,9 @@ void vehiclelist_stats_t::draw( scr_coord offset )
 	scr_coord_val x, y, w, h;
 	const image_id image = veh->get_image_id( ribi_t::dir_south, veh->get_freight_type() );
 	display_get_base_image_offset(image, &x, &y, &w, &h );
-	display_base_img(image, offset.x - x, offset.y - y, world()->get_active_player_nr(), false, true);
+	if (!sim3d::vehicle_preview(veh, offset.x, offset.y, img_width - D_H_SPACE, min(height, 64))) {
+		display_base_img(image, offset.x - x, offset.y - y, world()->get_active_player_nr(), false, true);
+	}
 
 	// first name
 	offset.x += img_width;

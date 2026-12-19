@@ -7,6 +7,7 @@
  * The depot window, where to buy convois
  */
 
+#include "../../src/graphics3d/sim3d.h"
 #include <algorithm>
 #include <stdio.h>
 #include <string.h>
@@ -373,7 +374,7 @@ public:
 			const uint cn = (uint)compact.size();
 			for (uint j = 0; j < cn; j++) {
 				const vehicle_desc_t *desc = compact[j];
-				if (desc->get_base_image() != IMG_EMPTY) {
+				if (!sim3d::vehicle_preview(desc, xpos + 2, y + LINESPACE + 2, cell_w - 4, cell_h - 8) && desc->get_base_image() != IMG_EMPTY) {
 					scr_coord_val ix, iy, iw, ih;
 					display_get_base_image_offset(desc->get_base_image(), &ix, &iy, &iw, &ih);
 					display_base_img(desc->get_base_image(), xpos - ix + 2, y + LINESPACE - iy + (cell_h - ih) - 6, player_nr, false, true);
@@ -1320,6 +1321,18 @@ void depot_frame_t::add_to_vehicle_list(const vehicle_desc_t *info, bool is_seco
 	}
 
 	gui_image_list_t::image_data_t* img_data = new gui_image_list_t::image_data_t(info->get_name(), get_vehicle_list_image(info));
+	// Honour explicit cargo/empty/unpowered pak images which can differ from
+	// the standard body. Standard and reverse views rotate the same 3D mesh.
+	const int mode = depot->selected_filter - image_filter_index;
+	if (depot->selected_filter >= VEHICLE_FILTER_GOODS_OFFSET && mode != IMG_FILTER_REVERSE) {
+		img_data->preview_bearing = -1;
+	}
+	else {
+		for (int i = 0; i < VEHICLE_DIR_COUNT; ++i) {
+			if (vehicle_dir_values[i] == vehicle_list_dir)
+				img_data->preview_bearing = (i + (mode == IMG_FILTER_REVERSE ? 4 : 0)) % 8;
+		}
+	}
 
 	if(  is_secondary  ) {
 		// Route to tram (secondary waytype) tabs

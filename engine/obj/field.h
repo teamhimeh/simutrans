@@ -38,6 +38,7 @@ public:
 
 	void cleanup(player_t *player) OVERRIDE;
 
+	const field_class_desc_t* get_desc() const { return desc; }
 	fabrik_t* get_factory() const { return fab; }
 };
 

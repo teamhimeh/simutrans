@@ -47,6 +47,7 @@
 #include "../display/scr_coord.h"
 #include "../display/simgraph.h"
 #include "../display/viewport.h"
+#include "../../src/graphics3d/sim3d.h"
 #include "../utils/simrandom.h"
 #include "../player/simplay.h"
 
@@ -1503,11 +1504,9 @@ bool minimap_t::infowin_event(const event_t *ev)
 
 	// recenter
 	if(IS_LEFTCLICK(ev) || IS_LEFTDRAG(ev)) {
-		world->get_viewport()->set_follow_convoi( convoihandle_t() );
-
 		const sint8 min_hgt = world->is_within_grid_limits(k) ? world->min_hgt(k) : 0;
 
-		world->get_viewport()->change_world_position(koord3d(k,min_hgt));
+		world->get_viewport()->recenter_from_minimap(koord3d(k,min_hgt), IS_LEFTDRAG(ev));
 		return true;
 	}
 
@@ -2193,7 +2192,9 @@ void minimap_t::draw(scr_coord pos)
 
 	for(int i=0; i<4; i++) {
 		sint32 dummy1, dummy2;
-		if (grund_t *gr = world->get_viewport()->get_ground_on_screen_coordinate( test[i], dummy1, dummy2 ) ) {
+		grund_t *gr = sim3d::active() ? sim3d::minimap_ground(test[i].x, test[i].y) :
+			world->get_viewport()->get_ground_on_screen_coordinate(test[i], dummy1, dummy2);
+		if (gr) {
 			view[i] = gr->get_pos().get_2d();
 		}
 	}

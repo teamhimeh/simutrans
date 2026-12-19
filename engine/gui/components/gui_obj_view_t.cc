@@ -3,6 +3,7 @@
  * (see LICENSE.txt)
  */
 
+#include "../../../src/graphics3d/sim3d.h"
 #include "gui_obj_view_t.h"
 #include "../../vehicle/simvehicle.h"
 
@@ -17,6 +18,7 @@ obj_view_t::obj_view_t(obj_t const* d, scr_size const size) :
 
 void obj_view_t::set_size(scr_size size)
 {
+	if (sim3d::active()) size = scr_size(max(size.w, 128), max(size.h, 96));
 	sint16 max_dy_off = 5;
 	if(  obj  ) {
 		air_vehicle_t const* const plane = obj_cast<air_vehicle_t>(obj);

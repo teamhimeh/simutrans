@@ -770,3 +770,6 @@ chat_transparency = 75
 
 # Here you can add a message about your server (It will read this file on each joining anew)
 #server_motd_filename =
+
+# Simutrans 3D: keep all user state inside this game directory.
+singleuser_install = 1

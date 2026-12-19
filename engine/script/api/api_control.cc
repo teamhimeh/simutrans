@@ -31,6 +31,13 @@ namespace script_api {
 		return t.is_selected();
 	}
 
+	bool resume_game()
+	{
+		tool_pause_t t;
+		if (t.is_selected()) t.init(NULL);
+		return !t.is_selected();
+	}
+
 	// Sets the game speed multiplier (1 = normal, 5 = 5x speed).
 	// Internally the time_multiplier is speed*16.
 	void_t set_game_speed(sint32 speed)
@@ -91,6 +98,8 @@ void export_control(HSQUIRRELVM vm)
 	 * @returns true when successful.
 	 */
 	STATIC register_method(vm, &pause_game, "pause", false, true);
+	/// Resume only when paused; useful for repeatable MCP integration checks.
+	STATIC register_method(vm, &resume_game, "unpause", false, true);
 	/**
 	 * Checks whether game is paused.
 	 * Note that scripts only run for unpaused games.

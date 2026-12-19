@@ -1,0 +1,7 @@
+OSTYPE = mac
+CC = clang
+CXX = clang++
+PNG_CONFIG =
+CXXFLAGS += -std=c++17 -O2 -I../../build/deps/include
+LDFLAGS += -L../../build/deps/lib
+MAKEOBJ_PROGDIR = ../../build

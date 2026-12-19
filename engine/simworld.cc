@@ -4,6 +4,7 @@
  */
 
 #include <algorithm>
+#include "../src/graphics3d/sim3d.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -395,6 +396,7 @@ void karte_t::cleanup_karte( int xoff, int yoff )
 
 void karte_t::destroy()
 {
+	sim3d::WorldChange world_change;
 	is_sound = false; // karte_t::play_sound_area_clipped needs valid zeiger (pointer/drawer)
 	destroying = true;
 	DBG_MESSAGE("karte_t::destroy()", "destroying world");
@@ -1212,6 +1214,7 @@ sint8 *humidity;
 
 void karte_t::init(settings_t* const sets, sint8 const* const h_field)
 {
+	sim3d::WorldChange world_change;
 	humidity = NULL;
 
 	step_year_count=0;
@@ -1800,6 +1803,7 @@ void karte_t::distribute_trees_region( sint16 xtop, sint16 ytop, sint16 xbottom,
 
 void karte_t::enlarge_map(settings_t const* sets, sint8 const* const h_field)
 {
+	sim3d::WorldChange world_change;
 	sint16 new_size_x = sets->get_size_x();
 	sint16 new_size_y = sets->get_size_y();
 
@@ -5578,6 +5582,7 @@ void karte_t::plans_finish_rd( sint16 x_min, sint16 x_max, sint16 y_min, sint16 
 
 void karte_t::load(loadsave_t *file)
 {
+	sim3d::WorldChange world_change;
 	intr_disable();
 	dbg->message("karte_t::load()", "Prepare for loading" );
 
@@ -8467,4 +8472,3 @@ void karte_t::step_schedule_route()
 	}
 	set_dirty();
 }
-

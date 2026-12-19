@@ -33,6 +33,7 @@ public:
 		const char *text;  ///< can be NULL, used to store external data
 		image_id   image;  ///< the image
 		sint16     count;  ///< display this number as overlay
+		sint8 preview_bearing = 0; ///< clockwise eighth-turns, negative selects a native pak image
 		PIXVAL     lcolor; ///< color of left half of color bar, use EMPTY_IMAGE_BAR to display no bar
 		PIXVAL     rcolor; ///< color of right half of color bar, use EMPTY_IMAGE_BAR to display no bar
 

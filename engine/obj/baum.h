@@ -114,6 +114,12 @@ public:
 
 	/// @returns age of the tree in months, between 0 and 4095
 	uint16 get_age() const;
+	// Invert calc_off's isometric screen offsets in 1/32 tile units.
+	koord get_tile_offset() const {
+		const int sum = get_xoff() + 32;
+		const int diff = 2 * (get_yoff() + zoff);
+		return koord((sum+diff)/2, (sum-diff)/2);
+	}
 
 public:
 	void *operator new(size_t s);

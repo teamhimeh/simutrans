@@ -5,6 +5,7 @@
 /Release
 /build
 /config.*
+!/config.windows
 /makeobj/makeobj
 /makeobj/makeobj.exe
 *sim

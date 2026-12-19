@@ -188,6 +188,7 @@ public:
 	void set_tile( const building_tile_desc_t *t, bool start_with_construction );
 
 	const building_tile_desc_t *get_tile() const { return tile; }
+	uint8 get_season() const { return season; }
 
 	/// second platform of a stop on a closed diagonal tile, NULL otherwise
 	const building_tile_desc_t *get_tile2() const { return tile2; }

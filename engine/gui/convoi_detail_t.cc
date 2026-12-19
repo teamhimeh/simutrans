@@ -50,7 +50,9 @@ public:
 		set_alignment(ALIGN_TOP | ALIGN_LEFT);
 
 		// image
-		new_component<gui_image_t>(v->get_loaded_image(), v->get_owner()->get_player_nr())->enable_offset_removal(true);
+		gui_image_t *image = new_component<gui_image_t>(v->get_loaded_image(), v->get_owner()->get_player_nr());
+		image->enable_offset_removal(true);
+		if (!env_t::classic_2d) image->set_vehicle_preview(v->get_desc());
 		add_table(1,0);
 		{
 			// name

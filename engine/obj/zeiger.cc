@@ -12,6 +12,8 @@
 #include "../simhalt.h"
 #include "../boden/grund.h"
 #include "../dataobj/environment.h"
+#include "../descriptor/skin_desc.h"
+#include "../simskin.h"
 #include "zeiger.h"
 #include "../boden/wege/strasse.h"
 
@@ -100,6 +102,16 @@ void zeiger_t::set_foreground_image( image_id b )
 	mark_image_dirty( foreground_image, 0 );
 	mark_image_dirty( b, 0 );
 	foreground_image = b;
+}
+
+
+void zeiger_t::set_preview_road_ribi(ribi_t::ribi dirs)
+{
+	// Keep the tool's actual exit mask for 3D, independent of the 2D pak.
+	preview_road_ribi = dirs;
+	if(  skinverwaltung_t::ribi_arrow  ) {
+		set_foreground_image(skinverwaltung_t::ribi_arrow->get_image_id(dirs));
+	}
 }
 
 

@@ -61,6 +61,7 @@ private:
 	gui_chart_t chart;
 	button_t button;
 	button_t follow_button;
+	button_t first_person_button;
 	button_t go_home_button;
 	button_t no_load_button;
 	button_t set_recovery_button;

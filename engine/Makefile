@@ -471,6 +471,7 @@ SOURCES += gui/onewaysign_info.cc
 SOURCES += gui/obj_info.cc
 SOURCES += gui/optionen.cc
 SOURCES += gui/overtaking_mode.cc
+SOURCES += gui/pak_startup.cc
 SOURCES += gui/pakselector.cc
 SOURCES += gui/pakinstaller.cc
 SOURCES += gui/password_frame.cc
@@ -754,7 +755,8 @@ ifeq ($(BACKEND),sdl2)
 endif
 
 ifeq ($(BACKEND),sdl3)
-  SOURCES += sys/simsys_s3.cc
+  CFLAGS += -DSIMUTRANS_SDL3
+  SOURCES += sys/simsys_s3.cc sys/pak_startup.cc
   SOURCES += sound/sdl3_sound.cc
   ifneq ($(shell expr $(USE_FLUIDSYNTH_MIDI) \>= 1), 1)
     ifeq ($(OSTYPE),mac)

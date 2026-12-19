@@ -41,6 +41,7 @@ bool env_t::straight_way_without_control = false;
 bool env_t::prohibit_one_tile_way = true;
 bool env_t::always_allow_closed_diagonal = false;
 bool env_t::networkmode = false;
+bool env_t::classic_2d = false;
 bool env_t::pak_viewer = false;
 bool env_t::restore_UI = false;
 extern uint16 network_server_port;

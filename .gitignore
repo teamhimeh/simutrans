@@ -1,0 +1,17 @@
+build/
+artifacts/
+engine/build/
+engine/simutrans/save/
+engine/simutrans/*.log
+engine/simutrans/settings.xml
+engine/simutrans/default.sve
+engine/simutrans/simuconf.tab
+engine/simutrans/screenshots/
+.DS_Store
+
+__pycache__/
+engine/simutrans/temp-load.sve
+engine/simutrans/autosave*.sve
+engine/simutrans/screenshot/
+
+dist/

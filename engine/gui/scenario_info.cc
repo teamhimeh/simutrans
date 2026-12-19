@@ -8,6 +8,7 @@
 #include "../simtool.h"
 #include "../display/viewport.h"
 #include "../obj/zeiger.h"
+#include "../dataobj/environment.h"
 #include "../dataobj/scenario.h"
 #include "../dataobj/translator.h"
 #include "../utils/simstring.h"
@@ -48,6 +49,12 @@ scenario_info_t::scenario_info_t() :
 	add_component(&tabs);
 	tabs.add_listener(this);
 
+	if (!env_t::classic_2d) {
+		load_scenario.init(button_t::roundbox | button_t::flexible, "Load scenario");
+		load_scenario.add_listener(this);
+		add_component(&load_scenario);
+	}
+
 	// fetch texts
 	update_scenario_texts(true);
 	// fetch possible error message
@@ -69,7 +76,8 @@ scenario_info_t::scenario_info_t() :
 
 	set_resizemode(diagonal_resize);
 	reset_min_windowsize();
-	set_windowsize(scr_size(500, D_TITLEBAR_HEIGHT + D_TAB_HEADER_HEIGHT+300));
+	const int extra_height = env_t::classic_2d ? 0 : D_V_SPACE + D_BUTTON_HEIGHT;
+	set_windowsize(scr_size(500, D_TITLEBAR_HEIGHT + D_TAB_HEADER_HEIGHT + 300 + extra_height));
 }
 
 
@@ -79,7 +87,8 @@ scenario_info_t::scenario_info_t() :
 void scenario_info_t::update_scenario_texts(bool init)
 {
 	scenario_t *scen = welt->get_scenario();
-	scr_size border_size = get_client_windowsize() - info.get_pos() - scr_size(D_MARGIN_RIGHT + D_SCROLLBAR_WIDTH, D_MARGIN_BOTTOM + D_SCROLLBAR_HEIGHT);
+	const scr_size body = env_t::classic_2d ? get_client_windowsize() : tabs.get_size();
+	scr_size border_size = body - info.get_pos() - scr_size(D_MARGIN_RIGHT + D_SCROLLBAR_WIDTH, D_MARGIN_BOTTOM + D_SCROLLBAR_HEIGHT);
 	if (init) {
 		scen->update_scenario_texts();
 	}
@@ -99,6 +108,10 @@ void scenario_info_t::draw(scr_coord pos, scr_size size)
 
 bool scenario_info_t::action_triggered( gui_action_creator_t *comp, value_t v)
 {
+	if (comp == &load_scenario) {
+		welt->set_tool(tool_t::dialog_tool[DIALOG_SCENARIO], welt->get_active_player());
+		return true;
+	}
 	if (  comp == &tabs  ) {
 		set_dirty();
 	}

@@ -173,6 +173,7 @@ target_sources(simutrans PRIVATE
 		gui/money_frame.cc
 		gui/obj_info.cc
 		gui/optionen.cc
+		gui/pak_startup.cc
 		gui/pakselector.cc
 		gui/pakinstaller.cc
 		gui/password_frame.cc

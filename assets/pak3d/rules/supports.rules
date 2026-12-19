@@ -1,0 +1,62 @@
+# Fixtures with no usable sprite can use a shared shape or a pak-specific
+# one. A matching OBJ model takes priority. allowModel also permits a
+# fallback OBJ by category when loading a sprite-only pak with some models.
+support "@streetlight" shape=streetLamp allowModel=1
+support "@catenary" shape=wireMast allowModel=1
+support "@power" shape=powerPole allowModel=1
+support "@tunnel" shape=tunnelPortal allowModel=1
+support "@street-furniture" allowModel=1
+support "@signal" allowModel=1
+# The anchors follow the chosen shape. Dimensions and light positions may
+# also be changed for one descriptor, e.g. support "@power:Grid" wireY=.6.
+support "@streetlight" lightX=.165 lightY=.358 lightZ=0 corner=.235 setback=.279
+support "@power" wireY=.53 wirePitch=.11 sag=.04 wireWidth=.003 wireColor=596d75
+support "@tunnel" offset=.30 scaleY=.62
+support "@signal" lampX=.105 lampY=.237 lampZ=.011 lampWidth=.012 lampHeight=.016 lampDepth=.004 green=65cf83 red=f0715f amber=f6cf69
+
+# Parts are boxes with local centres x/y/z (default 0), full sizes sx/sy/sz
+# in tiles, RGB colour and OBJ surface kind. mirrorX adds the opposite box.
+# anchor=wire measures y from contact-wire height. Up to 256 parts per shape.
+# Example override for one pak way-object ID:
+# support "@catenary:My-Wire" shape=woodPole
+# shape woodPole parts=mast
+# part woodPole.mast x=.20 y=.15 sx=.014 sy=.30 sz=.014 material=bark color=854422
+
+shape streetLamp parts=mast,foot,arm,shade,bulb
+part streetLamp.* material=metal color=566269
+part streetLamp.mast x=.22 y=.20 sx=.006 sy=.342 sz=.006
+part streetLamp.foot x=.22 y=.061 sx=.013 sy=.058 sz=.013
+part streetLamp.arm x=.196 y=.369 sx=.056 sy=.006 sz=.006
+part streetLamp.shade x=.165 y=.366 sx=.042 sy=.01 sz=.018
+part streetLamp.bulb x=.165 y=.359 sx=.035 sy=.004 sz=.015 color=ffe7b5 material=emissive
+
+shape wireMast parts=mast,arm,clip
+part wireMast.* material=metal color=566269
+part wireMast.mast x=.18 y=.136 sx=.009 sy=.272 sz=.009
+part wireMast.arm anchor=wire x=.079 y=.021 sx=.21 sy=.006 sz=.007
+part wireMast.clip anchor=wire y=.01 sx=.005 sy=.021 sz=.005 color=96978d
+
+shape powerPole parts=mast,arm,insulator
+part powerPole.mast y=.279 sx=.023 sy=.558 sz=.023 color=96978d material=metal
+part powerPole.arm y=.518 sx=.25 sy=.012 sz=.012 color=566269 material=metal
+part powerPole.insulator mirrorX=1 x=-.11 y=.53 sx=.009 sy=.018 sz=.009 color=96978d
+
+shape tunnelPortal parts=post,lintel
+part tunnelPortal.* color=96978d material=concrete
+part tunnelPortal.post mirrorX=1 x=-.29 y=.29 sx=.085 sy=.58 sz=.09
+part tunnelPortal.lintel y=.59 sx=.68 sy=.084 sz=.12
+
+# Last-resort models for full OBJ sets without a matching category or image.
+fallback building partsShape=buildingBox tint=dbd2bd alternateTint=c7c3b9
+shape buildingBox parts=body
+part buildingBox.body scaleY=1 y=.45 sx=.72 sy=.9 sz=.72
+fallback vehicle partsShape=vehicleBox minLength=.5
+shape vehicleBox parts=body
+part vehicleBox.body scaleZ=1 y=.2 sx=.3 sy=.4 sz=1 color=cedad9
+fallback field partsShape=crops
+shape crops parts=base,row
+part crops.base y=.025 sx=.92 sy=.05 sz=.92 color=bab46e
+part crops.row x=-.32 dx=.16 count=5 y=.08 sx=.04 sy=.08 sz=.9 color=667844
+fallback preview partsShape=previewBase water=4f9baa land=91ac76
+shape previewBase parts=base
+part previewBase.base y=-.06 scaleX=1 scaleZ=1 sx=1 sy=.12 sz=1 color=97958c material=concrete

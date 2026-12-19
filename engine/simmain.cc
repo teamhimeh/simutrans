@@ -24,6 +24,7 @@
 #include "simworld.h"
 #include "simware.h"
 #include "display/simview.h"
+#include "../src/graphics3d/sim3d.h"
 #include "gui/simwin.h"
 #include "gui/gui_theme.h"
 #include "gui/messagebox.h"
@@ -400,6 +401,11 @@ void print_help()
 		"                      1=640x480, 2=800x600, 3=1024x768, 4=1280x1024\n"
 		" -scenario NAME      Load scenario NAME\n"
 		" -screensize WxH     set screensize to width W and height H\n"
+		" -classic-2d         original 2D display and full simulation, no 3D models\n"
+		" -pak-sprites        reconstruct 3D objects from the selected 2D pakset\n"
+		" -pak-viewer         local 3D traffic only, no passenger/cargo flow or saving\n"
+		" -pak-models DIR     prefer matching OBJ models in DIR with -pak-sprites\n"
+		" -pak-images-only    initially ignore all models with -pak-sprites\n"
 		" -mcp-port PORT      start MCP (Model Context Protocol) server on PORT\n"
 		" -server [PORT]      starts program as server (for network game)\n"
 		"                     without port specified uses 13353\n"
@@ -570,6 +576,16 @@ int simu_main(int argc, char** argv)
 
 	args_t args(argc, argv);
 	env_t::init();
+	env_t::classic_2d = args.has_arg("-classic-2d");
+	env_t::pak_viewer = args.has_arg("-pak-viewer");
+	if (env_t::classic_2d && (env_t::pak_viewer || args.has_arg("-pak-sprites") ||
+			args.has_arg("-pak-models") || args.has_arg("-pak-images-only"))) {
+		fputs("-classic-2d cannot be combined with 3D modes or models.\n", stderr);
+		return EXIT_FAILURE;
+	}
+	if (!env_t::classic_2d) {
+		sim3d::configure_pak(args.gimme_arg("-pak-models", 1), !args.has_arg("-pak-images-only"));
+	}
 
 	// you really want help with this?
 	if (args.has_arg("-h") ||
@@ -580,51 +596,18 @@ int simu_main(int argc, char** argv)
 		return EXIT_SUCCESS;
 	}
 
-#ifdef __BEOS__
-	if (1) // since BeOS only supports relative paths ...
-#else
-	// 3 possibilities:
-	//  * -set_workdir : Use the specified directory as data dir
-	//  * -use_workdir : Use the current directory as data dir
-	//  * otherwise    : Use the directory where the executable is located
-	if( const char *p = args.gimme_arg( "-set_workdir", 1 ) ) {
-		if(  dr_chdir( p )  ) {
-			cbuffer_t errmsg;
-			errmsg.printf("Path not found for -set_workdir \"%s\"",  p);
-			dr_fatal_notify(errmsg);
-			return EXIT_FAILURE;
-		}
-		else {
-			tstrncpy( env_t::data_dir, p, lengthof( env_t::data_dir ) );
-			if( env_t::data_dir[strlen( p )-1]!=PATH_SEPARATOR[0] ) {
-				strcat( env_t::data_dir, PATH_SEPARATOR );
-			}
-		}
-	}
-	else if (args.has_arg("-use_workdir"))
-#endif
-	{
-		// save the current directories
-		dr_getcwd(env_t::data_dir, lengthof(env_t::data_dir));
-		strcat( env_t::data_dir, PATH_SEPARATOR );
-	}
-	else {
-		strcpy( env_t::data_dir, argv[0] );
-		*(strrchr( env_t::data_dir, PATH_SEPARATOR[0] )+1) = 0;
 
-#ifdef __APPLE__
-		// Detect if the binary is started inside an application bundle
-		// Change working dir to bundle dir if that is the case or the game will search for the files inside the bundle
-		if (!strcmp((env_t::data_dir + (strlen(env_t::data_dir) - 20 )), ".app/Contents/MacOS/"))
-		{
-			env_t::data_dir[strlen(env_t::data_dir) - 20] = 0;
-			while (env_t::data_dir[strlen(env_t::data_dir) - 1] != '/') {
-				env_t::data_dir[strlen(env_t::data_dir) - 1] = 0;
-			}
-		}
-#endif
-
-		dr_chdir( env_t::data_dir );
+	// Resolve resources before probes change the working directory. This also
+	// supports a .app launched by Finder or by a relative executable path.
+	const char *workdir = args.gimme_arg("-set_workdir", 1);
+	char requested_cwd[PATH_MAX];
+	if (!workdir && args.has_arg("-use_workdir")) {
+		dr_getcwd(requested_cwd, lengthof(requested_cwd));
+		workdir = requested_cwd;
+	}
+	if (!dr_set_basedir(workdir, argv[0])) {
+		dr_fatal_notify("Simutrans 3D resources not found (config/simuconf.tab). Please rebuild the application.");
+		return EXIT_FAILURE;
 	}
 
 	// only the specified pak conf should override this!
@@ -662,21 +645,17 @@ int simu_main(int argc, char** argv)
 		}
 	}
 
-	if( !check_and_set_dir( args.gimme_arg( "-set_userdir", 1 ), "-set_userdir", env_t::data_dir ) ) {
-		if( !check_and_set_dir( getenv( "SIMUTRANS_USERDIR" ), "SIMUTRANS_USERDIR", env_t::data_dir ) ) {
-			if( multiuser ) {
-				strcpy( env_t::data_dir, env_t::data_dir );
-			}
-		}
+	static char explicit_user_dir[PATH_MAX];
+	const bool user_override =
+		check_and_set_dir(args.gimme_arg("-set_userdir", 1), "-set_userdir", explicit_user_dir) ||
+		check_and_set_dir(getenv("SIMUTRANS_USERDIR"), "SIMUTRANS_USERDIR", explicit_user_dir);
+	if (user_override) {
+		env_t::user_dir = explicit_user_dir;
 	}
-
-
-	// init dirs now
-	if(multiuser) {
+	else if (multiuser) {
 		env_t::user_dir = dr_query_homedir();
 	}
 	else {
-		// save in data directory
 		env_t::user_dir = env_t::data_dir;
 	}
 
@@ -1262,9 +1241,7 @@ int simu_main(int argc, char** argv)
 	setsimrand(dr_time(), dr_time());
 	clear_random_mode( 7 );	// allow all
 	
-	// send launch log (OTRP)
-	otrp_log_sender_t log_sender;
-	log_sender.send_launch_log();
+	// This independently named fork does not submit OTRP launch telemetry.
 	
 	// THLeaderH: show overlaid_warning only when requested.
 	bool show_overlaid_warning = false;
@@ -1835,8 +1812,6 @@ int simu_main(int argc, char** argv)
 	}
 
 	intr_disable();
-
-	log_sender.save_statistics();
 
 	// A traffic preview shares a profile with playable modes. Never persist
 	// the viewer's autosave interval, display defaults or window layout.

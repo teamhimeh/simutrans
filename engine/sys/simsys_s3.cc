@@ -37,6 +37,7 @@
  */
 
 #include <SDL3/SDL.h>
+#include "../../src/graphics3d/sim3d.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -124,6 +125,7 @@ static SDL_Window   *window    = NULL;
 static SDL_Renderer *renderer  = NULL;
 static SDL_Texture  *screen_tx = NULL;
 static bool          refresh_texture = false;
+static bool          initialized_3d = false;
 
 /* The framebuffer is ours: contiguous, and its pitch in pixels is fb_pitch. */
 static PIXVAL *framebuffer = NULL;
@@ -223,6 +225,14 @@ static float pixel_density()
 // window coords <-> back buffer pixels
 #define WINDOW_TO_PIXEL(v) ((int)((v) * pixel_density()))
 #define PIXEL_TO_WINDOW(v) ((float)(v) / pixel_density())
+
+
+void dr_set_startup_title()
+{
+	SDL_SetWindowTitle(window, "Simutrans Pak 3D");
+	SDL_SetWindowMinimumSize(window, (int)PIXEL_TO_WINDOW(TEX_TO_SCREEN_X(640)),
+	                         (int)PIXEL_TO_WINDOW(TEX_TO_SCREEN_Y(400)));
+}
 
 
 /* Everything display-dependent has to come from the display the window is
@@ -410,6 +420,7 @@ sint16 dr_get_screen_scale()
  */
 static void save_settings_silently()
 {
+	if(  env_t::pak_viewer  ) return;
 	dr_chdir( env_t::user_dir );
 
 	loadsave_t settings_file;
@@ -641,6 +652,11 @@ static void internal_destroy_texture()
 
 static bool internal_create_surfaces(int tex_width, int tex_height)
 {
+	if(  !env_t::classic_2d  ) {
+		if(  !initialized_3d  ) initialized_3d = sim3d::init(window);
+		return initialized_3d;
+	}
+
 	// Classic Simutrans presents simgraph16's RGB565 framebuffer directly.
 	// The renderer lives for the window's lifetime, the texture until resize.
 	if(  !renderer  ) {
@@ -682,11 +698,19 @@ int dr_os_open(int screen_width, int screen_height, sint16 fs)
 	 * up 2.6 times too large and soft. simsys_s2 asks for the same thing. */
 	SDL_WindowFlags flags = fullscreen ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_RESIZABLE;
 	flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+	if(  !env_t::classic_2d  ) {
+		flags |= SDL_WINDOW_OPENGL;
+		sim3d::configure_window();
+	}
 #ifdef __ANDROID__
 	// needed for landscape apparently
 	flags |= SDL_WINDOW_RESIZABLE;
 #endif
 
+	const char *title = env_t::classic_2d ? "Simutrans" : "Simutrans 3D";
+	if (env_t::pak_viewer) {
+		title = "Simutrans Pak 3D — 3D Viewer（保存なし）";
+	}
 #ifdef _WIN32
 	// Windows window coordinates count physical pixels. Keep the requested
 	// logical playing area at high DPI and leave room for the title and taskbar.
@@ -700,7 +724,7 @@ int dr_os_open(int screen_width, int screen_height, sint16 fs)
 		}
 	}
 #endif
-	window = SDL_CreateWindow( SIM_TITLE, screen_width, screen_height, flags );
+	window = SDL_CreateWindow( title, screen_width, screen_height, flags );
 	if(  window == NULL  ) {
 		dbg->error( "dr_os_open(SDL3)", "Could not open the window: %s", SDL_GetError() );
 		return 0;
@@ -762,6 +786,10 @@ int dr_os_open(int screen_width, int screen_height, sint16 fs)
 // shut down SDL
 void dr_os_close()
 {
+	if(  initialized_3d  ) {
+		sim3d::shutdown();
+		initialized_3d = false;
+	}
 	/* The destruction order matters and it is this one:
 	 *   1 stop text input  - it is attached to the window, so it goes first
 	 *   2 destroy texture  - a texture belongs to a renderer
@@ -867,7 +895,10 @@ void dr_flush()
 {
 	display_flush_buffer();
 	if(  !framebuffer  ) return;
-	if(  screen_tx  ) {
+	if(  initialized_3d  ) {
+		sim3d::present(framebuffer, display_get_width(), display_get_height(), fb_pitch);
+	}
+	else if(  screen_tx  ) {
 		if(  refresh_texture  ||  !use_dirty_tiles  ) {
 			refresh_texture = !SDL_UpdateTexture( screen_tx, NULL, framebuffer, fb_pitch * int(sizeof(PIXVAL)) );
 		}
@@ -1044,8 +1075,34 @@ void show_pointer(int yesno)
 }
 
 
+// Let camera keys bypass Windows IME composition and the macOS accent menu.
+// Switch input mode before SDL pumps native keys.
+// Keep the IME alive across polls for as long as a field owns the keyboard.
+static bool sync_camera_text_input()
+{
+#if defined(__APPLE__) || defined(_WIN32)
+	if(  initialized_3d  &&  window  ) {
+		const bool editing = sim3d::editing_text();
+		const bool camera = sim3d::active() && !editing;
+		const bool want_text = editing || (!camera && !env_t::hide_keyboard);
+		if(  want_text != SDL_TextInputActive( window )  ) {
+			if(  want_text  ) {
+				SDL_StartTextInput( window );
+			}
+			else {
+				SDL_StopTextInput( window );
+			}
+		}
+		return camera;
+	}
+#endif
+	return false;
+}
+
+
 void ex_ord_update_mx_my()
 {
+	sync_camera_text_input();
 	SDL_PumpEvents();
 }
 
@@ -1146,6 +1203,11 @@ static void internal_GetEvents()
 		return;
 	}
 
+	const bool camera_keys = sync_camera_text_input();
+	if(  camera_keys  ) {
+		composition_is_underway = false;
+		ignore_previous_number = false;
+	}
 	SDL_Event event;
 	// SDL2->SDL3: SDL_PollEvent returns bool instead of int. Zero still means
 	// "no event", so the test itself is unchanged in meaning.
@@ -1153,6 +1215,12 @@ static void internal_GetEvents()
 		return;
 	}
 
+	if (initialized_3d && sim3d::event(event)) return;
+	if(  camera_keys  &&  (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_TEXT_EDITING)  ) {
+		// A previous pump may still have events from the field that just lost focus.
+		sys_event.type = SIM_IGNORE_EVENT;
+		return;
+	}
 	DBG_DEBUG("SDL_EVENT", "0x%X", event.type);
 
 	switch(  event.type  ) {
@@ -1555,6 +1623,12 @@ static void internal_GetEvents()
 					 * SDL2, so the range test is unchanged. */
 					if(  (sys_event.key_mod & SIM_MOD_CTRL)  &&  SDLK_A <= sym  &&  sym <= SDLK_Z  ) {
 						code = sym & 31;
+					}
+					else if(  camera_keys  ) {
+						// Game shortcuts such as pause, zoom and shifted symbols normally
+						// arrive via TEXT_INPUT. Resolve them using the current layout.
+						const SDL_Keycode key = SDL_GetKeyFromScancode( event.key.scancode, event.key.mod, false );
+						code = (key >= SDLK_SPACE && key <= 0x10ffff) ? key : 0;
 					}
 					else {
 						code = 0;
