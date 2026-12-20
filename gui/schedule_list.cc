@@ -163,7 +163,6 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	// first column: scrolled list of all lines
 
 	// init scrolled list
-	scl_height = LEFT_SCL_HEIGHT;
 	dragging_scl_splitter = false;
 	scl_drag_start_y = 0;
 	scl_drag_start_height = 0;

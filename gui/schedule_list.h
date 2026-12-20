@@ -99,7 +99,6 @@ private:
 	uint8 current_sort_mode;
 	void build_line_list(int filter);
 
-	sint16 scl_height;
 	bool dragging_scl_splitter;
 	sint16 scl_drag_start_y;
 	sint16 scl_drag_start_height;
