@@ -26,6 +26,12 @@ include("tests/test_powerline")
 include("tests/test_reservation")
 include("tests/test_scenario")
 include("tests/test_save_game")
+include("tests/test_save_failure_xml")
+include("tests/test_save_failure_bzip")
+include("tests/test_save_failure_zstd")
+include("tests/test_save_failure_binary")
+include("tests/test_save_failure_zipped")
+include("tests/test_save_failure_xml_zipped")
 include("tests/test_sign")
 include("tests/test_start_signal")
 include("tests/test_stop_before_check_signal")
@@ -58,9 +64,13 @@ include("tests/test_pillar")
 include("tests/test_crossing_reservation")
 include("tests/test_diagonal_two_waytypes")
 include("tests/test_diagonal_two_waytypes_same_desc")
+include("tests/test_switch_image_override")
 include("tests/test_diagonal_elevated")
+include("tests/test_pedestrian")
 
 all_tests <- [
+	test_switch_image_override_scripted,
+	test_switch_image_auto_rail,
 	test_building_build_house_invalid_param,
 	test_building_build_house_random,
 	test_building_build_house_valid_desc,
@@ -83,6 +93,7 @@ all_tests <- [
 	test_city_add_by_public_player,
 	test_city_add_on_existing_townhall,
 	test_city_add_near_map_border,
+	test_city_townhall_rebuild_without_road_at_map_border,
 	test_city_change_size_invalid_params,
 	test_climate_invalid,
 	test_climate_flat,
@@ -167,6 +178,7 @@ all_tests <- [
 	test_player_name,
 	test_player_lines,
 	test_powerline_connect,
+	test_powerline_connect_big_networks,
 	test_powerline_build_below_powerbridge,
 	test_powerline_build_powerbridge_above_powerline,
 	test_powerline_build_transformer,
@@ -191,6 +203,18 @@ all_tests <- [
 	test_save_game_rejects_empty_and_long_names,
 	test_save_game_rejects_non_string,
 	test_save_game_rejects_read_only_target,
+	test_save_failure_xml_disk_full,
+	test_save_failure_xml_unwritable,
+	test_save_failure_bzip_disk_full,
+	test_save_failure_bzip_unwritable,
+	test_save_failure_zstd_disk_full,
+	test_save_failure_zstd_unwritable,
+	test_save_failure_binary_disk_full,
+	test_save_failure_binary_unwritable,
+	test_save_failure_zipped_disk_full,
+	test_save_failure_zipped_unwritable,
+	test_save_failure_xml_zipped_disk_full,
+	test_save_failure_xml_zipped_unwritable,
 	test_sign_build_oneway,
 	test_sign_remove_trafficlight,
 	test_sign_build_private_way,
@@ -252,6 +276,7 @@ all_tests <- [
 	test_transport_generate_pax_walked,
 	test_transport_generate_pax_no_route,
 	test_transport_pax_valid_route,
+	test_transport_pax_packet_amount_limit,
 	test_transport_mail_valid_route,
 	test_transport_freight_valid_route,
 	test_transport_pax_no_load,
@@ -380,6 +405,7 @@ all_tests <- [
 	test_diagonal_two_waytypes_same_desc_partial_leg,
 	test_diagonal_elevated_two_waytypes_straight,
 	test_diagonal_elevated_two_waytypes_route,
+	test_pedestrian_arrive_at_dead_road_on_map_border,
 ]
 
 

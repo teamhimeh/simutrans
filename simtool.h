@@ -335,9 +335,25 @@ protected:
 	sint8 vehicle_offset;
 	// true: closed diagonals (two ways on disjoint diagonal bends) may be built
 	bool allow_closed_diagonal;
+	// true: a one tile way is not built even with ctrl pressed
+	// copy of env_t::prohibit_one_tile_way; transferred via default_param so that all clients build the same
+	bool prohibit_one_tile_way;
+	// elevated ways only: true: the whole way is built flat at the height defined by the start tile
+	// ("keep height" in the way configuration dialog); transferred via default_param
+	bool keep_height;
 
 	virtual way_desc_t const* get_desc(uint16 timeline_year_month) const;
 	bool calc_route( way_builder_t &bauigel, const koord3d &, const koord3d & );
+	/// height offset to use (the one of the toolbar tool when called from a shortcut key)
+	sint8 get_effective_height_offset() const;
+	/// true: elevated way built flat at a fixed height ("keep height" checked)
+	bool is_fixed_height_mode() const;
+	/// true: elevated way and shift pressed: an existing elevated way selects its layer
+	bool is_elevated_layer_select() const;
+	/// fixed height mode: height of the way when started at @p start
+	sint8 calc_fixed_height(const koord3d &start) const;
+	/// shift pressed: the existing elevated ground at @p pos (selects its layer), else NULL
+	const grund_t *get_selected_elevated_ground(const koord3d &pos) const;
 	void start_at( koord3d &new_start ) OVERRIDE;
 
 public:
@@ -346,7 +362,9 @@ public:
 		street_flag = 0;
 		height_offset = 0;
 		vehicle_offset = 0;
-		allow_closed_diagonal = false;
+		allow_closed_diagonal = env_t::always_allow_closed_diagonal;
+		prohibit_one_tile_way = env_t::prohibit_one_tile_way;
+		keep_height = false;
 	 }
 	image_id get_icon(player_t*) const OVERRIDE;
 	char const* get_tooltip(player_t const*) const OVERRIDE;
@@ -375,6 +393,14 @@ public:
 	bool get_vehicle_offset_mode() const { return vehicle_offset&1; }
 	void set_allow_closed_diagonal(bool yesno) { allow_closed_diagonal = yesno; }
 	bool get_allow_closed_diagonal() const { return allow_closed_diagonal; }
+	void set_prohibit_one_tile_way(bool yesno) { prohibit_one_tile_way = yesno; }
+	bool get_prohibit_one_tile_way() const { return prohibit_one_tile_way; }
+	void set_keep_height(bool yesno) { keep_height = yesno; }
+	bool get_keep_height() const { return keep_height; }
+	/// apply env_t::prohibit_one_tile_way to all way building tools
+	static void update_prohibit_one_tile_way();
+	/// apply env_t::always_allow_closed_diagonal as the new default to all way and tunnel building tools
+	static void update_allow_closed_diagonal();
 	static void set_mode_str(char* str, overtaking_mode_t overtaking_mode);
 	void set_look_toolbar() { look_toolbar = true; }
 	static uint8 get_flag_color(uint8 flag);
@@ -447,7 +473,7 @@ public:
 		overtaking_mode = twoway_mode;
 		street_flag = 0;
 		vehicle_offset = 0;
-		allow_closed_diagonal = false;
+		allow_closed_diagonal = env_t::always_allow_closed_diagonal;
 	}
 	char const* get_tooltip(player_t const*) const OVERRIDE;
 	char const* check_pos(player_t*, koord3d) OVERRIDE;
@@ -1670,6 +1696,27 @@ public:
 	sint8 get_vehicle_offset() const { return vehicle_offset >> 1; }
 	void set_vehicle_offset_mode(bool m) { m ? vehicle_offset |= 1 : vehicle_offset &= ~1; }
 	bool get_vehicle_offset_mode() const { return vehicle_offset & 1; }
+};
+
+class tool_set_switch_image_t : public tool_t {
+public:
+	tool_set_switch_image_t() : tool_t(TOOL_SET_SWITCH_IMAGE | GENERAL_TOOL) {}
+	bool is_init_network_safe() const OVERRIDE { return true; }
+	bool is_work_network_safe() const OVERRIDE { return false; }
+	char const* work(player_t*, koord3d) OVERRIDE;
+};
+
+/* move or rebuild the townhall of a city; default_param is "<city x>,<city y>" (position of the city label)
+ * the clicked tile becomes the top-left tile of the new townhall; public player only */
+class tool_move_cityhall_t : public tool_t {
+	cbuffer_t param_buf; ///< keeps default_param up to date with the city position after moving
+	stadt_t *find_city() const; ///< city of default_param ("<x>,<y>") or NULL
+public:
+	tool_move_cityhall_t() : tool_t(TOOL_MOVE_CITYHALL | GENERAL_TOOL) {}
+	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("move cityhall"); }
+	bool init(player_t*) OVERRIDE;
+	char const* work(player_t*, koord3d) OVERRIDE;
+	bool is_init_network_safe() const OVERRIDE { return true; }
 };
 
 #endif

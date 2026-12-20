@@ -724,6 +724,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)utils\cbuffer_t.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)utils\csv.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)utils\checklist.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)utils\json_unescape.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)utils\log.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)utils\save_filename.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)utils\searchfolder.h" />

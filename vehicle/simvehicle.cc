@@ -1901,15 +1901,26 @@ DBG_MESSAGE("vehicle_t::rdwr_from_convoi()","bought at %i/%i.",(purchase_time%12
 	}
 	else {
 		for(int i=0; i<fracht_count; i++) {
-			ware_t ware(file);
+			// A packet saved with a wider amount field than ware_t has now is split into several.
+			ware_t ware;
+			vector_tpl<ware_t> split_off;
+			ware.rdwr(file, &split_off);
 			if(  (desc==NULL  ||  ware.menge>0)  &&  welt->is_within_limits(ware.get_zielpos())  &&  ware.get_desc()  ) {
 				// also add, of the desc is unknown to find matching replacement
 				fracht.append(ware);
+				FOR(vector_tpl<ware_t>, &extra, split_off) {
+					fracht.append(extra);
+				}
 #ifdef CACHE_TRANSIT
 				if(  file->is_version_less(112, 1)  )
 #endif
+				{
 					// restore in-transit information
 					fabrik_t::update_transit( &ware, true );
+					FOR(vector_tpl<ware_t>, &extra, split_off) {
+						fabrik_t::update_transit( &extra, true );
+					}
+				}
 			}
 			else if(  ware.menge>0  ) {
 				if(  ware.get_desc()  ) {
@@ -2356,7 +2367,7 @@ uint32 vehicle_t::get_total_weight() const {
 uint32 vehicle_t::calc_full_load_weight(const vehicle_desc_t* desc) {
 	uint32 weight_per_unit = 0;
 	// use heaviest goods which can be loaded on this vehicle
-	for(uint8 i=0; i<goods_manager_t::get_count(); i++) {
+	for(uint32 i=0; i<goods_manager_t::get_count(); i++) {
 		const goods_desc_t* gd = goods_manager_t::get_info(i);
 		if(  gd->is_interchangeable(desc->get_freight_type())  &&  weight_per_unit<gd->get_weight_per_unit()  ) {
 			weight_per_unit = gd->get_weight_per_unit();
@@ -4663,6 +4674,11 @@ bool rail_vehicle_t::is_target(const grund_t *gr,const grund_t *prev_gr, const b
 	if(  !gr->is_halt()  ||  gr->get_halt()!=target_halt  ) {
 		return false;
 	}
+	roadsign_t * rs = gr->find<roadsign_t>(1);
+	if(  rs  &&  rs->get_desc()->get_waytype()==get_waytype()  &&  rs->is_stop_position()  ) {
+		// this tile should not be a stop pos.
+		return false;
+	}
 	const koord dir=gr->get_pos().get_2d()-prev_gr->get_pos().get_2d();
 	const ribi_t::ribi ribi = ribi_type(dir);
 	// direction-aware: on a same-waytype disjoint-diagonal-leg tile, use the leg entered from
@@ -4686,8 +4702,12 @@ bool rail_vehicle_t::is_target(const grund_t *gr,const grund_t *prev_gr, const b
 		schiene_t const* const sch = obj_cast<schiene_t>(to->get_weg(get_waytype(), ribi_t::backward(next_gr_ribi)));
 		if(  sch->can_reserve(cnv->self)||!allow_multi_convoys  ) {
 			if(!((need_electric  &&  !sch->is_electrified())  ||  sch->get_max_speed() == 0  )) {
-				// We can still go forward.
-				return false;
+				roadsign_t * rs = to->find<roadsign_t>(1);
+				if(  !rs  ||  rs->get_desc()->get_waytype()!=get_waytype()  ||  !rs->is_stop_position()  )
+				{
+					// We can still go forward.
+					return false;
+				}
 			}
 		}
 	}
@@ -5041,7 +5061,23 @@ skip_choose:
 		}
 		else {
 			// if do not advance to end in this signal, we remove some advance tiles from target_rt
-			if(  !try_coupling  &&  !welt->get_settings().get_advance_to_end()  &&  target_rt.get_count()>2  &&  !sig->is_advance_to_end()  ) {
+			if(  !try_coupling  &&  !welt->get_settings().get_advance_to_end()  &&  target_rt.get_count()>2  &&  sig->is_stop_at_middle()  ) {
+				// stop at the middle of the usable region of the platform.
+				// The margin tiles are excluded from the usable region: at the front (exit side) with advance_to_end, otherwise at the back (entry side).
+				const sint32 stop_length = (sint32)convoi_t::calc_available_halt_length_in_vehicle_steps(target_rt.at(target_rt.get_count()-1),ribi_type(target_rt.at(target_rt.get_count()-1)-target_rt.at(target_rt.get_count()-2)),get_waytype());
+				const sint32 convoy_length = (sint32)cnv->get_entire_convoy_length()*VEHICLE_STEPS_PER_CARUNIT;
+				const sint32 margin_steps = (sint32)sig->get_margin_length()*VEHICLE_STEPS_PER_TILE;
+				// half of the free length in the usable region
+				const sint32 half_slack = stop_length>margin_steps+convoy_length ? (stop_length-margin_steps-convoy_length)/2 : 0;
+				// length to move back the stop position from the end of the platform
+				sint32 back_length = sig->is_advance_to_end() ? margin_steps+half_slack : half_slack;
+				// remove the end tiles which fit into back_length
+				back_length -= ribi_t::is_bend(welt->lookup(target_rt.at(target_rt.get_count()-1))->get_weg(get_waytype())->get_ribi_unmasked())? diagonal_vehicle_steps_per_tile/2: VEHICLE_STEPS_PER_TILE;
+				while(  back_length>=0  &&  target_rt.get_count()>2  ) {
+					target_rt.remove_koord_from(target_rt.get_count()-2);
+					back_length -= ribi_t::is_bend(welt->lookup(target_rt.at(target_rt.get_count()-1))->get_weg(get_waytype())->get_ribi_unmasked())? diagonal_vehicle_steps_per_tile: VEHICLE_STEPS_PER_TILE;
+				}
+			} else if(  !try_coupling  &&  !welt->get_settings().get_advance_to_end()  &&  target_rt.get_count()>2  &&  !sig->is_advance_to_end()  ) {
 				uint32 stop_length = convoi_t::calc_available_halt_length_in_vehicle_steps(target_rt.at(target_rt.get_count()-1),ribi_type(target_rt.at(target_rt.get_count()-1)-target_rt.at(target_rt.get_count()-2)),get_waytype());
 				stop_length -= ribi_t::is_bend(welt->lookup(target_rt.at(target_rt.get_count()-1))->get_weg(get_waytype())->get_ribi_unmasked())? diagonal_vehicle_steps_per_tile/2: VEHICLE_STEPS_PER_TILE;
 				while(  stop_length>=cnv->get_entire_convoy_length()*VEHICLE_STEPS_PER_CARUNIT+sig->get_margin_length()*VEHICLE_STEPS_PER_TILE  ) {
@@ -7852,7 +7888,23 @@ void air_vehicle_t::display_after(int xpos_org, int ypos_org, bool is_global) co
 		display_swap_clip_wh(CLIP_NUM_VAR);
 		// will be dirty
 		// the aircraft!!!
-		display_color( image, xpos, ypos, get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+		// use the line color like obj_t::display() does for vehicles on the ground
+		linehandle_t line;
+		if(  !obj_t::show_owner  &&  get_owner_nr() != PLAYER_UNOWNED  &&  cnv  ) {
+			line = cnv->get_line();
+		}
+		if(  line.is_bound()  ) {
+			if(  display_normal == display_img_aux  ) {
+				display_color_img_line( image, xpos, ypos, line->get_colour(), get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+			}
+			else {
+				// GUI viewport mode: use base-coord variant to match the viewport's coordinate system
+				display_base_img_line( image, xpos, ypos, line->get_colour(), get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+			}
+		}
+		else {
+			display_color( image, xpos, ypos, get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+		}
 #ifndef MULTI_THREAD
 		vehicle_t::display_after( xpos_org, ypos_org - tile_raster_scale_y( current_flughohe - hoff - 2, raster_width ), is_global );
 #endif

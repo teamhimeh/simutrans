@@ -3111,6 +3111,9 @@ const char* tool_build_way_t::get_default_param(player_t *player) const
 	sint8 hf = height_offset;
 	sint8 vo = vehicle_offset;
 	bool acd = allow_closed_diagonal;
+	bool kh = keep_height;
+	// user setting of this client, not of the tool
+	bool const pow = env_t::prohibit_one_tile_way;
 	if (look_toolbar) {
 		tool_build_way_t* toolbar_tool = get_build_way_tool_from_toolbar(desc);
 		if (toolbar_tool) {
@@ -3119,10 +3122,11 @@ const char* tool_build_way_t::get_default_param(player_t *player) const
 			hf = toolbar_tool->get_height_offset();
 			vo = toolbar_tool->vehicle_offset;
 			acd = toolbar_tool->get_allow_closed_diagonal();
+			kh = toolbar_tool->get_keep_height();
 		}
 	}
 	static char buf[300];
-	sprintf(buf, "%s,%d,%d,%d,%d,%d", way_name ? way_name : "", (int)mode, (int)flag, (int)hf, (int)vo, (int)acd);
+	sprintf(buf, "%s,%d,%d,%d,%d,%d,%d,%d", way_name ? way_name : "", (int)mode, (int)flag, (int)hf, (int)vo, (int)acd, (int)pow, (int)kh);
 	return buf;
 }
 
@@ -3137,6 +3141,20 @@ bool tool_build_way_t::is_selected() const
 	return (selected  &&  selected->get_desc(welt->get_timeline_year_month()) == get_desc(welt->get_timeline_year_month()));
 }
 
+/**
+ * Timeline check for way, bridge and tunnel building tools.
+ * The public player may build anything, and obsolete objects can always be built.
+ * Objects which are not yet available are refused only when settings_t::prohibit_too_new is set.
+ */
+static bool is_buildable_by_timeline(const obj_desc_timelined_t *desc, const player_t *player)
+{
+	karte_t *const welt = world();
+	if(  player==NULL  ||  player==welt->get_public_player()  ) {
+		return true;
+	}
+	return !welt->get_settings().get_prohibit_too_new()  ||  !desc->is_future( welt->get_timeline_year_month() );
+}
+
 bool tool_build_way_t::init( player_t *player, bool called_from_move )
 {
 	two_click_tool_t::init( player );
@@ -3149,25 +3167,35 @@ bool tool_build_way_t::init( player_t *player, bool called_from_move )
 	if(  desc  &&  desc->get_cursor()->get_image_id(0) != IMG_EMPTY  ) {
 		cursor = desc->get_cursor()->get_image_id(0);
 	}
-	if(  desc  &&  !desc->is_available(welt->get_timeline_year_month())  &&  player!=NULL  &&  player!=welt->get_public_player()  ) {
+	if(  desc  &&  !is_buildable_by_timeline(desc, player)  ) {
 		// non available way => fail
 		return false;
 	}
 
-	// Parse field values from default_param (format: "way_name,mode,flag,height,vehicle[,allow_closed_diagonal]")
+	// Parse field values from default_param (format: "way_name,mode,flag,height,vehicle[,allow_closed_diagonal[,prohibit_one_tile_way[,keep_height]]]")
+	bool params_parsed = false;
 	if (default_param) {
 		const char* comma = strchr(default_param, ',');
 		if (comma) {
-			int mode, flag, hf, vo, acd = 0;
-			if (sscanf(comma + 1, "%d,%d,%d,%d,%d", &mode, &flag, &hf, &vo, &acd) >= 4) {
+			int mode, flag, hf, vo, acd = 0, pow = 0, kh = 0;
+			if (sscanf(comma + 1, "%d,%d,%d,%d,%d,%d,%d", &mode, &flag, &hf, &vo, &acd, &pow, &kh) >= 4) {
 				overtaking_mode = (overtaking_mode_t)mode;
 				street_flag = (uint8)flag;
 				height_offset = (sint8)hf;
 				vehicle_offset = (sint8)vo;
 				// missing (older format) => no closed diagonals
 				allow_closed_diagonal = acd!=0;
+				// missing (older format) => one tile ways allowed (old behaviour)
+				prohibit_one_tile_way = pow!=0;
+				// missing (older format) => elevated ways follow the ground (old behaviour)
+				keep_height = kh!=0;
+				params_parsed = true;
 			}
 		}
+	}
+	if(  !params_parsed  ) {
+		// local tool (default_param is only the way name): use the setting of this client
+		prohibit_one_tile_way = env_t::prohibit_one_tile_way;
 	}
 
 	if (  !called_from_move  &&  is_ctrl_pressed()  &&  can_use_gui()  ) {
@@ -3199,6 +3227,10 @@ void tool_build_way_t::draw_after(scr_coord k, bool dirty) const
 				sprintf(offset_str, "%d", height_offset);
 				display_proportional_rgb( k.x+28, k.y+4, offset_str, ALIGN_RIGHT, color_idx_to_rgb(COL_YELLOW), true );
 			}
+			// show a mark when the elevated way keeps its height
+			if(  desc->get_styp()==type_elevated  &&  keep_height  ) {
+				display_proportional_rgb( k.x+28, k.y+16, "=", ALIGN_RIGHT, color_idx_to_rgb(COL_YELLOW), true );
+			}
 		}
 	} else {
 		two_click_tool_t::draw_after(k,dirty);
@@ -3214,24 +3246,35 @@ waytype_t tool_build_way_t::get_waytype() const
 	return invalid_wt;
 }
 
+const grund_t *tool_build_way_t::get_selected_elevated_ground( const koord3d &pos ) const
+{
+	if(  !is_elevated_layer_select()  ) {
+		return NULL;
+	}
+	const grund_t *gr = welt->lookup(pos);
+	// also an elevated way of another waytype (to build a closed diagonal there)
+	if(  gr  &&  gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege()  ) {
+		return gr;
+	}
+	return NULL;
+}
+
 void tool_build_way_t::start_at( koord3d &new_start )
 {
-	if(  is_shift_pressed()  &&  (desc->get_styp() == type_elevated  &&  desc->get_wtyp() != air_wt)  ) {
-		grund_t *gr=welt->lookup(new_start);
-		// also on an elevated way of another waytype (to build a closed diagonal there)
-		if(  gr->get_weg( desc->get_waytype() )  ||  (gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege())  ) {
-			new_start.z -= welt->get_settings().get_way_height_clearance();
-		}
-	}
-	// elevated ways with SHIFT will selected the current layer, when already on an elevated way
+	// elevated ways with SHIFT will select the current layer, when already on an elevated way:
+	// the clicked elevated tile is kept as start, calc_route() continues at its real height
+	// (whatever height offset it was built with, also when crossing over another elevated way)
+	// Without SHIFT the elevated way is the start tile and the new way is built above it.
 	two_click_tool_t::start_at( new_start );
 }
 
-uint8 tool_build_way_t::is_valid_pos( player_t *player, const koord3d &pos, const char *&error, const koord3d & )
+uint8 tool_build_way_t::is_valid_pos( player_t *player, const koord3d &pos, const char *&error, const koord3d &start )
 {
 	error = NULL;
 	grund_t *gr=welt->lookup(pos);
-	if(  gr  &&  slope_t::is_way(gr->get_weg_hang())  ) {
+	// elevated ways keeping their height ignore the slope of the ground below
+	const bool fixed_height = is_fixed_height_mode();
+	if(  gr  &&  (fixed_height  ||  slope_t::is_way(gr->get_weg_hang()))  ) {
 		// ignore tunnel tiles (except road tunnel for tram track building ..)
 		if(  gr->get_typ() == grund_t::tunnelboden  &&  !gr->ist_karten_boden()  && !( desc->is_tram()  && ( gr->hat_weg(track_wt) || gr->hat_weg(road_wt) || gr->hat_weg(monorail_wt) || gr->hat_weg(maglev_wt) || gr->hat_weg(narrowgauge_wt) ) )  ) {
 			return 0;
@@ -3246,7 +3289,14 @@ uint8 tool_build_way_t::is_valid_pos( player_t *player, const koord3d &pos, cons
 		}
 		// elevated ways have to check tile above
 		if(  elevated  ) {
-			gr = welt->lookup( pos + koord3d( 0, 0, welt->get_settings().get_way_height_clearance()+height_offset ) );
+			if(  fixed_height  ) {
+				// the height is defined by the start tile (by this tile on the first click)
+				const koord3d fixed_start = start==koord3d::invalid ? pos : start;
+				gr = welt->lookup( koord3d( pos.get_2d(), calc_fixed_height(fixed_start) ) );
+			}
+			else {
+				gr = welt->lookup( pos + koord3d( 0, 0, welt->get_settings().get_way_height_clearance()+height_offset ) );
+			}
 			if(  gr == NULL  ) {
 				return 2;
 			}
@@ -3292,9 +3342,49 @@ tool_build_way_t* get_build_way_tool_from_toolbar(const way_desc_t* desc) {
 	return NULL;
 }
 
+sint8 tool_build_way_t::get_effective_height_offset() const
+{
+	tool_build_way_t* toolbar_tool;
+	if(  look_toolbar  &&  (toolbar_tool=get_build_way_tool_from_toolbar(desc))!=NULL  ) {
+		// called from a shortcut key: use the height offset of the tool in the toolbar
+		return toolbar_tool->get_height_offset();
+	}
+	return height_offset;
+}
+
+bool tool_build_way_t::is_fixed_height_mode() const
+{
+	if(  desc==NULL  ||  desc->get_styp() != type_elevated  ||  desc->get_wtyp() == air_wt  ) {
+		return false;
+	}
+	tool_build_way_t* toolbar_tool;
+	if(  look_toolbar  &&  (toolbar_tool=get_build_way_tool_from_toolbar(desc))!=NULL  ) {
+		// called from a shortcut key: use the setting of the tool in the toolbar
+		return toolbar_tool->get_keep_height();
+	}
+	return keep_height;
+}
+
+bool tool_build_way_t::is_elevated_layer_select() const
+{
+	return  is_shift_pressed()  &&  desc  &&  desc->get_styp() == type_elevated  &&  desc->get_wtyp() != air_wt;
+}
+
+sint8 tool_build_way_t::calc_fixed_height(const koord3d &start) const
+{
+	if(  get_selected_elevated_ground(start)  ) {
+		// SHIFT on an existing elevated way: continue at its height
+		return start.z;
+	}
+	// start height + usual height of an elevated way above it + height offset
+	const grund_t *gr = welt->lookup(start);
+	return (sint8)( start.z + welt->get_settings().get_way_height_clearance() + get_effective_height_offset() + (gr ? gr->get_bridge_slope_extra_height() : 0) );
+}
+
 bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start, const koord3d &end )
 {
 	bool route_reversed = false;
+	koord3d my_start = start;
 	// recalc type of construction
 	way_builder_t::bautyp_t bautyp = (way_builder_t::bautyp_t)desc->get_wtyp();
 	if(desc->is_tram()) {
@@ -3302,14 +3392,21 @@ bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start,
 	}
 	// elevated track?
 	if(desc->get_styp()==type_elevated  &&  desc->get_wtyp()!=air_wt) {
-		sint8 hf = height_offset;
-		tool_build_way_t* toolbar_tool;
-		if(  look_toolbar  &&  (toolbar_tool=get_build_way_tool_from_toolbar(desc))!=NULL  ) {
-			// look toolbar variable indicates this tool is called from a shortcut key. When a tool is called from a shortcut key, we have to use height_offset of the tool in a toolbar.
-			hf = toolbar_tool->get_height_offset();
-		}
 		bautyp |= way_builder_t::elevated_flag;
-		bauigel.set_height_offset(hf);
+		bauigel.set_height_offset( get_effective_height_offset() );
+		if(  is_fixed_height_mode()  ) {
+			// keep height: the whole way is built flat at the height defined by the start tile
+			bauigel.set_fixed_height( calc_fixed_height(start) );
+		}
+		else if(  get_selected_elevated_ground(start)  ) {
+			// SHIFT on an existing elevated way: start from the surface below it and use the
+			// height offset this elevated way was built with, so the route search finds it
+			// (it may be built with another height offset, or cross over another elevated way)
+			const grund_t *kb = welt->lookup_kartenboden(start.get_2d());
+			const sint8 hf = (sint8)( start.z - kb->get_hoehe() - welt->get_settings().get_way_height_clearance() - kb->get_bridge_slope_extra_height() );
+			bauigel.set_height_offset( hf );
+			my_start = kb->get_pos();
+		}
 	}
 
 	bauigel.init_builder(bautyp, desc);
@@ -3336,23 +3433,27 @@ bool tool_build_way_t::calc_route( way_builder_t &bauigel, const koord3d &start,
 
 	koord3d my_end = end;
 	// ending point is applied that elevated ways with SHIFT selects the current layer, when already on an elevated way
-	if(  is_shift_pressed()  &&  (desc->get_styp() == type_elevated  &&  desc->get_wtyp() != air_wt)  ) {
-		grund_t *gr=welt->lookup(my_end);
-		// also on an elevated way of another waytype (to build a closed diagonal there)
-		if(  gr->get_weg( desc->get_waytype() )  ||  (gr->get_typ()==grund_t::monorailboden  &&  gr->hat_wege())  ) {
-			// find the base ground this elevated way was built above; this accounts for the
-			// extra height added on bridge ramp connection tiles (see grund_t::get_bridge_slope_extra_height)
+	// (when keeping the height, only the 2D position of the end matters)
+	if(  !bauigel.is_fixed_height()  &&  get_selected_elevated_ground(my_end)  ) {
+		// the route search ends at the base ground below the elevated tile (for the height offset in use)
+		grund_t *kb = welt->lookup_kartenboden(my_end.get_2d());
+		if(  kb->get_hoehe() + bauigel.get_way_height_offset(kb) == my_end.z  ) {
+			// prefer the surface, as the start does
+			my_end = kb->get_pos();
+		}
+		else {
+			// e.g. built above another elevated way or a bridge
 			grund_t *base_gr = bauigel.find_base_for_elevated(my_end);
-			my_end = base_gr ? base_gr->get_pos() : my_end - koord3d(0, 0, welt->get_settings().get_way_height_clearance());
+			my_end = base_gr ? base_gr->get_pos() : kb->get_pos();
 		}
 	}
 	// and continue as normal ...
 	if(  is_ctrl_pressed()  ||  (env_t::straight_way_without_control  &&  !env_t::networkmode  &&  !is_scripted())  ) {
 		DBG_MESSAGE("tool_build_way_t()", "try straight route");
-		bauigel.calc_straight_route(start,my_end);
+		bauigel.calc_straight_route(my_start,my_end);
 	}
 	else {
-		route_reversed = bauigel.calc_route(start,my_end);
+		route_reversed = bauigel.calc_route(my_start,my_end);
 	}
 	DBG_MESSAGE("tool_build_way_t()", "builder found route with %d squares length.", bauigel.get_count());
 	return route_reversed;
@@ -3373,8 +3474,8 @@ const char *tool_build_way_t::do_work( player_t *player, const koord3d &start, c
 	bauigel.set_overtaking_mode(mode);
 	bauigel.set_street_flag(flag);
 	bauigel.set_vehicle_offset(vehicle_offset);
-	// allow building an isolated one-tile way: ctrl held and start/end coincide
-	bool const single_tile_way = start == end  &&  is_ctrl_pressed()  &&  bauigel.get_route().get_count() == 1;
+	// allow building an isolated one-tile way: ctrl held and start/end coincide (unless prohibited)
+	bool const single_tile_way = !prohibit_one_tile_way  &&  start == end  &&  is_ctrl_pressed()  &&  bauigel.get_route().get_count() == 1;
 	if(  bauigel.get_route().get_count()>1  ||  single_tile_way  ) {
 		welt->mute_sound(true);
 		bauigel.build(single_tile_way);
@@ -3403,17 +3504,11 @@ void tool_build_way_t::mark_tiles(  player_t *player, const koord3d &start, cons
 	bool route_reversed = calc_route( bauigel, start, end );
 	bool keep_city_roads = is_shift_pressed()  &&  desc->get_styp() == type_flat  &&  desc->get_wtyp() == road_wt;
 
-	sint8 hf = height_offset;
-	tool_build_way_t* toolbar_tool;
-	if(  look_toolbar  &&  (toolbar_tool=get_build_way_tool_from_toolbar(desc))!=NULL  ) {
-		// look toolbar variable indicates this tool is called from a shortcut key. When a tool is called from a shortcut key, we have to use height_offset of the tool in a toolbar.
-		hf = toolbar_tool->get_height_offset();
-	}
-
 	bool is_elevated = desc->get_styp() == type_elevated  &&  desc->get_wtyp() != air_wt;
-	uint8 offset = is_elevated ? welt->get_settings().get_way_height_clearance() + hf : 0;
+	// fixed height mode: the route already holds the positions of the elevated tiles
+	const bool fixed_height = is_elevated  &&  bauigel.is_fixed_height();
 
-	bool const single_tile_way = start == end  &&  is_ctrl_pressed()  &&  bauigel.get_count() == 1;
+	bool const single_tile_way = !prohibit_one_tile_way  &&  start == end  &&  is_ctrl_pressed()  &&  bauigel.get_count() == 1;
 	if(  bauigel.get_count()>1  ||  single_tile_way  ) {
 		// Set tooltip first (no dummygrounds, if bauigel.calc_casts() is called).
 		win_set_static_tooltip( tooltip_with_price_length("Building costs estimates", bauigel.calc_costs(), bauigel.get_count() ) );
@@ -3422,13 +3517,15 @@ void tool_build_way_t::mark_tiles(  player_t *player, const koord3d &start, cons
 		for(  uint32 j=0;  j<bauigel.get_count();  j++   ) {
 			koord3d base_pos = bauigel.get_route()[j];
 			grund_t *base_gr = welt->lookup( base_pos );
-			sint8 extra_h = (is_elevated  &&  base_gr) ? base_gr->get_bridge_slope_extra_height() : 0;
-			koord3d pos = base_pos + koord3d(0,0,offset+extra_h);
+			// same height as the builder uses (its height offset may come from an elevated way selected with SHIFT)
+			const sint8 offset = (is_elevated  &&  !fixed_height) ? bauigel.get_way_height_offset(base_gr) : 0;
+			koord3d pos = base_pos + koord3d(0,0,offset);
 			grund_t *gr = welt->lookup( pos );
 			if( !gr ) {
 				gr = new monorailboden_t(pos, 0);
 				// should only be here when elevated/monorail, therefore will be at height offset above ground
-				gr->set_grund_hang( base_gr->get_weg_hang() );
+				// (or flat at the fixed height)
+				gr->set_grund_hang( fixed_height ? (slope_t::type)slope_t::flat : base_gr->get_weg_hang() );
 				welt->access(pos.get_2d())->boden_hinzufuegen(gr);
 			}
 			if (gr->is_water()) {
@@ -3481,6 +3578,27 @@ void tool_build_way_t::mark_tiles(  player_t *player, const koord3d &start, cons
 			way->set_yoff(-gr->get_weg_yoff() );
 			marked.insert( way );
 			way->mark_image_dirty( way->get_image(), 0 );
+		}
+	}
+}
+
+void tool_build_way_t::update_prohibit_one_tile_way()
+{
+	FOR(vector_tpl<tool_t*>, tool, tool_t::general_tool) {
+		if(  tool_build_way_t* way_tool = dynamic_cast<tool_build_way_t*>(tool)  ) {
+			way_tool->set_prohibit_one_tile_way( env_t::prohibit_one_tile_way );
+		}
+	}
+}
+
+void tool_build_way_t::update_allow_closed_diagonal()
+{
+	FOR(vector_tpl<tool_t*>, tool, tool_t::general_tool) {
+		if(  tool_build_way_t* way_tool = dynamic_cast<tool_build_way_t*>(tool)  ) {
+			way_tool->set_allow_closed_diagonal( env_t::always_allow_closed_diagonal );
+		}
+		else if(  tool_build_tunnel_t* tunnel_tool = dynamic_cast<tool_build_tunnel_t*>(tool)  ) {
+			tunnel_tool->set_allow_closed_diagonal( env_t::always_allow_closed_diagonal );
 		}
 	}
 }
@@ -3598,7 +3716,7 @@ bool tool_build_bridge_t::init( player_t *player, bool called_from_move )
 	two_click_tool_t::init( player );
 	// now get current desc
 	const bridge_desc_t *desc = bridge_builder_t::get_desc(default_param);
-	if(  desc  &&  !desc->is_available(welt->get_timeline_year_month())  &&  player!=NULL  &&  player!=welt->get_public_player()  ) {
+	if(  desc  &&  !is_buildable_by_timeline(desc, player)  ) {
 		return false;
 	}
 	if (  !called_from_move  &&  is_ctrl_pressed()  &&  can_use_gui()  ) {
@@ -3893,7 +4011,7 @@ bool tool_build_tunnel_t::init( player_t *player, bool called_from_move )
 	two_click_tool_t::init( player );
 	// now get current desc
 	const tunnel_desc_t *desc = tunnel_builder_t::get_desc(default_param);
-	if(  desc  &&  !desc->is_available(welt->get_timeline_year_month())  &&  player!=NULL  &&  player!=welt->get_public_player()  ) {
+	if(  desc  &&  !is_buildable_by_timeline(desc, player)  ) {
 		return false;
 	}
 	if (  !called_from_move  &&  is_ctrl_pressed()  &&  can_use_gui()  ) {
@@ -7213,11 +7331,13 @@ const char *tool_build_house_t::work_on_ground( player_t *player, koord k )
 	// process ignore climates switch
 	climate_bits cl = (default_param  &&  default_param[0]=='1') ? ALL_CLIMATES : desc->get_allowed_climate_bits();
 
-	bool hat_platz = welt->square_is_free( k, desc->get_x(rotation), desc->get_y(rotation), NULL, cl, desc );
+	// "ignore climates" (by hand) also allows to build under elevated ways and bridges
+	const bool ignore_clearance = default_param  &&  default_param[0]=='1';
+	bool hat_platz = welt->square_is_free( k, desc->get_x(rotation), desc->get_y(rotation), NULL, cl, desc, ignore_clearance );
 	if(!hat_platz  &&  size.y!=size.x  &&  desc->get_all_layouts()>1  &&  (default_param==NULL  ||  default_param[1]=='#'  ||  default_param[1]=='A')) {
 		// try other rotation too ...
 		rotation = (rotation+1) % desc->get_all_layouts();
-		hat_platz = welt->square_is_free( k, desc->get_x(rotation), desc->get_y(rotation), NULL, cl, desc );
+		hat_platz = welt->square_is_free( k, desc->get_x(rotation), desc->get_y(rotation), NULL, cl, desc, ignore_clearance );
 	}
 
 	// Place found...
@@ -7438,12 +7558,12 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 	}
 	else {
 		// and on solid ground
-		hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building() );
+		hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building(), ignore_climates );
 
 		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (default_param==NULL  ||  default_param[1]=='#')) {
 			// try other rotation too ...
 			rotation = (rotation+1) % fab->get_building()->get_all_layouts();
-			hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building() );
+			hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building(), ignore_climates );
 		}
 	}
 
@@ -7534,7 +7654,7 @@ const char *tool_city_chain_t::work( player_t *player, koord3d pos )
 		}
 		else {
 			climate_bits cl = ignore_climates ? ALL_CLIMATES : bdesc->get_allowed_climate_bits();
-			hat_platz = welt->square_is_free( pos.get_2d(), bdesc->get_x(0), bdesc->get_y(0), NULL, cl );
+			hat_platz = welt->square_is_free( pos.get_2d(), bdesc->get_x(0), bdesc->get_y(0), NULL, cl, bdesc, ignore_climates );
 		}
 		if(  !hat_platz  ) {
 			return NOTICE_UNSUITABLE_GROUND;
@@ -7604,8 +7724,9 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 	int rotation = (default_param  &&  default_param[1]!='#') ? (default_param[1]-'0') % fab->get_building()->get_all_layouts() : simrand(fab->get_building()->get_all_layouts());
 	koord size = fab->get_building()->get_size(rotation);
 
-	// process ignore climates switch
-	climate_bits cl = (default_param  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
+	// process ignore climates switch (this also allows to build under elevated ways and bridges)
+	const bool ignore_clearance = default_param  &&  default_param[0]=='1';
+	climate_bits cl = ignore_clearance ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
 
 	bool hat_platz = false;
 	if(fab->get_placement()==factory_desc_t::Water) {
@@ -7620,12 +7741,12 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 	}
 	else {
 		// and on solid ground
-		hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building() );
+		hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building(), ignore_clearance );
 
 		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (default_param==NULL  ||  default_param[1]=='#')) {
 			// try other rotation too ...
 			rotation = (rotation+1) % fab->get_building()->get_all_layouts();
-			hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building() );
+			hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl, fab->get_building(), ignore_clearance );
 		}
 	}
 
@@ -11085,8 +11206,9 @@ bool tool_change_traffic_light_t::init( player_t *player )
  * n:set packed from-N/from-S allowed exit ribis on detailed_oneway sign (ticks_ns)
  * e:set packed from-E/from-W allowed exit ribis on detailed_oneway sign (ticks_ow)
  * w:set two_ways flag on signal (allow convoys to pass from reverse direction)
- * i:set ignore lentgh
+ * i:set ignore length
  * q:allow more than one convoys in same platform
+ * b:stop position for choose signal
  */
 bool tool_change_roadsign_t::init( player_t *player )
 {
@@ -11188,8 +11310,31 @@ bool tool_change_roadsign_t::init( player_t *player )
 		if(  grund_t *gr = welt->lookup(pos)  ) {
 			if( roadsign_t *rs = gr->find<signal_t>()  ) {
 				if(  rs->get_waytype()!=road_wt && rs->get_waytype()!=water_wt && rs->get_waytype()!=air_wt  ) {
-					rs->set_margin_length((uint8)inst);
-					end_of_choose_info_t* signal_info_win = (end_of_choose_info_t*)win_get_magic((ptrdiff_t)rs);
+					rs->set_margin_length((uint8)clamp<sint16>(inst,0,255));
+					signal_info_t* signal_info_win = (signal_info_t*)win_get_magic((ptrdiff_t)rs);
+					if(  signal_info_win  ) {
+						signal_info_win->update_data();
+					}
+				}
+			} else if( roadsign_t *rs = gr->find<roadsign_t>()  ) {
+				if(  rs->get_waytype()!=road_wt && rs->get_waytype()!=water_wt && rs->get_waytype()!=air_wt  ) {
+					rs->set_margin_length((uint8)clamp<sint16>(inst,0,255));
+					onewaysign_info_t* signal_info_win = (onewaysign_info_t*)win_get_magic((ptrdiff_t)rs);
+					if(  signal_info_win  ) {
+						signal_info_win->update_data();
+					}
+				}
+			}
+		}
+		break;
+
+		case 'M':
+		// set stop at middle for choose signal
+		if(  grund_t *gr = welt->lookup(pos)  ) {
+			if( roadsign_t *rs = gr->find<signal_t>()  ) {
+				if(  rs->get_waytype()!=road_wt && rs->get_waytype()!=water_wt && rs->get_waytype()!=air_wt  ) {
+					rs->set_stop_at_middle(inst);
+					signal_info_t* signal_info_win = (signal_info_t*)win_get_magic((ptrdiff_t)rs);
 					if(  signal_info_win  ) {
 						signal_info_win->update_data();
 					}
@@ -11364,6 +11509,22 @@ bool tool_change_roadsign_t::init( player_t *player )
 			}
 		}
 		break;
+
+		case 'b':
+		// set end of choose signal as stop position for choose signal
+		if(  grund_t *gr = welt->lookup(pos)  ) {
+			if(  roadsign_t *rs = gr->find<roadsign_t>()  ) {
+				if(  rs->get_desc()->is_end_choose_signal()  ) {
+					rs->set_stop_position(inst);
+					end_of_choose_info_t* win = (end_of_choose_info_t*)win_get_magic((ptrdiff_t)rs);
+					if(  win  ) {
+						win->update_data();
+					}
+				}
+			}
+		}
+		break;
+		
 
 		default:
 		// do nothing
@@ -12170,4 +12331,78 @@ char const* tool_change_way_offset_t::do_work(player_t *player, const koord3d &s
 		}
 	}
 	return NULL;
+}
+
+
+char const* tool_set_switch_image_t::work(player_t *player, koord3d pos)
+{
+	grund_t *gr = welt->lookup(pos);
+	if(  !gr  ) return "";
+	// parameter: "<waytype>,<choice>"
+	int waytype, value;
+	if(  !get_default_param()  ||  sscanf(get_default_param(), "%d,%d", &waytype, &value) != 2  ||  value < -1  ||  value > 4  ) return "";
+	weg_t *way = gr->get_weg((waytype_t)waytype);
+	if(  !way  ||  !way->can_fix_switch_image()  ) return "";
+	if(  way->is_deletable(player)  ) return "";
+	if(  !way->is_switch_image_choice_available((sint8)value)  ) return "";
+	way->set_switch_image_override((sint8)value);
+	gr->calc_image();
+	return NULL;
+}
+
+
+bool tool_move_cityhall_t::init(player_t *player)
+{
+	if(  !player->is_public_service()  ) {
+		open_error_msg_win("This tool must be executed by the public player.");
+		return false;
+	}
+	// cursor shows the footprint of the townhall that will really be built (clicked tile = top-left tile)
+	cursor_area = koord(1,1);
+	cursor_centered = false;
+	cursor_offset = koord(0,0);
+	if(  const stadt_t *city = find_city()  ) {
+		const koord size = city->get_new_townhall_size();
+		if(  size.x > 0  &&  size.y > 0  ) {
+			cursor_area = size;
+		}
+	}
+	return true;
+}
+
+stadt_t *tool_move_cityhall_t::find_city() const
+{
+	sint16 cx, cy;
+	if(  !default_param  ||  sscanf(default_param, "%hi,%hi", &cx, &cy) != 2  ) {
+		return NULL;
+	}
+	FOR(weighted_vector_tpl<stadt_t*>, const c, welt->get_cities()) {
+		if(  c->get_pos() == koord(cx, cy)  ) {
+			return c;
+		}
+	}
+	return NULL;
+}
+
+
+char const* tool_move_cityhall_t::work(player_t *player, koord3d pos)
+{
+	if(  !player->is_public_service()  ) {
+		return "This tool must be executed by the public player.";
+	}
+	if(  !default_param  ) {
+		return "";
+	}
+	stadt_t *city = find_city();
+	if(  city == NULL  ) {
+		return "City not found.";
+	}
+	const char *err = city->move_townhall(pos.get_2d());
+	if(  err == NULL  ) {
+		// the city position changed: keep the selected cityhall valid for the next click
+		param_buf.clear();
+		param_buf.printf("%hi,%hi", city->get_pos().x, city->get_pos().y);
+		set_default_param( param_buf );
+	}
+	return err;
 }

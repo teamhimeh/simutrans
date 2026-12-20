@@ -147,7 +147,7 @@ void infra_thumbnail_t::draw(scr_coord offset)
 		for(  int i = 0;  i < 2;  i++  ) {
 			if(  valid[i]  ) {
 				const scr_coord pos = base + scr_coord( (xs[i]-x0)*num/den, (ys[i]-y0)*num/den );
-				display_base_img_scaled( imgs[i], scr_rect( pos, scr_size( max(1, ws[i]*num/den), max(1, hs[i]*num/den) ) ) );
+				display_base_img_scaled( imgs[i], scr_rect( pos, scr_size( max(1, ws[i]*num/den), max(1, hs[i]*num/den) ) ), world()->get_active_player_nr() );
 			}
 		}
 	}

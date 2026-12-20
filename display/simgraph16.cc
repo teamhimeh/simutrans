@@ -1187,7 +1187,7 @@ static void activate_player_color(sint8 player_nr, bool daynight)
 				transparent_map_all_day[i + 8] = (specialcolormap_all_day[player_offsets[player_day][1] + i] >> 2) & TWO_OUT_15;
 				// those save RGB components
 				transparent_map_all_day_rgb[i * 4 + 0] = specialcolormap_all_day[player_offsets[player_day][0] + i] >> 10;
-				transparent_map_all_day_rgb[i * 4 + 1] = (specialcolormap_all_day[player_offsets[player_day][0] + i] >> 5) & 0x31;
+				transparent_map_all_day_rgb[i * 4 + 1] = (specialcolormap_all_day[player_offsets[player_day][0] + i] >> 5) & 0x1F;
 				transparent_map_all_day_rgb[i * 4 + 2] = specialcolormap_all_day[player_offsets[player_day][0] + i] & 0x1F;
 				transparent_map_all_day_rgb[i * 4 + 0 + 32] = specialcolormap_all_day[player_offsets[player_day][1] + i] >> 10;
 				transparent_map_all_day_rgb[i * 4 + 1 + 32] = (specialcolormap_all_day[player_offsets[player_day][1] + i] >> 5) & 0x1F;
@@ -1216,25 +1216,25 @@ static void activate_player_color(sint8 player_nr, bool daynight)
 				rgbmap_day_night[0x8000+i] = specialcolormap_day_night[player_offsets[player_night][0]+i];
 				rgbmap_day_night[0x8008+i] = specialcolormap_day_night[player_offsets[player_night][1]+i];
 #ifdef RGB555
-				transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[player_day][0] + i] >> 2) & TWO_OUT_15;
-				transparent_map_day_night[i + 8] = (specialcolormap_day_night[player_offsets[player_day][1] + i] >> 2) & TWO_OUT_15;
+				transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[player_night][0] + i] >> 2) & TWO_OUT_15;
+				transparent_map_day_night[i + 8] = (specialcolormap_day_night[player_offsets[player_night][1] + i] >> 2) & TWO_OUT_15;
 				// those save RGB components
-				transparent_map_day_night_rgb[i * 4 + 0] = specialcolormap_day_night[player_offsets[player_day][0] + i] >> 10;
-				transparent_map_day_night_rgb[i * 4 + 1] = (specialcolormap_day_night[player_offsets[player_day][0] + i] >> 5) & 0x31;
-				transparent_map_day_night_rgb[i * 4 + 2] = specialcolormap_day_night[player_offsets[player_day][0] + i] & 0x1F;
-				transparent_map_day_night_rgb[i * 4 + 0 + 32] = specialcolormap_day_night[player_offsets[player_day][1] + i] >> 10;
-				transparent_map_day_night_rgb[i * 4 + 1 + 32] = (specialcolormap_day_night[player_offsets[player_day][1] + i] >> 5) & 0x1F;
-				transparent_map_day_night_rgb[i * 4 + 2 + 32] = specialcolormap_day_night[player_offsets[player_day][1] + i] & 0x1F;
+				transparent_map_day_night_rgb[i * 4 + 0] = specialcolormap_day_night[player_offsets[player_night][0] + i] >> 10;
+				transparent_map_day_night_rgb[i * 4 + 1] = (specialcolormap_day_night[player_offsets[player_night][0] + i] >> 5) & 0x1F;
+				transparent_map_day_night_rgb[i * 4 + 2] = specialcolormap_day_night[player_offsets[player_night][0] + i] & 0x1F;
+				transparent_map_day_night_rgb[i * 4 + 0 + 32] = specialcolormap_day_night[player_offsets[player_night][1] + i] >> 10;
+				transparent_map_day_night_rgb[i * 4 + 1 + 32] = (specialcolormap_day_night[player_offsets[player_night][1] + i] >> 5) & 0x1F;
+				transparent_map_day_night_rgb[i * 4 + 2 + 32] = specialcolormap_day_night[player_offsets[player_night][1] + i] & 0x1F;
 #else
-				transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[player_day][0]+i] >> 2) & TWO_OUT_16;
-				transparent_map_day_night[i+8] = (specialcolormap_day_night[player_offsets[player_day][1]+i] >> 2) & TWO_OUT_16;
+				transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[player_night][0]+i] >> 2) & TWO_OUT_16;
+				transparent_map_day_night[i+8] = (specialcolormap_day_night[player_offsets[player_night][1]+i] >> 2) & TWO_OUT_16;
 				// those save RGB components
-				transparent_map_day_night_rgb[i*4+0] = specialcolormap_day_night[player_offsets[player_day][0]+i] >> 11;
-				transparent_map_day_night_rgb[i*4+1] = (specialcolormap_day_night[player_offsets[player_day][0]+i] >> 5) & 0x3F;
-				transparent_map_day_night_rgb[i*4+2] = specialcolormap_day_night[player_offsets[player_day][0]+i] & 0x1F;
-				transparent_map_day_night_rgb[i*4+0+32] = specialcolormap_day_night[player_offsets[player_day][1]+i] >> 11;
-				transparent_map_day_night_rgb[i*4+1+32] = (specialcolormap_day_night[player_offsets[player_day][1]+i] >> 5) & 0x3F;
-				transparent_map_day_night_rgb[i*4+2+32] = specialcolormap_day_night[player_offsets[player_day][1]+i] & 0x1F;
+				transparent_map_day_night_rgb[i*4+0] = specialcolormap_day_night[player_offsets[player_night][0]+i] >> 11;
+				transparent_map_day_night_rgb[i*4+1] = (specialcolormap_day_night[player_offsets[player_night][0]+i] >> 5) & 0x3F;
+				transparent_map_day_night_rgb[i*4+2] = specialcolormap_day_night[player_offsets[player_night][0]+i] & 0x1F;
+				transparent_map_day_night_rgb[i*4+0+32] = specialcolormap_day_night[player_offsets[player_night][1]+i] >> 11;
+				transparent_map_day_night_rgb[i*4+1+32] = (specialcolormap_day_night[player_offsets[player_night][1]+i] >> 5) & 0x3F;
+				transparent_map_day_night_rgb[i*4+2+32] = specialcolormap_day_night[player_offsets[player_night][1]+i] & 0x1F;
 #endif
 			}
 		}
@@ -1278,7 +1278,7 @@ static void recode_img_src_target_15(scr_coord_val h, PIXVAL *src, PIXVAL *targe
 							// expand transparent player color
 							PIXVAL rgb555 = rgbmap_day_night[(*src-0x8020)/31+0x8000];
 							PIXVAL alpha = (*src-0x8020) % 31;
-							PIXVAL pix = ((rgb555 >> 6) & 0x0380) | ((rgb555 >>  4) & 0x0038) | ((rgb555 >> 2) & 0x07);
+							PIXVAL pix = ((rgb555 >> 5) & 0x0380) | ((rgb555 >> 3) & 0x0078) | ((rgb555 >> 2) & 0x07);
 							*target++ = 0x8020 + 31*31 + pix*31 + alpha;
 							src ++;
 						}
@@ -1315,7 +1315,7 @@ static void recode_img_src_target_16(scr_coord_val h, PIXVAL *src, PIXVAL *targe
 							// expand transparent player color
 							PIXVAL rgb565 = rgbmap_day_night[(*src-0x8020)/31+0x8000];
 							PIXVAL alpha = (*src-0x8020) % 31;
-							PIXVAL pix = ((rgb565 >> 6) & 0x0380) | ((rgb565 >>  3) & 0x0078) | ((rgb565 >> 2) & 0x07);
+							PIXVAL pix = ((rgb565 >> 6) & 0x0380) | ((rgb565 >> 4) & 0x0078) | ((rgb565 >> 2) & 0x07);
 							*target++ = 0x8020 + 31*31 + pix*31 + alpha;
 							src ++;
 						}
@@ -2029,25 +2029,25 @@ static void calc_base_pal_from_night_shift(const int night)
 		rgbmap_day_night[0x8008+i] = specialcolormap_day_night[player_offsets[0][1]+i];
 #ifdef RGB555
 		// 15 bit colors from here!
-		transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[player_day][0] + i] >> 2) & TWO_OUT_15;
-		transparent_map_day_night[i + 8] = (specialcolormap_day_night[player_offsets[player_day][1] + i] >> 2) & TWO_OUT_15;
-		transparent_map_day_night_rgb[i * 4 + 0] = specialcolormap_day_night[player_offsets[player_day][0] + i] >> 10;
-		transparent_map_day_night_rgb[i * 4 + 1] = (specialcolormap_day_night[player_offsets[player_day][0] + i] >> 5) & 0x1F;
-		transparent_map_day_night_rgb[i * 4 + 2] = specialcolormap_day_night[player_offsets[player_day][0] + i] & 0x1F;
-		transparent_map_day_night_rgb[i * 4 + 0 + 32] = specialcolormap_day_night[player_offsets[player_day][1] + i] >> 10;
-		transparent_map_day_night_rgb[i * 4 + 1 + 32] = (specialcolormap_day_night[player_offsets[player_day][1] + i] >> 5) & 0x1F;
-		transparent_map_day_night_rgb[i * 4 + 2 + 32] = specialcolormap_day_night[player_offsets[player_day][1] + i] & 0x1F;
+		transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[0][0] + i] >> 2) & TWO_OUT_15;
+		transparent_map_day_night[i + 8] = (specialcolormap_day_night[player_offsets[0][1] + i] >> 2) & TWO_OUT_15;
+		transparent_map_day_night_rgb[i * 4 + 0] = specialcolormap_day_night[player_offsets[0][0] + i] >> 10;
+		transparent_map_day_night_rgb[i * 4 + 1] = (specialcolormap_day_night[player_offsets[0][0] + i] >> 5) & 0x1F;
+		transparent_map_day_night_rgb[i * 4 + 2] = specialcolormap_day_night[player_offsets[0][0] + i] & 0x1F;
+		transparent_map_day_night_rgb[i * 4 + 0 + 32] = specialcolormap_day_night[player_offsets[0][1] + i] >> 10;
+		transparent_map_day_night_rgb[i * 4 + 1 + 32] = (specialcolormap_day_night[player_offsets[0][1] + i] >> 5) & 0x1F;
+		transparent_map_day_night_rgb[i * 4 + 2 + 32] = specialcolormap_day_night[player_offsets[0][1] + i] & 0x1F;
 #else
 		// 16 bit colors from here!
-		transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[player_day][0] + i] >> 2) & TWO_OUT_16;
-		transparent_map_day_night[i + 8] = (specialcolormap_day_night[player_offsets[player_day][1] + i] >> 2) & TWO_OUT_16;
+		transparent_map_day_night[i] = (specialcolormap_day_night[player_offsets[0][0] + i] >> 2) & TWO_OUT_16;
+		transparent_map_day_night[i + 8] = (specialcolormap_day_night[player_offsets[0][1] + i] >> 2) & TWO_OUT_16;
 		// save RGB components
-		transparent_map_day_night_rgb[i * 4 + 0] = specialcolormap_day_night[player_offsets[player_day][0] + i] >> 11;
-		transparent_map_day_night_rgb[i * 4 + 1] = (specialcolormap_day_night[player_offsets[player_day][0] + i] >> 5) & 0x3F;
-		transparent_map_day_night_rgb[i * 4 + 2] = specialcolormap_day_night[player_offsets[player_day][0] + i] & 0x1F;
-		transparent_map_day_night_rgb[i * 4 + 0 + 32] = specialcolormap_day_night[player_offsets[player_day][1] + i] >> 11;
-		transparent_map_day_night_rgb[i * 4 + 1 + 32] = (specialcolormap_day_night[player_offsets[player_day][1] + i] >> 5) & 0x3F;
-		transparent_map_day_night_rgb[i * 4 + 2 + 32] = specialcolormap_day_night[player_offsets[player_day][1] + i] & 0x1F;
+		transparent_map_day_night_rgb[i * 4 + 0] = specialcolormap_day_night[player_offsets[0][0] + i] >> 11;
+		transparent_map_day_night_rgb[i * 4 + 1] = (specialcolormap_day_night[player_offsets[0][0] + i] >> 5) & 0x3F;
+		transparent_map_day_night_rgb[i * 4 + 2] = specialcolormap_day_night[player_offsets[0][0] + i] & 0x1F;
+		transparent_map_day_night_rgb[i * 4 + 0 + 32] = specialcolormap_day_night[player_offsets[0][1] + i] >> 11;
+		transparent_map_day_night_rgb[i * 4 + 1 + 32] = (specialcolormap_day_night[player_offsets[0][1] + i] >> 5) & 0x3F;
+		transparent_map_day_night_rgb[i * 4 + 2 + 32] = specialcolormap_day_night[player_offsets[0][1] + i] & 0x1F;
 #endif
 	}
 	player_night = 0;
@@ -3311,7 +3311,7 @@ void display_color_img_line(const image_id n, scr_coord_val xp, scr_coord_val yp
 
 
 /** Draw a scaled base image, preserving transparent and semi-transparent runs. */
-void display_base_img_scaled(image_id n, scr_rect area CLIP_NUM_DEF)
+void display_base_img_scaled(image_id n, scr_rect area, const sint8 player_nr CLIP_NUM_DEF)
 {
 	if (n >= anz_images || area.w <= 0 || area.h <= 0) {
 		return;
@@ -3321,7 +3321,9 @@ void display_base_img_scaled(image_id n, scr_rect area CLIP_NUM_DEF)
 		area.x + area.w <= CR.clip_rect.x || area.y + area.h <= CR.clip_rect.y) {
 		return;
 	}
-	activate_player_color(0, false);
+	// same player selection as display_color_img: only images with player colors need a player
+	const sint8 use_player = (img.recode_flags & FLAG_HAS_PLAYER_COLOR) && player_nr >= 0 && player_nr < MAX_PLAYER_COUNT ? player_nr : 0;
+	activate_player_color(use_player, false);
 	const PIXVAL *row = img.base_data;
 	int source_y = 0;
 	for (int dy = max(0, CR.clip_rect.y-area.y); dy < min(area.h, CR.clip_rect.yy-area.y); dy++) {

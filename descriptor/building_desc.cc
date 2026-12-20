@@ -49,7 +49,7 @@ uint8 building_tile_desc_t::get_drawn_height() const
 			if(  image_t const* const image = imglist->get_image(h, 0)  ) {
 				rows = h + 1;
 				if(  h == 0  ) {
-					above = cell / 2 - image->y;
+					above = cell / 2 - image->orig_y;
 				}
 			}
 		}

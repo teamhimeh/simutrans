@@ -37,6 +37,7 @@ private:
 	gui_textinput_t name_input;    ///< Input field where the name of the city can be changed
 	button_t allow_growth;         ///< Checkbox to enable/disable city growth
 	button_t highlight;			   ///< highlight button
+	button_t move_cityhall;        ///< button to move/rebuild the cityhall
 	static stadt_t* highlighted_city; ///< Which city is highlighted
 	gui_label_buf_t lb_size, lb_buildings, lb_urban_density, lb_border, lb_unemployed, lb_homeless;
 
@@ -63,6 +64,11 @@ private:
 	void reset_city_name();
 
 	void update_labels();
+
+	/// writes the current city position into move_param (parameter of the move cityhall tool)
+	void update_move_param();
+	static char move_param[32];
+	static stadt_t* move_city; ///< the only city whose cityhall is currently being moved (nullptr: none)
 
 	void init();
 public:

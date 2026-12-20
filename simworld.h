@@ -1849,7 +1849,18 @@ public:
 	/**
 	 * @return true, if square in place (i,j) with size w, h is constructible.
 	 */
-	bool square_is_free(koord k, sint16 w, sint16 h, int *last_y, climate_bits cl, const building_desc_t *desc = NULL) const;
+	bool square_is_free(koord k, sint16 w, sint16 h, int *last_y, climate_bits cl, const building_desc_t *desc = NULL, bool ignore_clearance = false) const;
+
+	/**
+	 * Checks, if no ground (elevated way, bridge, ...) is in the way of a building on the w*h area at @p k.
+	 * The floor of the building is at the highest corner of all tiles. The ground between the old
+	 * ground and the floor is always blocked (it would be built through). Above the floor the building
+	 * needs desc->get_height_clearance() levels, i.e. the same rule as the way builder uses for
+	 * elevated ways (a way at height offset >= clearance is fine).
+	 * @param desc  building (NULL: no height above the floor is needed)
+	 * @param ignore_clearance  only the ground below the floor is checked (building by hand with "ignore climates")
+	 */
+	bool is_building_clearance_ok(koord k, sint16 w, sint16 h, const building_desc_t *desc, bool ignore_clearance = false) const;
 
 	/**
 	 * @return A list of all buildable squares with size w, h.

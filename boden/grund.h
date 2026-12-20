@@ -418,6 +418,9 @@ public:
 	// we must put the text back to their proper location after rotation ...
 	static void finish_rotate90();
 
+	/// repairs broken labels after loading (orphaned or "undef" texts, missing city names)
+	static void fix_broken_texts();
+
 	// since enlargement will require new hashes
 	static void enlarge_map( sint16 new_size_x, sint16 new_size_y );
 
@@ -430,7 +433,8 @@ public:
 	*/
 	inline const koord3d& get_pos() const { return pos; }
 
-	inline void set_pos(koord3d newpos) { pos = newpos;}
+	/// changes the position; a label (stored by position) moves along
+	void set_pos(koord3d newpos);
 
 	// slope are now maintained locally
 	slope_t::type get_grund_hang() const { return slope; }
@@ -474,7 +478,7 @@ public:
 		}
 	}
 
-	void set_hoehe(sint8 h) { pos.z = h;}
+	void set_hoehe(sint8 h) { set_pos(koord3d(pos.x, pos.y, h)); }
 
 	// Helper functions for underground modes
 	//
@@ -949,8 +953,8 @@ public:
 	void* operator new(size_t s);
 	void  operator delete(void* p, size_t s);
 
-	bool is_use_track_wt_ex_image(ribi_t::ribi backward_ribi);
-	bool is_use_wayobj_ex_image(ribi_t::ribi backward_ribi);
+	/// true if both ends of the main line of a T junction turn away from its branch (Y junction)
+	bool is_use_ex_image(waytype_t wt, ribi_t::ribi backward_ribi);
 
 };
 
