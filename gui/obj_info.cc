@@ -13,6 +13,8 @@
 #include "components/gui_button.h"
 #include "components/gui_label.h"
 #include "../simhalt.h"
+#include "../player/simplay.h"
+#include "../dataobj/environment.h"
 #include "../simplan.h"
 #include "../obj/gebaeude.h"
 #include "../boden/grund.h"
@@ -48,7 +50,10 @@ class halt_name_button_t : public button_t, public action_listener_t
 public:
 	halt_name_button_t(halthandle_t halt_) : halt(halt_)
 	{
-		init(button_t::roundbox | button_t::flexible, halt->get_name());
+		init(button_t::box | button_t::flexible, halt->get_name());
+		if(  const player_t *owner = halt->get_owner()  ) {
+			background_color = color_idx_to_rgb(owner->get_player_color1() + env_t::gui_player_color_dark);
+		}
 		add_listener(this);
 	}
 
