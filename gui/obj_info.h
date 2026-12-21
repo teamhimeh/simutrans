@@ -11,6 +11,9 @@
 #include "../obj/simobj.h"
 #include "base_info.h"
 #include "components/gui_obj_view_t.h"
+#include "components/gui_aligned_container.h"
+#include "../halthandle_t.h"
+#include "../tpl/vector_tpl.h"
 
 /**
  * An adapter class to display info windows for things (objects)
@@ -19,6 +22,13 @@ class obj_infowin_t : public base_infowin_t
 {
 protected:
 	obj_view_t view;
+
+	/// list of the stations covering this object (or any tile of the building)
+	gui_aligned_container_t halt_container;
+	vector_tpl<halthandle_t> shown_halts;
+
+	/// collects the covering stations and rebuilds halt_container if the set has changed
+	void update_halt_list();
 
 public:
 	obj_infowin_t(const obj_t* obj);

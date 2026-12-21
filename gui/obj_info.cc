@@ -8,7 +8,67 @@
 #include "../simworld.h"
 #include "../dataobj/translator.h"
 #include "obj_info.h"
+#include "halt_info.h"
+#include "simwin.h"
+#include "components/gui_button.h"
+#include "components/gui_label.h"
+#include "../simhalt.h"
+#include "../simplan.h"
+#include "../obj/gebaeude.h"
+#include "../boden/grund.h"
+#include "../dataobj/koord.h"
 
+
+
+namespace {
+
+/// arrow button: jumps to the station tile
+class halt_jump_button_t : public button_t, public action_listener_t
+{
+	karte_ptr_t welt;
+	koord3d pos;
+public:
+	halt_jump_button_t(koord3d pos_) : pos(pos_)
+	{
+		init(button_t::posbutton, NULL);
+		add_listener(this);
+	}
+
+	bool action_triggered(gui_action_creator_t*, value_t) OVERRIDE
+	{
+		welt->get_viewport()->change_world_position(pos);
+		return true;
+	}
+};
+
+/// button labelled with the station name: opens the station info
+class halt_name_button_t : public button_t, public action_listener_t
+{
+	halthandle_t halt;
+public:
+	halt_name_button_t(halthandle_t halt_) : halt(halt_)
+	{
+		init(button_t::roundbox | button_t::flexible, halt->get_name());
+		add_listener(this);
+	}
+
+	bool action_triggered(gui_action_creator_t*, value_t) OVERRIDE
+	{
+		if(  halt.is_bound()  ) {
+			create_win(new halt_info_t(halt), w_info, magic_halt_info);
+		}
+		return true;
+	}
+};
+
+struct halt_entry_t
+{
+	halthandle_t halt;
+	uint32 dist;
+	koord3d jump_pos;
+};
+
+}
 
 
 obj_infowin_t::obj_infowin_t(const obj_t* obj) :
@@ -18,6 +78,106 @@ obj_infowin_t::obj_infowin_t(const obj_t* obj) :
 	textarea.set_width( textarea.get_size().w + get_base_tile_raster_width() - 64);
 	fill_buffer();
 	set_embedded(&view);
+
+	halt_container.set_table_layout(3,0);
+	add_component(&halt_container);
+	update_halt_list();
+}
+
+
+void obj_infowin_t::update_halt_list()
+{
+	const obj_t *obj = get_obj();
+	if(  !obj  ) {
+		return;
+	}
+
+	// tiles to check: all tiles for multi-tile buildings, otherwise the tile of the object
+	vector_tpl<koord3d> tiles;
+	if(  const gebaeude_t *gb = dynamic_cast<const gebaeude_t *>(obj)  ) {
+		vector_tpl<grund_t *> grs;
+		gb->get_tile_list(grs);
+		FOR(vector_tpl<grund_t *>, gr, grs) {
+			tiles.append(gr->get_pos());
+		}
+	}
+	if(  tiles.empty()  ) {
+		tiles.append(obj->get_pos());
+	}
+
+	vector_tpl<halt_entry_t> entries;
+	for(  uint32 i = 0;  i < tiles.get_count();  i++  ) {
+		const koord3d tpos = tiles[i];
+		const planquadrat_t *plan = welt->access(tpos.get_2d());
+		if(  !plan  ) {
+			continue;
+		}
+		const halthandle_t *list = plan->get_haltlist();
+		for(  uint8 h = 0;  h < plan->get_haltlist_count();  h++  ) {
+			halthandle_t halt = list[h];
+			if(  !halt.is_bound()  ) {
+				continue;
+			}
+			const koord next = halt->get_next_pos(tpos.get_2d());
+			if(  next == koord::invalid  ) {
+				continue;
+			}
+			const uint32 dist = shortest_distance(tpos.get_2d(), next);
+			bool found = false;
+			for(  uint32 j = 0;  j < entries.get_count();  j++  ) {
+				if(  entries[j].halt == halt  ) {
+					found = true;
+					if(  dist < entries[j].dist  ) {
+						entries[j].dist = dist;
+						grund_t *gr = halt->get_ground_closest_to(tpos.get_2d());
+						if(  gr  ) entries[j].jump_pos = gr->get_pos();
+					}
+					break;
+				}
+			}
+			if(  !found  ) {
+				halt_entry_t e;
+				e.halt = halt;
+				e.dist = dist;
+				grund_t *gr = halt->get_ground_closest_to(tpos.get_2d());
+				e.jump_pos = gr ? gr->get_pos() : koord3d(next, tpos.z);
+				entries.append(e);
+			}
+		}
+	}
+
+	// sort by distance (few entries, insertion sort)
+	for(  uint32 i = 1;  i < entries.get_count();  i++  ) {
+		for(  uint32 j = i;  j > 0  &&  entries[j].dist < entries[j-1].dist;  j--  ) {
+			halt_entry_t tmp = entries[j];
+			entries[j] = entries[j-1];
+			entries[j-1] = tmp;
+		}
+	}
+
+	// unchanged?
+	bool same = entries.get_count() == shown_halts.get_count();
+	for(  uint32 i = 0;  same  &&  i < entries.get_count();  i++  ) {
+		same = entries[i].halt == shown_halts[i];
+	}
+	if(  same  ) {
+		return;
+	}
+
+	shown_halts.clear();
+	halt_container.remove_all();
+	if(  !entries.empty()  ) {
+		halt_container.new_component_span<gui_label_t>("Stations covering this tile", 3);
+		for(  uint32 i = 0;  i < entries.get_count();  i++  ) {
+			shown_halts.append(entries[i].halt);
+			halt_container.new_component<halt_jump_button_t>(entries[i].jump_pos);
+			halt_container.new_component<halt_name_button_t>(entries[i].halt);
+			gui_label_buf_t *lb = halt_container.new_component<gui_label_buf_t>();
+			lb->buf().printf("%u %s", entries[i].dist, translator::translate("tiles"));
+			lb->update();
+		}
+	}
+	recalc_size();
 }
 
 
@@ -36,6 +196,7 @@ void obj_infowin_t::fill_buffer()
 void obj_infowin_t::draw(scr_coord pos, scr_size size)
 {
 	const cbuffer_t old_buf(buf);
+	update_halt_list();
 	fill_buffer();
 	if(  strcmp( buf, old_buf )  ) {
 		recalc_size();
