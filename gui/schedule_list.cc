@@ -480,6 +480,8 @@ bool schedule_list_gui_t::infowin_event(const event_t *ev)
 {
 	if(  dragging_scl_splitter  ) {
 		if(  IS_LEFTDRAG(ev)  ) {
+			const sint16 new_h = scl_drag_start_height + (ev->my - scl_drag_start_y);
+			tabs.set_size(scr_size(tabs.get_size().w, new_h));
 			update_left_column_layout();
 			return true;
 		}
@@ -489,13 +491,14 @@ bool schedule_list_gui_t::infowin_event(const event_t *ev)
 		}
 	}
 	else if(  IS_LEFTCLICK(ev)  ) {
-		const sint16 splitter_y = D_TITLEBAR_HEIGHT + D_MARGIN_TOP + LEFT_SCL_HEIGHT;
+		const sint16 current_h = tabs.get_size().h;
+		const sint16 splitter_y = D_TITLEBAR_HEIGHT + D_MARGIN_TOP + current_h;
 		const sint16 left_col_w = 3*D_BUTTON_WIDTH + 2*D_H_SPACE;
 		if(  ev->mx >= D_MARGIN_LEFT  &&  ev->mx <= D_MARGIN_LEFT + left_col_w  &&
 		     ev->my >= splitter_y - 8  &&  ev->my <= splitter_y + D_V_SPACE + 8  ) {
 			dragging_scl_splitter = true;
 			scl_drag_start_y = ev->my;
-			scl_drag_start_height = LEFT_SCL_HEIGHT;
+			scl_drag_start_height = current_h;
 			return true;
 		}
 	}
@@ -746,7 +749,7 @@ void schedule_list_gui_t::draw(scr_coord pos, scr_size size)
 
 	// draw horizontal splitter grip between line list and filter row
 	{
-		const sint16 grip_y = pos.y + D_TITLEBAR_HEIGHT + D_MARGIN_TOP + LEFT_SCL_HEIGHT + D_V_SPACE / 2;
+		const sint16 grip_y = pos.y + D_TITLEBAR_HEIGHT + D_MARGIN_TOP + tabs.get_size().h + D_V_SPACE / 2;
 		const sint16 grip_x = pos.x + D_MARGIN_LEFT;
 		const sint16 grip_w = 3 * D_BUTTON_WIDTH + 2 * D_H_SPACE;
 		const PIXVAL line_col = dragging_scl_splitter ? color_idx_to_rgb(COL_ORANGE) : color_idx_to_rgb(SYSCOL_HIGHLIGHT);
@@ -859,7 +862,7 @@ void schedule_list_gui_t::update_left_column_layout()
 		(sint16)MIN_SCL_HEIGHT,
 		(sint16)(get_client_windowsize().h - D_MARGIN_TOP - left_fixed_below - MIN_HALTESTELLEN_HEIGHT)
 	);
-	const sint16 clamped_scl_height = clamp((sint16)LEFT_SCL_HEIGHT, (sint16)MIN_SCL_HEIGHT, max_scl_height);
+	const sint16 clamped_scl_height = clamp((sint16)tabs.get_size().h, (sint16)MIN_SCL_HEIGHT, max_scl_height);
 
 	const sint16 left_col_w = 3*D_BUTTON_WIDTH + 2*D_H_SPACE;
 	scl.set_size(scr_size(left_col_w, clamped_scl_height));
