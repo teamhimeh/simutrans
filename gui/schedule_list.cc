@@ -168,12 +168,12 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	scl_drag_start_height = 0;
 
 	scl.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP));
-	scl.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, scl_height));
+	scl.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, LEFT_SCL_HEIGHT));
 	scl.add_listener(this);
 
 	// tab panel
 	tabs.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP));
-	tabs.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, scl_height));
+	tabs.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, LEFT_SCL_HEIGHT));
 	tabs.add_tab(&scl, translator::translate("All"));
 	max_idx = 0;
 	tabs_to_lineindex[max_idx++] = simline_t::line;
@@ -480,7 +480,6 @@ bool schedule_list_gui_t::infowin_event(const event_t *ev)
 {
 	if(  dragging_scl_splitter  ) {
 		if(  IS_LEFTDRAG(ev)  ) {
-			scl_height = scl_drag_start_height + (ev->my - scl_drag_start_y);
 			update_left_column_layout();
 			return true;
 		}
@@ -490,13 +489,13 @@ bool schedule_list_gui_t::infowin_event(const event_t *ev)
 		}
 	}
 	else if(  IS_LEFTCLICK(ev)  ) {
-		const sint16 splitter_y = D_TITLEBAR_HEIGHT + D_MARGIN_TOP + scl_height;
+		const sint16 splitter_y = D_TITLEBAR_HEIGHT + D_MARGIN_TOP + LEFT_SCL_HEIGHT;
 		const sint16 left_col_w = 3*D_BUTTON_WIDTH + 2*D_H_SPACE;
 		if(  ev->mx >= D_MARGIN_LEFT  &&  ev->mx <= D_MARGIN_LEFT + left_col_w  &&
 		     ev->my >= splitter_y - 8  &&  ev->my <= splitter_y + D_V_SPACE + 8  ) {
 			dragging_scl_splitter = true;
 			scl_drag_start_y = ev->my;
-			scl_drag_start_height = scl_height;
+			scl_drag_start_height = LEFT_SCL_HEIGHT;
 			return true;
 		}
 	}
@@ -747,7 +746,7 @@ void schedule_list_gui_t::draw(scr_coord pos, scr_size size)
 
 	// draw horizontal splitter grip between line list and filter row
 	{
-		const sint16 grip_y = pos.y + D_TITLEBAR_HEIGHT + D_MARGIN_TOP + scl_height + D_V_SPACE / 2;
+		const sint16 grip_y = pos.y + D_TITLEBAR_HEIGHT + D_MARGIN_TOP + LEFT_SCL_HEIGHT + D_V_SPACE / 2;
 		const sint16 grip_x = pos.x + D_MARGIN_LEFT;
 		const sint16 grip_w = 3 * D_BUTTON_WIDTH + 2 * D_H_SPACE;
 		const PIXVAL line_col = dragging_scl_splitter ? color_idx_to_rgb(COL_ORANGE) : color_idx_to_rgb(SYSCOL_HIGHLIGHT);
@@ -860,17 +859,17 @@ void schedule_list_gui_t::update_left_column_layout()
 		(sint16)MIN_SCL_HEIGHT,
 		(sint16)(get_client_windowsize().h - D_MARGIN_TOP - left_fixed_below - MIN_HALTESTELLEN_HEIGHT)
 	);
-	scl_height = clamp(scl_height, (sint16)MIN_SCL_HEIGHT, max_scl_height);
+	const sint16 clamped_scl_height = clamp((sint16)LEFT_SCL_HEIGHT, (sint16)MIN_SCL_HEIGHT, max_scl_height);
 
 	const sint16 left_col_w = 3*D_BUTTON_WIDTH + 2*D_H_SPACE;
-	scl.set_size(scr_size(left_col_w, scl_height));
-	tabs.set_size(scr_size(left_col_w, scl_height));
+	scl.set_size(scr_size(left_col_w, clamped_scl_height));
+	tabs.set_size(scr_size(left_col_w, clamped_scl_height));
 
-	lbl_filter.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP + scl_height + D_V_SPACE + D_GET_CENTER_ALIGN_OFFSET(LINESPACE, D_BUTTON_HEIGHT)));
-	inp_filter.set_pos(scr_coord(D_MARGIN_LEFT + D_BUTTON_WIDTH + D_H_SPACE, D_MARGIN_TOP + scl_height + D_V_SPACE));
-	bt_memo_filter.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP + scl_height + D_V_SPACE + D_EDIT_HEIGHT + D_V_SPACE));
+	lbl_filter.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP + clamped_scl_height + D_V_SPACE + D_GET_CENTER_ALIGN_OFFSET(LINESPACE, D_BUTTON_HEIGHT)));
+	inp_filter.set_pos(scr_coord(D_MARGIN_LEFT + D_BUTTON_WIDTH + D_H_SPACE, D_MARGIN_TOP + clamped_scl_height + D_V_SPACE));
+	bt_memo_filter.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP + clamped_scl_height + D_V_SPACE + D_EDIT_HEIGHT + D_V_SPACE));
 
-	const sint16 bt_y = D_MARGIN_TOP + scl_height + D_V_SPACE + D_EDIT_HEIGHT*2 + D_V_SPACE*2 + D_INDICATOR_HEIGHT + D_V_SPACE + D_BUTTON_HEIGHT + D_V_SPACE;
+	const sint16 bt_y = D_MARGIN_TOP + clamped_scl_height + D_V_SPACE + D_EDIT_HEIGHT*2 + D_V_SPACE*2 + D_INDICATOR_HEIGHT + D_V_SPACE + D_BUTTON_HEIGHT + D_V_SPACE;
 	bt_copy_line.set_pos(scr_coord(D_MARGIN_LEFT, bt_y));
 	freight_type_c.set_pos(scr_coord(D_MARGIN_LEFT + D_BUTTON_WIDTH + D_H_SPACE, bt_y));
 	freight_type_c.set_size(scr_size(D_BUTTON_WIDTH*2 + D_H_SPACE, D_BUTTON_HEIGHT));
