@@ -12,6 +12,9 @@
 #include "simwin.h"
 #include "components/gui_button.h"
 #include "components/gui_label.h"
+#include "components/gui_image.h"
+#include "../simskin.h"
+#include "../descriptor/skin_desc.h"
 #include "../simhalt.h"
 #include "../player/simplay.h"
 #include "../dataobj/environment.h"
@@ -84,7 +87,7 @@ obj_infowin_t::obj_infowin_t(const obj_t* obj) :
 	fill_buffer();
 	set_embedded(&view);
 
-	halt_container.set_table_layout(3,0);
+	halt_container.set_table_layout(4,0);
 	add_component(&halt_container);
 	update_halt_list();
 }
@@ -172,11 +175,26 @@ void obj_infowin_t::update_halt_list()
 	shown_halts.clear();
 	halt_container.remove_all();
 	if(  !entries.empty()  ) {
-		halt_container.new_component_span<gui_label_t>("Stations covering this tile", 3);
+		halt_container.new_component_span<gui_label_t>("Stations covering this tile", 4);
 		for(  uint32 i = 0;  i < entries.get_count();  i++  ) {
 			shown_halts.append(entries[i].halt);
 			halt_container.new_component<halt_jump_button_t>(entries[i].jump_pos);
 			halt_container.new_component<halt_name_button_t>(entries[i].halt);
+			// goods icons (passengers, mail, freight); hidden ones keep their space
+			halt_container.add_table(3,1)->set_spacing(scr_size(0,0));
+			{
+				const bool enabled[3] = { entries[i].halt->get_pax_enabled(), entries[i].halt->get_mail_enabled(), entries[i].halt->get_ware_enabled() };
+				const skin_desc_t *skins[3] = { skinverwaltung_t::passengers, skinverwaltung_t::mail, skinverwaltung_t::goods };
+				for(  int k = 0;  k < 3;  k++  ) {
+					gui_image_t *img = halt_container.new_component<gui_image_t>();
+					if(  skins[k]  ) {
+						img->set_image(skins[k]->get_image_id(0), true);
+					}
+					img->set_rigid(true);
+					img->set_visible(enabled[k]);
+				}
+			}
+			halt_container.end_table();
 			gui_label_buf_t *lb = halt_container.new_component<gui_label_buf_t>();
 			lb->buf().printf("%u %s", entries[i].dist, translator::translate("tiles"));
 			lb->update();
