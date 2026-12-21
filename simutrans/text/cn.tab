@@ -421,7 +421,7 @@ Add Stop
 新建车站
 Add stops for backward travel
 为回程路段增设车站
-air
+air_wt
 空运
 aircraft_tab
 货机
