@@ -23,6 +23,73 @@ const way_desc_t *schiene_t::default_schiene=NULL;
 bool schiene_t::show_reservations = false;
 
 
+/*
+ * Lane model for can_co_reserve_offset() on switches and crossings.
+ *
+ * With a vehicle offset every vehicle is drawn beside the track centre, on its right side
+ * for a positive offset (right-hand traffic) and on its left side for a negative one
+ * (see vehicle_t::vehicle_offset_defined_by_way()).  So each tile border has two lane
+ * points, one per side.  Walking clockwise around the tile they are numbered
+ *   0 N-west, 1 N-east, 2 E-north, 3 E-south, 4 S-east, 5 S-west, 6 W-south, 7 W-north.
+ * A vehicle leaving through a border uses the clockwise-later point of it when driving
+ * on the right (e.g. heading north, the east half), entering it uses the earlier one;
+ * driving on the left is the other way round.
+ *
+ * A transit is a chord between its entry and exit point.  Two transits conflict when
+ * they share a point (same entry or same exit: merging or diverging) or when their
+ * chords cross, i.e. exactly one end of the one lies between the ends of the other.
+ * Examples (right-hand): N->E and E->N pass each other, N->S and W->E cross,
+ * N->E and E->W cross (but do not with left-hand traffic).
+ */
+static bool get_lane_point(ribi_t::ribi border, bool exiting, bool right_hand, uint8 &point)
+{
+	uint8 k;
+	switch(  border  ) {
+		case ribi_t::north: k = 0; break;
+		case ribi_t::east:  k = 1; break;
+		case ribi_t::south: k = 2; break;
+		case ribi_t::west:  k = 3; break;
+		default: return false;
+	}
+	point = 2*k + (exiting==right_hand ? 1 : 0);
+	return true;
+}
+
+
+// entry and exit lane point of the transit with corner_set dir and heading travel_dir
+static bool get_lane(ribi_t::ribi dir, ribi_t::ribi travel_dir, bool right_hand, uint8 &from, uint8 &to)
+{
+	if(  !ribi_t::is_single(travel_dir)  ) {
+		return false;
+	}
+	const ribi_t::ribi entry = ribi_t::backward(travel_dir);
+	if(  (dir & entry)==0  ) {
+		return false;
+	}
+	const ribi_t::ribi exit = dir & ~entry;
+	return  get_lane_point(entry, false, right_hand, from)  &&  get_lane_point(exit, true, right_hand, to);
+}
+
+
+bool schiene_t::lanes_do_not_cross(ribi_t::ribi d1, ribi_t::ribi h1, ribi_t::ribi d2, ribi_t::ribi h2, bool right_hand)
+{
+	uint8 a1, a2, b1, b2;
+	if(  !get_lane(d1, h1, right_hand, a1, a2)  ||  !get_lane(d2, h2, right_hand, b1, b2)  ) {
+		// incomplete information: never allow
+		return false;
+	}
+	if(  a1==b1  ||  a1==b2  ||  a2==b1  ||  a2==b2  ) {
+		// same lane at one border: merging, diverging or the same transit
+		return false;
+	}
+	// is p strictly between a1 and a2 when walking clockwise from a1?
+	const uint8 span = (a2 - a1) & 7;
+	const bool b1_inside = ((b1 - a1) & 7) < span;
+	const bool b2_inside = ((b2 - a1) & 7) < span;
+	return b1_inside == b2_inside;
+}
+
+
 schiene_t::schiene_t() : weg_t()
 {
 	reserved      = convoihandle_t();
@@ -173,7 +240,7 @@ bool schiene_t::reserve(convoihandle_t const cnv, ribi_t::ribi dir, ribi_t::ribi
 	}
 	// tile is reserved by a different convoy — try co-reservation for non-crossing bends,
 	// or for two convoys passing each other on a way with a vehicle offset
-	if(!reserved2.is_bound()  &&  ((get_ribi_unmasked()==ribi_t::all  &&  can_co_reserve_dirs(reserved_dir, dir))  ||  can_co_reserve_offset(travel_dir))) {
+	if(!reserved2.is_bound()  &&  ((get_ribi_unmasked()==ribi_t::all  &&  can_co_reserve_dirs(reserved_dir, dir))  ||  can_co_reserve_offset(dir, travel_dir))) {
 		reserved2     = cnv;
 		reserved2_dir = dir;
 		reserved2_travel_dir = travel_dir;
