@@ -495,7 +495,7 @@ bool schedule_list_gui_t::infowin_event(const event_t *ev)
 		const sint16 splitter_y = D_TITLEBAR_HEIGHT + D_MARGIN_TOP + current_h;
 		const sint16 left_col_w = 3*D_BUTTON_WIDTH + 2*D_H_SPACE;
 		if(  ev->mx >= D_MARGIN_LEFT  &&  ev->mx <= D_MARGIN_LEFT + left_col_w  &&
-		     ev->my >= splitter_y - 8  &&  ev->my <= splitter_y + D_V_SPACE + 8  ) {
+		     ev->my >= splitter_y - 4  &&  ev->my < splitter_y + D_V_SPACE  ) {
 			dragging_scl_splitter = true;
 			scl_drag_start_y = ev->my;
 			scl_drag_start_height = current_h;
