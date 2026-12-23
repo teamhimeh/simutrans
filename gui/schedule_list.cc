@@ -127,6 +127,9 @@ static uint8 idx_to_sort_mode[MAX_SORT_IDX] = { line_scrollitem_t::SORT_BY_NAME,
 static const char *idx_to_sort_text[MAX_SORT_IDX] = { "Name", "Revenue", "Transported", "Number of convois" };
 
 #define SCL_HEIGHT (15*LINESPACE)
+#define LEFT_SCL_HEIGHT (30*LINESPACE)
+#define MIN_SCL_HEIGHT (6*LINESPACE)
+#define MIN_HALTESTELLEN_HEIGHT (3*LINESPACE)
 #define RIGHT_COLUMN_OFFSET (D_MARGIN_LEFT+3*D_BUTTON_WIDTH+2*D_H_SPACE+2*D_H_SPACE)
 #define CHART_OFFSET (50) // Chart x offset to display y axis labels correctly
 
@@ -160,13 +163,17 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	// first column: scrolled list of all lines
 
 	// init scrolled list
+	dragging_scl_splitter = false;
+	scl_drag_start_y = 0;
+	scl_drag_start_height = 0;
+
 	scl.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP));
-	scl.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, SCL_HEIGHT));
+	scl.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, LEFT_SCL_HEIGHT));
 	scl.add_listener(this);
 
 	// tab panel
 	tabs.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP));
-	tabs.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, SCL_HEIGHT));
+	tabs.set_size(scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, LEFT_SCL_HEIGHT));
 	tabs.add_tab(&scl, translator::translate("All"));
 	max_idx = 0;
 	tabs_to_lineindex[max_idx++] = simline_t::line;
@@ -208,22 +215,23 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	add_component(&tabs);
 
 	// below line list: line filter
-	lbl_filter.set_pos(scr_coord( D_MARGIN_LEFT, D_MARGIN_TOP+SCL_HEIGHT+D_V_SPACE+D_GET_CENTER_ALIGN_OFFSET(LINESPACE, D_BUTTON_HEIGHT)) );
+	lbl_filter.set_pos(scr_coord( D_MARGIN_LEFT, D_MARGIN_TOP+LEFT_SCL_HEIGHT+D_V_SPACE+D_GET_CENTER_ALIGN_OFFSET(LINESPACE, D_BUTTON_HEIGHT)) );
 	add_component(&lbl_filter);
 
 	inp_filter.set_pos( scr_coord( D_MARGIN_LEFT+D_BUTTON_WIDTH+D_H_SPACE,
-		D_MARGIN_TOP+SCL_HEIGHT+D_V_SPACE ) );
+		D_MARGIN_TOP+LEFT_SCL_HEIGHT+D_V_SPACE ) );
 	inp_filter.set_size( scr_size( 2*D_BUTTON_WIDTH+D_H_SPACE, D_EDIT_HEIGHT ) );
 	inp_filter.set_text( schedule_filter, lengthof(schedule_filter) );
 	inp_filter.add_listener(this);
 	add_component(&inp_filter);
 
-	bt_memo_filter.init(button_t::square_state, "Using filter for memo",scr_coord( D_MARGIN_LEFT, D_MARGIN_TOP+SCL_HEIGHT+D_V_SPACE+D_EDIT_HEIGHT+D_V_SPACE ),scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, D_BUTTON_HEIGHT) );
+	bt_memo_filter.init(button_t::square_state, "Using filter for memo",scr_coord( D_MARGIN_LEFT, D_MARGIN_TOP+LEFT_SCL_HEIGHT+D_V_SPACE+D_EDIT_HEIGHT+D_V_SPACE ),scr_size(3*D_BUTTON_WIDTH+2*D_H_SPACE, D_BUTTON_HEIGHT) );
 	bt_memo_filter.set_tooltip(translator::translate("Using filter for memo of lines"));
 	bt_memo_filter.add_listener(this);
 	add_component(&bt_memo_filter);
 
-	sint16 bt_y = D_MARGIN_TOP+SCL_HEIGHT+D_V_SPACE+D_EDIT_HEIGHT*2+D_V_SPACE*2+D_INDICATOR_HEIGHT+D_V_SPACE+D_BUTTON_HEIGHT+D_V_SPACE ;
+	sint16 bt_y = D_MARGIN_TOP+LEFT_SCL_HEIGHT+D_V_SPACE+D_EDIT_HEIGHT*2+D_V_SPACE*2+D_INDICATOR_HEIGHT+D_V_SPACE+D_BUTTON_HEIGHT+D_V_SPACE ;
+	sint16 right_bt_y = D_MARGIN_TOP+SCL_HEIGHT+D_V_SPACE+D_EDIT_HEIGHT*2+D_V_SPACE*2+D_INDICATOR_HEIGHT+D_V_SPACE+D_BUTTON_HEIGHT+D_V_SPACE ;
 
 	// sort by what
 	for( int i=0; i<MAX_SORT_IDX;  i++ ) {
@@ -357,21 +365,21 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	add_component(&filled_bar);
 
 	// convoi list
-	scrolly_convois.set_pos(scr_coord(RIGHT_COLUMN_OFFSET-D_H_SPACE, bt_y + 2 * D_BUTTON_HEIGHT+ 3 * D_V_SPACE + 2*LINESPACE));
+	scrolly_convois.set_pos(scr_coord(RIGHT_COLUMN_OFFSET-D_H_SPACE, right_bt_y + 2 * D_BUTTON_HEIGHT+ 3 * D_V_SPACE + 2*LINESPACE));
 	scrolly_convois.set_show_scroll_x(true);
 	scrolly_convois.set_scroll_amount_y(40);
 	scrolly_convois.set_visible(false);
 	add_component(&scrolly_convois);
 
 	bt_withdraw_line.init(button_t::roundbox_state, "Withdraw All",
-		scr_coord(RIGHT_COLUMN_OFFSET, bt_y), scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
+		scr_coord(RIGHT_COLUMN_OFFSET, right_bt_y), scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
 	bt_withdraw_line.set_tooltip("Convoi is sold when all wagons are empty.");
 	bt_withdraw_line.set_visible(false);
 	bt_withdraw_line.add_listener(this);
 	add_component(&bt_withdraw_line);
 
 	bt_teleport_line_to_depot.init(button_t::roundbox_state, "Teleport All to Depot",
-		scr_coord(RIGHT_COLUMN_OFFSET, bt_y+D_BUTTON_HEIGHT+D_V_SPACE), scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
+		scr_coord(RIGHT_COLUMN_OFFSET, right_bt_y+D_BUTTON_HEIGHT+D_V_SPACE), scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
 	bt_teleport_line_to_depot.set_tooltip(translator::translate("Convoys are teleported to depot immediately (Ctrl+click to choose depot)"));
 	bt_teleport_line_to_depot.set_visible(false);
 	bt_teleport_line_to_depot.add_listener(this);
@@ -379,7 +387,7 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	
 	
 	bt_show_journey_time.init(button_t::roundbox, "Journey Time",
-		scr_coord(RIGHT_COLUMN_OFFSET+D_BUTTON_WIDTH+D_H_SPACE, bt_y),
+		scr_coord(RIGHT_COLUMN_OFFSET+D_BUTTON_WIDTH+D_H_SPACE, right_bt_y),
 		scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
 	bt_show_journey_time.set_tooltip("Show journey times between stations.");
 	bt_show_journey_time.set_visible(false);
@@ -388,7 +396,7 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	add_component(&bt_show_journey_time);
 
 	bt_goods_waiting_time.init(button_t::roundbox, "Waiting Time",
-		scr_coord(RIGHT_COLUMN_OFFSET+2*D_BUTTON_WIDTH+2*D_H_SPACE, bt_y),
+		scr_coord(RIGHT_COLUMN_OFFSET+2*D_BUTTON_WIDTH+2*D_H_SPACE, right_bt_y),
 		scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
 	bt_goods_waiting_time.set_tooltip("Show goods waiting times at stations.");
 	bt_goods_waiting_time.set_visible(false);
@@ -397,7 +405,7 @@ schedule_list_gui_t::schedule_list_gui_t(player_t *player_) :
 	add_component(&bt_goods_waiting_time);
 
 	bt_show_route_cache.init(button_t::roundbox_state, "Show Route Cache",
-		scr_coord(RIGHT_COLUMN_OFFSET+D_BUTTON_WIDTH+D_H_SPACE, bt_y+D_BUTTON_HEIGHT+D_V_SPACE),
+		scr_coord(RIGHT_COLUMN_OFFSET+D_BUTTON_WIDTH+D_H_SPACE, right_bt_y+D_BUTTON_HEIGHT+D_V_SPACE),
 		scr_size(D_BUTTON_WIDTH, D_BUTTON_HEIGHT));
 	bt_show_route_cache.set_tooltip("Show tiles of this line's route on the map and minimap.");
 	bt_show_route_cache.set_visible(false);
@@ -470,6 +478,31 @@ schedule_list_gui_t::~schedule_list_gui_t()
  */
 bool schedule_list_gui_t::infowin_event(const event_t *ev)
 {
+	if(  dragging_scl_splitter  ) {
+		if(  IS_LEFTDRAG(ev)  ) {
+			const sint16 new_h = scl_drag_start_height + (ev->my - scl_drag_start_y);
+			tabs.set_size(scr_size(tabs.get_size().w, new_h));
+			update_left_column_layout();
+			return true;
+		}
+		else if(  IS_LEFTRELEASE(ev)  ) {
+			dragging_scl_splitter = false;
+			return true;
+		}
+	}
+	else if(  IS_LEFTCLICK(ev)  ) {
+		const sint16 current_h = tabs.get_size().h;
+		const sint16 splitter_y = D_TITLEBAR_HEIGHT + D_MARGIN_TOP + current_h;
+		const sint16 left_col_w = 3*D_BUTTON_WIDTH + 2*D_H_SPACE;
+		if(  ev->mx >= D_MARGIN_LEFT  &&  ev->mx <= D_MARGIN_LEFT + left_col_w  &&
+		     ev->my >= splitter_y - 4  &&  ev->my < splitter_y + D_V_SPACE  ) {
+			dragging_scl_splitter = true;
+			scl_drag_start_y = ev->my;
+			scl_drag_start_height = current_h;
+			return true;
+		}
+	}
+
 	if(  ev->ev_class == INFOWIN  ) {
 		if(  ev->ev_code == WIN_CLOSE  ) {
 			// hide schedule on minimap (may not current, but for safe)
@@ -714,6 +747,21 @@ void schedule_list_gui_t::draw(scr_coord pos, scr_size size)
 
 	gui_frame_t::draw(pos, size);
 
+	// draw horizontal splitter grip between line list and filter row
+	{
+		const sint16 grip_y = pos.y + D_TITLEBAR_HEIGHT + D_MARGIN_TOP + tabs.get_size().h + D_V_SPACE / 2;
+		const sint16 grip_x = pos.x + D_MARGIN_LEFT;
+		const sint16 grip_w = 3 * D_BUTTON_WIDTH + 2 * D_H_SPACE;
+		const PIXVAL line_col = dragging_scl_splitter ? color_idx_to_rgb(COL_ORANGE) : color_idx_to_rgb(SYSCOL_HIGHLIGHT);
+		const PIXVAL shadow_col = color_idx_to_rgb(SYSCOL_SHADOW);
+		display_fillbox_wh_clip_rgb(grip_x, grip_y - 1, grip_w, 1, line_col, true);
+		display_fillbox_wh_clip_rgb(grip_x, grip_y, grip_w, 1, shadow_col, true);
+		// center handle bar
+		const sint16 handle_w = 24;
+		const sint16 handle_x = grip_x + (grip_w - handle_w) / 2;
+		display_fillbox_wh_clip_rgb(handle_x, grip_y - 2, handle_w, 3, line_col, true);
+	}
+
 	if(  line.is_bound()  ) {
 		if(  (!line->get_schedule()->empty()  &&  !line->get_schedule()->matches( welt, last_schedule ))  ||  last_vehicle_count != line->count_convoys()  ) {
 			update_lineinfo( line );
@@ -805,6 +853,39 @@ void schedule_list_gui_t::display(scr_coord pos)
 }
 
 
+void schedule_list_gui_t::update_left_column_layout()
+{
+	const sint16 left_fixed_below =
+		D_V_SPACE + D_EDIT_HEIGHT*2 + D_V_SPACE*2 + D_INDICATOR_HEIGHT + D_V_SPACE +
+		D_BUTTON_HEIGHT + D_V_SPACE + 3*(D_BUTTON_HEIGHT + D_V_SPACE);
+	const sint16 max_scl_height = max(
+		(sint16)MIN_SCL_HEIGHT,
+		(sint16)(get_client_windowsize().h - D_MARGIN_TOP - left_fixed_below - MIN_HALTESTELLEN_HEIGHT)
+	);
+	const sint16 clamped_scl_height = clamp((sint16)tabs.get_size().h, (sint16)MIN_SCL_HEIGHT, max_scl_height);
+
+	const sint16 left_col_w = 3*D_BUTTON_WIDTH + 2*D_H_SPACE;
+	scl.set_size(scr_size(left_col_w, clamped_scl_height));
+	tabs.set_size(scr_size(left_col_w, clamped_scl_height));
+
+	lbl_filter.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP + clamped_scl_height + D_V_SPACE + D_GET_CENTER_ALIGN_OFFSET(LINESPACE, D_BUTTON_HEIGHT)));
+	inp_filter.set_pos(scr_coord(D_MARGIN_LEFT + D_BUTTON_WIDTH + D_H_SPACE, D_MARGIN_TOP + clamped_scl_height + D_V_SPACE));
+	bt_memo_filter.set_pos(scr_coord(D_MARGIN_LEFT, D_MARGIN_TOP + clamped_scl_height + D_V_SPACE + D_EDIT_HEIGHT + D_V_SPACE));
+
+	const sint16 bt_y = D_MARGIN_TOP + clamped_scl_height + D_V_SPACE + D_EDIT_HEIGHT*2 + D_V_SPACE*2 + D_INDICATOR_HEIGHT + D_V_SPACE + D_BUTTON_HEIGHT + D_V_SPACE;
+	bt_copy_line.set_pos(scr_coord(D_MARGIN_LEFT, bt_y));
+	freight_type_c.set_pos(scr_coord(D_MARGIN_LEFT + D_BUTTON_WIDTH + D_H_SPACE, bt_y));
+	freight_type_c.set_size(scr_size(D_BUTTON_WIDTH*2 + D_H_SPACE, D_BUTTON_HEIGHT));
+	bt_new_line.set_pos(scr_coord(D_MARGIN_LEFT, bt_y + D_BUTTON_HEIGHT + D_V_SPACE));
+	bt_edit_line.set_pos(scr_coord(D_MARGIN_LEFT + D_BUTTON_WIDTH + D_H_SPACE, bt_y + D_BUTTON_HEIGHT + D_V_SPACE));
+	bt_delete_line.set_pos(scr_coord(D_MARGIN_LEFT + 2*(D_BUTTON_WIDTH + D_H_SPACE), bt_y + D_BUTTON_HEIGHT + D_V_SPACE));
+	bt_copy_data.set_pos(scr_coord(D_MARGIN_LEFT, bt_y + 2*(D_BUTTON_HEIGHT + D_V_SPACE)));
+
+	scrolly_haltestellen.set_pos(scr_coord(0, bt_y + 3*(D_BUTTON_HEIGHT + D_V_SPACE)));
+	scrolly_haltestellen.set_size(scr_size(RIGHT_COLUMN_OFFSET, get_client_windowsize().h - scrolly_haltestellen.get_pos().y));
+}
+
+
 void schedule_list_gui_t::set_windowsize(scr_size size)
 {
 	gui_frame_t::set_windowsize(size);
@@ -814,7 +895,7 @@ void schedule_list_gui_t::set_windowsize(scr_size size)
 	int button_rows = MAX_LINE_COST_GUI/button_per_row + ((MAX_LINE_COST_GUI%button_per_row)!=0);
 
 	scrolly_convois.set_size( scr_size(rest_width+D_MARGIN_RIGHT, get_client_windowsize().h-scrolly_convois.get_pos().y) );
-	scrolly_haltestellen.set_size( scr_size(RIGHT_COLUMN_OFFSET, get_client_windowsize().h-scrolly_haltestellen.get_pos().y) );
+	update_left_column_layout();
 
 	chart.set_size( scr_size( rest_width, SCL_HEIGHT-D_MARGIN_TOP-(button_rows*(D_BUTTON_HEIGHT+D_H_SPACE)) ) );
 	inp_name.set_size(scr_size(rest_width-D_BUTTON_WIDTH - D_H_SPACE, D_EDIT_HEIGHT));
