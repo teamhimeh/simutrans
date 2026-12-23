@@ -90,9 +90,14 @@ struct halt_waiting_goods_t {
     // When this is INVALID_CARGO_ARRIVED_TIME, arrived_time is not available.
     uint32 arrived_time;
 
-	halt_waiting_goods_t(const ware_t& w, uint32 t) : goods(w), arrived_time(t) {}
-    halt_waiting_goods_t() : arrived_time(INVALID_CARGO_ARRIVED_TIME) {}
-    halt_waiting_goods_t(const halt_waiting_goods_t& o) : goods(o.goods), arrived_time(o.arrived_time) {}
+    // True if the cargo walked to this stop (transit by foot). Its next leg must then be a
+    // real vehicle: passengers never make two consecutive walking legs.
+    // Cleared implicitly when the cargo is loaded into a vehicle.
+    bool arrived_by_foot;
+
+	halt_waiting_goods_t(const ware_t& w, uint32 t, bool by_foot = false) : goods(w), arrived_time(t), arrived_by_foot(by_foot) {}
+    halt_waiting_goods_t() : arrived_time(INVALID_CARGO_ARRIVED_TIME), arrived_by_foot(false) {}
+    halt_waiting_goods_t(const halt_waiting_goods_t& o) : goods(o.goods), arrived_time(o.arrived_time), arrived_by_foot(o.arrived_by_foot) {}
 };
 
 
@@ -1662,17 +1667,30 @@ bool haltestelle_t::reroute_goods(sint16 &units_remaining)
 		// remove all goods whose destination was removed from the map
 		for(  cargo_queue_t::iterator ware = warray->begin();  ware!=warray->end();  ) {
 			ware_t& goods = ware->get()->goods;
-			if(  !is_route_search_needed(goods)  ) {
-				ware++;
+			// Waiting goods which walked here keep their planned route as long as it is valid,
+			// and if it is not, the new route must not start with another walking leg.
+			const bool arrived_by_foot = ware->get()->arrived_by_foot;
+			if(  arrived_by_foot ? !is_route_search_needed_after_walk(goods) : !is_route_search_needed(goods)  ) {
+				// The planned route is kept (TBGR). But its next hop may have turned into a
+				// walking connection meanwhile (e.g. all convoys serving it were sold), and no
+				// vehicle fetches goods for a foot-only leg: walk them now, as below.
+				// (Walked-in goods never get here with a walking next hop, see
+				// is_route_search_needed_after_walk().)
+				if(  !arrived_by_foot  &&  try_foot_transit(goods)  ) {
+					ware = warray->erase(ware);
+				}
+				else {
+					ware++;
+				}
 				continue;
 			}
-			search_route_resumable(goods);
+			search_route_resumable(goods, arrived_by_foot);
 			if(  goods.get_ziel()==halthandle_t()  ) {
 				// remove invalid destinations
 				fabrik_t::update_transit( &goods, false);
 				ware = warray->erase(ware);
 			}
-			else if(  try_foot_transit(goods)  ) {
+			else if(  try_foot_transit(goods, arrived_by_foot ? 1 : 0)  ) {
 				// The (re-)routed next hop is a walking connection. No vehicle ever fetches
 				// ware bound for a foot-only leg, so it must be walked immediately here rather
 				// than left queued forever. try_foot_transit() has already forwarded it to the
@@ -2458,6 +2476,7 @@ void haltestelle_t::resize_halt_arrays(uint32 new_size)
  */
 halthandle_t haltestelle_t::last_search_origin;
 uint16 haltestelle_t::last_search_ware_catg_idx = goods_manager_t::INVALID_GOODS_INDEX;
+bool haltestelle_t::last_search_origin_by_foot = false;
 /**
  * This routine tries to find a route for a good packet (ware)
  * it will be called for
@@ -2833,16 +2852,18 @@ int haltestelle_t::search_route( const halthandle_t *const start_halts, const ui
 }
 
 
-void haltestelle_t::search_route_resumable(  ware_t &ware   )
+void haltestelle_t::search_route_resumable(  ware_t &ware, bool origin_arrived_by_foot  )
 {
 	const uint16 ware_catg_idx = ware.get_desc()->get_catg_index();
 
-	// continue search if start halt and good category did not change
-	const bool resume_search = last_search_origin == self  &&  ware_catg_idx == last_search_ware_catg_idx;
+	// continue search if start halt, good category and walking state of the origin did not change
+	// (a search for walked-in goods forbids walking out of the origin, so its result differs)
+	const bool resume_search = last_search_origin == self  &&  ware_catg_idx == last_search_ware_catg_idx  &&  origin_arrived_by_foot == last_search_origin_by_foot;
 
 	if (!resume_search) {
 		last_search_origin = self;
 		last_search_ware_catg_idx = ware_catg_idx;
+		last_search_origin_by_foot = origin_arrived_by_foot;
 		open_list.clear();
 		// set current marker
 		++current_marker;
@@ -2944,7 +2965,8 @@ void haltestelle_t::search_route_resumable(  ware_t &ware   )
 		start_data.destination    = 0;
 		start_data.depth          = 0;
 		start_data.transfer       = halthandle_t();
-		start_data.arrived_by_foot = false;
+		// goods which walked here must board a real vehicle first
+		start_data.arrived_by_foot = origin_arrived_by_foot;
 
 		markers[ self.get_id() ] = current_marker;
 	}
@@ -3012,6 +3034,8 @@ void haltestelle_t::search_route_resumable(  ware_t &ware   )
 			// so depth==0 means "resume from here", not "leave the true trip origin".
 			// Blocking foot legs at depth==0 would incorrectly forbid a legitimate mid-journey
 			// walk to the next transfer halt right after getting off a real vehicle.
+			// Goods which walked to the origin halt are covered by the first rule instead:
+			// the caller passes origin_arrived_by_foot, which is set on the start node.
 			// halt_data[] is a static array reused across searches: its .destination field is
 			// only valid for halts already touched (markers[]==current_marker) in THIS search -
 			// otherwise it is a stale leftover from a previous, unrelated search's destination set.
@@ -3323,7 +3347,7 @@ vector_tpl<halthandle_t> goods_zwischenziels;
 		// Needs rerouting
 		for(cargo_queue_t::zwischenziel_iterator itr = wares->zwischenziel_begin(zwischenziel); itr.valid();)
 		{
-			search_route_resumable(itr->get()->goods);
+			search_route_resumable(itr->get()->goods, itr->get()->arrived_by_foot);
 			if(  itr->get()->goods.get_ziel().is_bound()  ) {
 				// update_index should not be called here. Otherwise, search_route_resumable may be ran for already rerouted goods.
 				rerouted_iterators.append(itr);
@@ -3391,7 +3415,7 @@ uint32 haltestelle_t::get_ware_fuer_zwischenziel(const goods_desc_t *wtyp, const
 }
 
 
-bool haltestelle_t::vereinige_waren(const ware_t &ware)
+bool haltestelle_t::vereinige_waren(const ware_t &ware, bool arrived_by_foot)
 {
 	// merge cargos only when "load nearest first" policy is applied.
 	const settings_t &settings = world()->get_settings();
@@ -3414,7 +3438,9 @@ bool haltestelle_t::vereinige_waren(const ware_t &ware)
 	for(auto& tmp_cargo : warray->get_ziel_iterators(ware.get_ziel())) {
 		ware_t& tmp = tmp_cargo->cargo->goods;
 		// join packets with same destination
-		if(ware.same_destination(tmp)) {
+		// (and the same walking state: otherwise a walked-in packet could receive a route
+		// starting with another walk, or a vehicle-arrived packet would lose its walk option)
+		if(  ware.same_destination(tmp)  &&  tmp_cargo->cargo->arrived_by_foot==arrived_by_foot  ) {
 			if(  ware.get_zwischenziel().is_bound()  &&  ware.get_zwischenziel()!=self  ) {
 				// update route if there is newer route
 				tmp.set_transit_halts( ware.get_transit_halts() );
@@ -3435,7 +3461,7 @@ bool haltestelle_t::vereinige_waren(const ware_t &ware)
 		ware_t rest( ware );
 		rest.menge = 0;
 		rest.add_goods( surplus );
-		add_goods_to_halt( halt_waiting_goods_t( rest, welt->get_ticks() ) );
+		add_goods_to_halt( halt_waiting_goods_t( rest, welt->get_ticks(), arrived_by_foot ) );
 	}
 	resort_freight_info = true;
 	return true;
@@ -3514,19 +3540,25 @@ uint32 haltestelle_t::starte_mit_route(ware_t ware, uint8 foot_steps)
 		}
 	}
 
-	// passt das zu bereits wartender ware ?
-	if(vereinige_waren(ware)) {
-		// dann sind wir schon fertig;
-		return ware.menge;
-	}
+	// foot_steps>0: the ware has just walked here, so its next leg must be a real vehicle
+	const bool arrived_by_foot = foot_steps > 0;
 
 	// If the next hop is a foot-path, walk passengers immediately — no vehicle needed.
+	// Checked before joining: joining copies our route onto the waiting packet, and a
+	// waiting packet whose next hop is a walk would never be picked up by any vehicle.
 	if(  try_foot_transit(ware, foot_steps)  ) {
 		return ware.menge;
 	}
 
+	// passt das zu bereits wartender ware ?
+	// (walked-in and vehicle-arrived goods are kept apart until they board the next vehicle)
+	if(vereinige_waren(ware, arrived_by_foot)) {
+		// dann sind wir schon fertig;
+		return ware.menge;
+	}
+
 	// add to internal storage
-	add_goods_to_halt(halt_waiting_goods_t(ware, welt->get_ticks()));
+	add_goods_to_halt(halt_waiting_goods_t(ware, welt->get_ticks(), arrived_by_foot));
 
 	return ware.menge;
 }
@@ -3572,6 +3604,7 @@ dbg->warning("haltestelle_t::liefere_an()","%d %s delivered to %s have no longer
 	if(  ware.get_zwischenziel()==self  ) {
 		ware.pop_first_transit_halts();
 	}
+	bool target_changed = false;
 	if(  is_route_search_needed(ware)  ) {
 		halthandle_t old_target = ware.get_ziel();
 
@@ -3581,14 +3614,18 @@ dbg->warning("haltestelle_t::liefere_an()","%d %s delivered to %s have no longer
 			fabrik_t::update_transit( &ware, false );
 			return ware.menge;
 		}
-		// try to join with existing freight only if target has changed
-		if(old_target != ware.get_ziel()  &&  vereinige_waren(ware)) {
-			return ware.menge;
-		}
+		target_changed = old_target != ware.get_ziel();
 	}
 
 	// If the (re-)routed next hop is a foot-path, teleport immediately.
+	// Checked before joining: joining copies our route onto the waiting packet, and a
+	// waiting packet whose next hop is a walk would never be picked up by any vehicle.
 	if(  try_foot_transit(ware)  ) {
+		return ware.menge;
+	}
+
+	// try to join with existing freight only if target has changed
+	if(  target_changed  &&  vereinige_waren(ware)  ) {
 		return ware.menge;
 	}
 
@@ -4384,6 +4421,9 @@ void haltestelle_t::rdwr(loadsave_t *file)
 						sint64 pointer = (sint64)ware.get(); 
 						file->rdwr_longlong(pointer); // save the address
 					}
+					if(  file->get_OTRP_version()>=65  ) {
+						file->rdwr_bool(ware->arrived_by_foot);
+					}
 				}
 			}
 		}
@@ -4421,15 +4461,19 @@ void haltestelle_t::rdwr(loadsave_t *file)
 					if(  file->get_OTRP_version()>=40  ) {
 						file->rdwr_longlong(archived_address);
 					}
+					bool arrived_by_foot = false;
+					if(  file->get_OTRP_version()>=65  ) {
+						file->rdwr_bool(arrived_by_foot);
+					}
 					if(  ware.get_desc()  &&  ware.menge>0  &&  welt->is_within_limits(ware.get_zielpos())  ) {
-						cargo_item_t goods_ref = add_goods_to_halt(halt_waiting_goods_t(ware, arrived_time));
+						cargo_item_t goods_ref = add_goods_to_halt(halt_waiting_goods_t(ware, arrived_time, arrived_by_foot));
 						if(  file->get_OTRP_version()>=40  ) {
 							archived_cargo_address_table.emplace(archived_address, goods_ref);
 						}
 						// restore in-transit information
 						fabrik_t::update_transit( &ware, true );
 						FOR(vector_tpl<ware_t>, &extra, split_off) {
-							add_goods_to_halt(halt_waiting_goods_t(extra, arrived_time));
+							add_goods_to_halt(halt_waiting_goods_t(extra, arrived_time, arrived_by_foot));
 							fabrik_t::update_transit( &extra, true );
 						}
 					}
@@ -5679,10 +5723,25 @@ bool haltestelle_t::is_route_search_needed(const ware_t &ware) const {
 		// Not using time based goods routing -> Always reroute
 		return true;
 	}
+	return !is_planned_route_valid(ware);
+}
+
+
+bool haltestelle_t::is_route_search_needed_after_walk(const ware_t &ware) const {
+	if(  !is_planned_route_valid(ware)  ) {
+		return true;
+	}
+	// The planned route starts with another walking leg (e.g. stale route or changed links):
+	// it is not allowed right after a walk, so a new route is needed.
+	return is_foot_path_connection(ware.get_zwischenziel(), ware.get_desc()->get_catg_index());
+}
+
+
+bool haltestelle_t::is_planned_route_valid(const ware_t &ware) const {
 	const halthandle_t next_transfer_halt = ware.get_zwischenziel();
 	if(  !next_transfer_halt.is_bound()  ||  next_transfer_halt==self  ) {
 		// The next transfer halt is not planned.
-		return true;
+		return false;
 	}
 	// Check if the valid connection exists for each transfer step.
 	halthandle_t transfer_halt = self;
@@ -5697,11 +5756,11 @@ bool haltestelle_t::is_route_search_needed(const ware_t &ware) const {
 			}
 		}
 		if(  !connection_found  ) {
-			return true; // No available connection for this step.
+			return false; // No available connection for this step.
 		}
 		transfer_halt = next_transfer_halt;
 	}
-	return false;
+	return true;
 }
 
 
