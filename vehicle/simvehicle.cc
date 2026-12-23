@@ -4479,8 +4479,10 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 	}
 	cnv->set_next_reservation_index( 0 );	// nothing to reserve
 	target_halt = halthandle_t();	// no block reserved
-	uint16 len = pass_next?0:(welt->get_settings().get_advance_to_end() ? 8888 : cnv->get_entire_convoy_length());
-	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification());
+	const sint32 convoy_length = cnv->get_entire_convoy_length();
+	// With advance_to_end, len is 8888 and only makes the route go to the end of the stop; the real convoy length decides whether the stop is too short.
+	uint16 len = pass_next?0:(welt->get_settings().get_advance_to_end() ? 8888 : convoy_length);
+	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification(), convoy_length);
 	if(  r  ) {
 		cnv->set_use_electric(cnv->is_electrification());
 		if(  r == route_t::valid_route_halt_too_short  ) {
@@ -4490,7 +4492,7 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 		}
 		return true;
 	} else {
-		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification());
+		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification(), convoy_length);
 		if(  r  ) {
 			cnv->set_use_electric(false);
 			if(  r == route_t::valid_route_halt_too_short  ) {
@@ -4583,7 +4585,7 @@ bool rail_vehicle_t::check_next_tile(const grund_t *bd, const bool need_electric
 				return true;
 			}
 			// two convoys may pass each other on a way with a vehicle offset
-			if(  sch->can_co_reserve_offset(approach)  ) {
+			if(  sch->can_co_reserve_offset_approach(approach)  ) {
 				return true;
 			}
 		}
@@ -5483,7 +5485,10 @@ bool rail_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, ui
 	/* this should happen only before signals ...
 	 * but if it is already reserved, we can save lots of other checks later
 	 */
-	if(  !w->can_reserve(cnv->self, ribi_t::none, ribi_type(get_pos(), gr->get_pos()))  ) {
+	// pass the corner_set too: on a switch or crossing schiene_t::can_co_reserve_offset()
+	// needs it besides the heading (route_index indexes gr, see hop())
+	const ribi_t::ribi next_corner_set = (route_index<cnv->get_route()->get_count()  &&  cnv->get_route()->at(route_index)==gr->get_pos()) ? cnv->get_route()->get_corner_set(route_index) : (ribi_t::ribi)ribi_t::none;
+	if(  !w->can_reserve(cnv->self, next_corner_set, ribi_type(get_pos(), gr->get_pos()))  ) {
 		restart_speed = 0;
 		return false;
 	}

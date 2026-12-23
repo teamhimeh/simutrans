@@ -734,7 +734,9 @@ void weg_t::calc_image()
 			set_images(image_flat, ribi, snow);
 
 			// recalc image of neighbors also when this changed to non-diagonal
-			if(recursion == 0) {
+			// (a fourway tile that is two close diagonals decides about the bends at the end of the
+			// staircase, see calc_diagonal(), so it passes the change on to them one level further)
+			if(  recursion == 0  ||  (recursion == 1  &&  ribi == ribi_t::all  &&  desc->has_close_diagonal_image())  ) {
 				recursion++;
 				for(int r = 0; r < 4; r++) {
 					if(  from->get_neighbour(to, get_waytype(), ribi_t::nesw[r])  ) {
@@ -957,6 +959,21 @@ void weg_t::check_diagonal()
 }
 
 
+// true, if the neighbour of from in direction dir is a fourway tile that is two close diagonals
+// and whose diagonals continue the one of a bend with ribi (state 2: the northeast/southwest
+// bends continue, state 1: the northwest/southeast bends continue)
+static bool is_close_diagonal_neighbour(const grund_t *from, waytype_t wt, ribi_t::ribi dir, ribi_t::ribi ribi)
+{
+	grund_t *to;
+	if(  from->get_neighbour(to, wt, dir)  ) {
+		const weg_t *w = to->get_weg(wt, ribi_t::backward(dir));
+		const uint8 expected = (ribi == (ribi_t::north | ribi_t::east)  ||  ribi == (ribi_t::south | ribi_t::west)) ? 2 : 1;
+		return w != NULL  &&  w->calc_close_diagonal_state() == expected;
+	}
+	return false;
+}
+
+
 // true, if this way lies on a diagonal (by its shape and its neighbours only,
 // whether or not the way has diagonal images; does not change any flag)
 bool weg_t::calc_diagonal() const
@@ -1006,6 +1023,19 @@ bool weg_t::calc_diagonal() const
 	// next to fourway tiles of close diagonals (or switches) on both sides
 	if(  !diagonal  &&  desc->has_close_diagonal_image()  ) {
 		diagonal = (r1 == rback || ribi_t::is_threeway(r1)) && (r2 == rback || ribi_t::is_threeway(r2));
+		if(  !diagonal  ) {
+			// end of a staircase of close diagonals: one side is a fourway tile that is itself two
+			// close diagonals, the other side is a dead end (a single way pointing at us), so the
+			// bend has no second neighbour to be diagonal against
+			const ribi_t::ribi dir1 = ribi_t::rotate45(ribi);
+			const ribi_t::ribi dir2 = ribi_t::rotate45l(ribi);
+			if(  r1 == ribi_t::all  &&  r2 == ribi_t::backward(dir2)  ) {
+				diagonal = is_close_diagonal_neighbour(from, get_waytype(), dir1, ribi);
+			}
+			else if(  r2 == ribi_t::all  &&  r1 == ribi_t::backward(dir1)  ) {
+				diagonal = is_close_diagonal_neighbour(from, get_waytype(), dir2, ribi);
+			}
+		}
 	}
 
 	return diagonal;
@@ -1015,16 +1045,20 @@ bool weg_t::calc_diagonal() const
 // checks, if this fourway way is two close diagonals
 void weg_t::check_close_diagonal()
 {
-	close_diagonal_state = 0;
+	close_diagonal_state = calc_close_diagonal_state();
+}
 
+
+uint8 weg_t::calc_close_diagonal_state() const
+{
 	// without close diagonal images, close diagonals are built as two ways on one tile
 	if(  get_ribi_unmasked() != ribi_t::all  ||  desc == NULL  ||  !desc->has_close_diagonal_image()  ) {
-		return;
+		return 0;
 	}
 
 	grund_t *from = welt->lookup(get_pos());
 	if(  from == NULL  ) {
-		return;
+		return 0;
 	}
 
 	grund_t *to;
@@ -1033,29 +1067,29 @@ void weg_t::check_close_diagonal()
 	for(  uint8 i = 0;  i < 4;  i++  ) {
 		if(  !from->get_neighbour(to, get_waytype(), ribi_t::nesw[i])  ) {
 			// only happens during construction of ways
-			return;
+			return 0;
 		}
 		r[i] = to->get_weg_ribi_unmasked(get_waytype(), ribi_t::backward(ribi_t::nesw[i]));
 		if(  !ribi_t::is_bend(r[i])  ) {
 			// only one entry point
 			if(  non_bent++  ) {
-				return;
+				return 0;
 			}
 		}
 	}
 	if(  r[0] == r[1]  ||  r[2] == r[3]  ) {
 		if(  r[0] + r[2] != ribi_t::all  &&  r[1] + r[3] != ribi_t::all  ) {
 			// entry and exit not parallel => crossing
-			return;
+			return 0;
 		}
-		close_diagonal_state = 2;
+		return 2;
 	}
 	else {
 		if(  r[0] + r[1] != ribi_t::all  &&  r[2] + r[3] != ribi_t::all  ) {
 			// entry and exit not parallel => crossing
-			return;
+			return 0;
 		}
-		close_diagonal_state = 1;
+		return 1;
 	}
 }
 

@@ -147,6 +147,7 @@ bool obj_reader_t::load(const char *path, const char *message)
 		if(  ground_desc_t::outside==NULL  ) {
 			// defining the pak tile width ....
 			if (!read_file((name+"ground.Outside.pak").c_str())) {
+				dbg->error("obj_reader_t::load()", "could not load '%sground.Outside.pak' (missing, truncated, or newer pak format); aborting pak loading", name.c_str());
 				return false;
 			}
 
@@ -167,7 +168,9 @@ DBG_MESSAGE("obj_reader_t::load()", "reading from '%s'", name.c_str());
 			sorted_find.insert_ordered(i,cmp);
 		}
 		FORX(vector_tpl<const char*>, const& i, sorted_find, ++n) {
-			read_file(i);
+			if (!read_file(i)) {
+				dbg->error("obj_reader_t::load()", "could not load '%s' (missing, truncated, or newer pak format); its objects are skipped", i);
+			}
 			if ((n & step) == 0 && drawing) {
 				ls.set_progress(n);
 			}
