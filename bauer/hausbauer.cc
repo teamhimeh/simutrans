@@ -948,6 +948,18 @@ static uint8 clear_joined_end( uint8 layout, ribi_t::ribi dir )
 }
 
 
+// Which side of the track the platform face bit (8) means depends on the shape of the stop:
+// it is mirrored east-west on vertical diagonals (north-east or south-west bends) compared to all other shapes.
+uint8 hausbauer_t::get_neighbour_platform_face( uint8 nb_layout, ribi_t::ribi dir, ribi_t::ribi own_leg )
+{
+	const ribi_t::ribi nb_leg = gebaeude_t::get_diagonal_layout_ribi(nb_layout);
+	const bool nb_vertical = nb_leg == ribi_t::northeast  ||  nb_leg == ribi_t::southwest;
+	const bool own_vertical = own_leg == ribi_t::northeast  ||  own_leg == ribi_t::southwest;
+	const bool mirrored = (dir & ribi_t::northsouth)  &&  nb_vertical != own_vertical;
+	return (nb_layout ^ (mirrored ? 8 : 0)) & 8;
+}
+
+
 // A stop, slope stop or depot with the axis @p axis (0 = north-south, 1 = east-west) has been built next to @p gb:
 // updates the platform end of @p gb. @p dir : direction from @p gb towards the new building
 static void join_neighbour_platform( gebaeude_t *gb, ribi_t::ribi dir, int axis )
@@ -1097,6 +1109,7 @@ uint8 hausbauer_t::calc_diagonal_station_layout(koord3d pos, const ribi_t::ribi 
 	const uint8 up_left_directions = (diagonal_direction_bits == 0x10) ? ribi_t::northwest: ribi_t::southwest;
 	uint8 corner_bits = 3; // (1<<1), (1<<2), will be left shifted. Use the isolated image by default.
 	uint8 front_back_bit = 0; // (1<<3)
+	bool face_from_oriented_stop = false; // diagonal and slope neighbours take precedence over straight ones
 	for(  unsigned i=0;  i<4;  i++  ) {
 		if(  (ribi_t::nesw[i] & way_connection) == 0  ) { continue; }
 		gebaeude_t* gb = neighbour_diagonal_stops[i];
@@ -1115,11 +1128,16 @@ uint8 hausbauer_t::calc_diagonal_station_layout(koord3d pos, const ribi_t::ribi 
 			// gb is a stop on a diagonal way or on a slope.
 			layoutbase = clear_joined_end( layoutbase, back );
 			gb->set_tile_toward( back, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
-			front_back_bit = layoutbase & (1<<3);
+			front_back_bit = get_neighbour_platform_face( layoutbase, back, way_connection );
+			face_from_oriented_stop = true;
 		} else if(  gb_desc_all_layouts >= 8  ) {
-			// for a stop on a straight way, just change adjoining stop connection bits.
+			// for a stop on a straight way, change adjoining stop connection bits.
 			layoutbase = clear_joined_end( layoutbase, back );
 			gb->set_tile_toward( back, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
+			// take over the platform side of a straight stop which continues our track
+			if(  !face_from_oriented_stop  &&  (layoutbase & 1) == ((ribi_t::nesw[i] & ribi_t::eastwest) ? 1 : 0)  ) {
+				front_back_bit = get_neighbour_platform_face( layoutbase, back, way_connection );
+			}
 		}
 	}
 	
