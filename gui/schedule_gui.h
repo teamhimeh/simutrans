@@ -63,8 +63,8 @@ class schedule_gui_t : public gui_frame_t, public action_listener_t
 	button_t bt_revert, bt_return, bt_make_first;
 	button_t bt_wait_load;
 
-	gui_label_t lb_wait, lb_load, lb_departure_slot_group, lb_max_load;
-	gui_numberinput_t numimp_load, numimp_wait_load, numimp_max_load;
+	gui_label_t lb_wait, lb_load, lb_departure_slot_group, lb_max_load, lb_max_freight_weight;
+	gui_numberinput_t numimp_load, numimp_wait_load, numimp_max_load, numimp_max_freight_weight;
 	// waiting time expressed directly in units of 1/spacing_shift_divisor of a month (linear, like spacing_shift)
 	gui_numberinput_t numimp_wait_load_divisor;
 	
@@ -80,7 +80,7 @@ class schedule_gui_t : public gui_frame_t, public action_listener_t
 	button_t bt_no_use_electric;
 	button_t bt_no_load, bt_no_unload, bt_tmp_schedule, bt_wait_for_time, 
 		bt_same_dep_time, bt_full_load_acceleration, bt_full_load_time, bt_single_freight_destination,bt_unload_all,bt_transfer_interval, bt_balance_speed_kmh_of_convoi,
-		bt_load_before_departure, bt_reverse_convoy, bt_reverse_coupling, bt_wait_coupling_done, bt_uncouple_child, bt_max_speed_kmh_of_convoi, bt_no_overtake, bt_max_load_all_stops, bt_pass_stop,
+		bt_load_before_departure, bt_reverse_convoy, bt_reverse_coupling, bt_wait_coupling_done, bt_uncouple_child, bt_max_speed_kmh_of_convoi, bt_no_overtake, bt_max_load_all_stops, bt_max_freight_weight_all_stops, bt_pass_stop,
 		bt_temp_load, bt_temp_unload, bt_temp_unload_all, bt_drive_without_reservation, bt_all_without_reservation;
 	button_t bt_reverse_default;
 	button_t bt_up, bt_down;

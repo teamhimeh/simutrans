@@ -455,6 +455,11 @@ void schedule_t::rdwr(loadsave_t *file)
 			} else {
 				entries[i].allow_depart_line = linehandle_t();
 			}
+			if(file->get_OTRP_version()>=65) {
+				file->rdwr_short(entries[i].max_freight_weight);
+			} else {
+				entries[i].max_freight_weight = 0;
+			}
 		}
 	}
 	if(file->is_loading()) {
@@ -514,6 +519,7 @@ bool schedule_t::matches(karte_t *welt, const schedule_t *schedule)
 		&&  schedule->entries[(uint8)f2].spacing_shift == entries[(uint8)f1].spacing_shift
 		&&  schedule->entries[(uint8)f2].delay_tolerance == entries[(uint8)f1].delay_tolerance
 		&&  schedule->entries[(uint8)f2].maximum_loading == entries[(uint8)f1].maximum_loading
+		&&  schedule->entries[(uint8)f2].max_freight_weight == entries[(uint8)f1].max_freight_weight
 		&&  schedule->entries[(uint8)f2].length_coupling_done == entries[(uint8)f1].length_coupling_done
 		&&  schedule->entries[(uint8)f2].max_speed_kmh_of_convoi == entries[(uint8)f1].max_speed_kmh_of_convoi
 		&&  schedule->entries[(uint8)f2].balance_speed_kmh_of_convoi == entries[(uint8)f1].balance_speed_kmh_of_convoi
@@ -627,7 +633,7 @@ void schedule_t::sprintf_schedule( cbuffer_t &buf ) const
 	uint32 s = current_stop + (flags<<8) + (max_speed<<16);
 	buf.printf("%u|%u|%u|%d|%u|", s, (uint32)departure_slot_group_id.get_id(), additional_base_waiting_time, (int)get_type(), next_line.get_id());
 	FOR(minivec_tpl<schedule_entry_t>, const& i, entries) {
-		buf.printf("%s,%i,%i,%i,%i,%i,%i,%i,%i,%i,%i,%u|", i.pos.get_str(), (int)i.minimum_loading, (int)i.waiting_time_shift, i.get_stop_flags(), i.max_speed_kmh_of_convoi, i.spacing, i.spacing_shift, i.delay_tolerance, i.length_coupling_done, i.maximum_loading, i.balance_speed_kmh_of_convoi, (uint32)i.get_allow_depart_line().get_id());
+		buf.printf("%s,%i,%i,%i,%i,%i,%i,%i,%i,%i,%i,%u,%u|", i.pos.get_str(), (int)i.minimum_loading, (int)i.waiting_time_shift, i.get_stop_flags(), i.max_speed_kmh_of_convoi, i.spacing, i.spacing_shift, i.delay_tolerance, i.length_coupling_done, i.maximum_loading, i.balance_speed_kmh_of_convoi, (uint32)i.get_allow_depart_line().get_id(), (uint32)i.max_freight_weight);
 	}
 }
 
@@ -710,17 +716,17 @@ bool schedule_t::sscanf_schedule( const char *ptr )
 	p++;
 	// now scan the entries
 	while(  *p>0  ) {
-		sint32 values[14];
-		for(  sint8 i=0;  i<14;  i++  ) {
+		sint32 values[15];
+		for(  sint8 i=0;  i<15;  i++  ) {
 			values[i] = atoi( p );
 			while(  *p  &&  (*p!=','  &&  *p!='|')  ) {
 				p++;
 			}
-			if(  i<13  &&  *p!=','  ) {
+			if(  i<14  &&  *p!=','  ) {
 				dbg->error( "schedule_t::sscanf_schedule()","incomplete string!" );
 				return false;
 			}
-			if(  i==13  &&  *p!='|'  ) {
+			if(  i==14  &&  *p!='|'  ) {
 				dbg->error( "schedule_t::sscanf_schedule()","incomplete entry termination!" );
 				return false;
 			}
@@ -732,6 +738,7 @@ bool schedule_t::sscanf_schedule( const char *ptr )
 		linehandle_t allow_depart_line;
 		allow_depart_line.set_id((uint32)values[13]);
 		entry.set_allow_depart_line(allow_depart_line);
+		entry.max_freight_weight = (uint16)values[14];
 		entries.append(entry);
 	}
 	// check entry changes and set old journey time record if stop does not changed
@@ -867,6 +874,9 @@ void schedule_t::gimme_stop_name(cbuffer_t& buf, karte_t* welt, player_t const* 
 			}
 			if(  entry.maximum_loading != 100  ) {
 				buf.printf("/%d%% ", entry.maximum_loading);
+			}
+			if(  entry.max_freight_weight != 0  ) {
+				buf.printf("/%dt ", entry.max_freight_weight);
 			}
 			if(  entry.is_overwrite_max_speed_kmh_of_convoi()  ) {
 				if (entry.max_speed_kmh_of_convoi != 0) {

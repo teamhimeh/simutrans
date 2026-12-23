@@ -1189,6 +1189,17 @@ public:
 	sint32 get_max_loading() const;
 
 	/**
+	 * total weight (kg) of the freight loaded in this convoy's vehicles
+	 */
+	uint32 get_freight_weight() const;
+
+	/**
+	 * true when the max_freight_weight of the current schedule entry is set and no more
+	 * freight can be loaded without exceeding it. Treated as fully loaded for minimum_loading.
+	 */
+	bool is_freight_weight_full() const;
+
+	/**
 	* At which loading level is the train allowed to start? 0 during driving.
 	*/
 	const sint32 &get_loading_limit() const { return loading_limit; }

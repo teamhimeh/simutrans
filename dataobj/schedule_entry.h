@@ -20,6 +20,7 @@ struct schedule_entry_t
 {
 public:
 	schedule_entry_t() {
+		max_freight_weight = 0;
 		init_journey_time();
 		init_waiting_time();
 		init_convoy_stopping_time();
@@ -38,6 +39,7 @@ public:
 		spacing = 1;
 		spacing_shift = delay_tolerance = 0;
 		max_speed_kmh_of_convoi = 0;
+		max_freight_weight = 0;
 		init_journey_time();
 		init_waiting_time();
 		init_convoy_stopping_time();
@@ -104,6 +106,15 @@ public:
 	* (ignored on waypoints)
 	*/
 	uint8 maximum_loading;
+
+	/**
+	 * the maximum freight weight (in tonnes) a convoy may carry when leaving this stop.
+	 * Loading stops once it is reached, and reaching it counts as fully loaded for
+	 * minimum_loading. Works together with maximum_loading: whichever is reached first
+	 * cuts loading. 0 means no limit.
+	 * (ignored on waypoints)
+	 */
+	uint16 max_freight_weight;
 
 	/**
 	 * maximum waiting time in 1/n parts of a month
@@ -284,6 +295,7 @@ public:
 			&&  a.max_speed_kmh_of_convoi== this->max_speed_kmh_of_convoi
 			&&  a.length_coupling_done == this->length_coupling_done
 			&&  a.maximum_loading    == this->maximum_loading
+			&&  a.max_freight_weight == this->max_freight_weight
 			&&	a.balance_speed_kmh_of_convoi == this->balance_speed_kmh_of_convoi
 			&&	a.allow_depart_line == this->allow_depart_line;
 	}
