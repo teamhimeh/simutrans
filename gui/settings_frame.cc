@@ -120,8 +120,14 @@ bool settings_frame_t::action_triggered( gui_action_creator_t *comp, value_t )
 
 		loadsave_t file;
 		if(  file.rd_open("default.sve") == loadsave_t::FILE_STATUS_OK  ) {
+			// for the running game, the settings defining the existing world must survive
+			const bool current_world = (sets == &world()->get_settings());
+			const settings_t old_sets = *sets;
 			sets->rdwr(&file);
 			file.close();
+			if(  current_world  ) {
+				sets->copy_world_settings( old_sets );
+			}
 		}
 
 		// and update ...
