@@ -1135,7 +1135,8 @@ uint8 hausbauer_t::calc_diagonal_station_layout(koord3d pos, const ribi_t::ribi 
 			layoutbase = clear_joined_end( layoutbase, back );
 			gb->set_tile_toward( back, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
 			// take over the platform side of a straight stop which continues our track
-			if(  !face_from_oriented_stop  &&  (layoutbase & 1) == ((ribi_t::nesw[i] & ribi_t::eastwest) ? 1 : 0)  ) {
+			// (stops with 8 layouts have no platform side)
+			if(  !face_from_oriented_stop  &&  gb_desc_all_layouts >= 16  &&  (layoutbase & 1) == ((ribi_t::nesw[i] & ribi_t::eastwest) ? 1 : 0)  ) {
 				front_back_bit = get_neighbour_platform_face( layoutbase, back, way_connection );
 			}
 		}
