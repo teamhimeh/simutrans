@@ -5126,6 +5126,9 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 	koord offsets;
 	halthandle_t halt;
 	const char *msg = NOTICE_TILE_FULL;
+	// estimates only: a building planned before (in the same area) belongs to a halt of new_owner,
+	// in the real construction it would be there and connect this one
+	bool planned_halt = false;
 
 	if(  rotation==-1  ) {
 		//no predefined rotation
@@ -5140,7 +5143,8 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 			for(  sint8 j=3;  j>=0;  j-- ) {
 				bool ok = true;
 				koord offset(((j&1)^1)*(testsize.x-1),((j>>1)&1)*(testsize.y-1));
-				if(welt->square_is_free(k-offset, testsize.x, testsize.y, NULL, desc->get_allowed_climate_bits(), desc)) {
+				if(welt->square_is_free(k-offset, testsize.x, testsize.y, NULL, desc->get_allowed_climate_bits(), desc)
+					&&  !(estimate  &&  estimate_is_reserved(k-offset, testsize))  ) {
 					// first we must check over/under halt
 					halthandle_t last_halt;
 					for(  sint16 x=0;  x<testsize.x;  x++  ) {
@@ -5235,6 +5239,22 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 										}
 									}
 								}
+								// a planned building (no way there: not a best match)
+								if(  estimate  &&  estimate_has_planned_halt( test_start+koord(x,y), new_owner )  ) {
+									planned_halt = true;
+									if(  y==-1  ) {
+										neighbour_halts[0] ++;
+									}
+									if(  x==-1  ) {
+										neighbour_halts[1] ++;
+									}
+									if(  y==testsize.y  ) {
+										neighbour_halts[2] ++;
+									}
+									if(  x==testsize.x  ) {
+										neighbour_halts[3] ++;
+									}
+								}
 							}
 						}
 					}
@@ -5271,7 +5291,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 			}
 		}
 		// is there no halt to connect?
-		if(  !halt.is_bound()  ) {
+		if(  !halt.is_bound()  &&  !planned_halt  ) {
 			return "Post muss neben\nHaltestelle\nliegen!\n";
 		}
 	}
@@ -5281,7 +5301,8 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 		koord testsize = desc->get_size(rotation);
 		offsets = koord(0,0);
 
-		if(  !welt->square_is_free(k, testsize.x, testsize.y, NULL, desc->get_allowed_climate_bits(), desc)  ) {
+		if(  !welt->square_is_free(k, testsize.x, testsize.y, NULL, desc->get_allowed_climate_bits(), desc)
+			||  (estimate  &&  estimate_is_reserved(k, testsize))  ) {
 			return NOTICE_TILE_FULL;
 		}
 		// check over/under halt
@@ -5306,8 +5327,16 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 		}
 		if(!halt.is_bound()) {
 			halt = suche_nahe_haltestelle(new_owner, welt, welt->lookup_kartenboden(k)->get_pos(), desc->get_x(rotation), desc->get_y(rotation) );
+			if(  !halt.is_bound()  &&  estimate  ) {
+				// a planned building around? (suche_nahe_haltestelle() checks these tiles too)
+				for(  sint16 y=-1;  y<=testsize.y  &&  !planned_halt;  y++  ) {
+					for(  sint16 x=-1;  x<=testsize.x  &&  !planned_halt;  x++  ) {
+						planned_halt = estimate_has_planned_halt( k+koord(x,y), new_owner );
+					}
+				}
+			}
 			// is there no halt to connect?
-			if(  !halt.is_bound()  ) {
+			if(  !halt.is_bound()  &&  !planned_halt  ) {
 				return "Post muss neben\nHaltestelle\nliegen!\n";
 			}
 		}
@@ -5319,12 +5348,14 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 
 	if(  estimate  ) {
 		// same costs as below
-		if(  estimate_reserve( pos.get_2d()-offsets, desc->get_size(rotation) )  ) {
+		// only halts of new_owner can be connected here (a planned one has no handle yet)
+		player_t *halt_owner = halt.is_bound() ? halt->get_owner() : new_owner;
+		if(  estimate_reserve( pos.get_2d()-offsets, desc->get_size(rotation), halt_owner )  ) {
 			return NOTICE_TILE_FULL;
 		}
 		sint32 const factor = desc->get_x() * desc->get_y();
 		estimate->building += desc->get_price(welt) * factor;
-		if(  player!=halt->get_owner()  &&  halt->get_owner()==welt->get_public_player()  ) {
+		if(  player!=halt_owner  &&  halt_owner==welt->get_public_player()  ) {
 			estimate->public_fee += desc->get_maintenance(welt) * factor * 60;
 		}
 		estimate->count++;
@@ -5424,7 +5455,7 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 
 	if(  estimate  ) {
 		// same costs as below
-		if(  estimate_reserve( k, koord(1,1) )  ) {
+		if(  estimate_reserve( k, koord(1,1), NULL )  ) {
 			return NOTICE_TILE_FULL;
 		}
 		estimate->removing += get_remove_all_obj_cost( gr );
@@ -5689,7 +5720,7 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 
 	if(  estimate  ) {
 		// same costs as below
-		if(  estimate_reserve( k, koord(1,1) )  ) {
+		if(  estimate_reserve( k, koord(1,1), NULL )  ) {
 			return NOTICE_TILE_FULL;
 		}
 		estimate->removing += get_remove_all_obj_cost( gr );
@@ -6559,18 +6590,41 @@ void tool_build_station_t::mark_tiles(  player_t *player, const koord3d &start, 
 	win_set_static_tooltip( tooltip_with_cost_details("Building costs estimates", costs, -1 ) );
 }
 
-bool tool_build_station_t::estimate_reserve(koord pos, koord size)
+bool tool_build_station_t::estimate_is_reserved(koord pos, koord size) const
 {
 	for(  sint16 x=0;  x<size.x;  x++  ) {
 		for(  sint16 y=0;  y<size.y;  y++  ) {
-			if(  estimate_reserved.is_contained( pos+koord(x,y) )  ) {
-				return true;
+			FOR(vector_tpl<estimate_tile_t>, const& t, estimate_reserved) {
+				if(  t.pos == pos+koord(x,y)  ) {
+					return true;
+				}
 			}
 		}
 	}
+	return false;
+}
+
+
+bool tool_build_station_t::estimate_has_planned_halt(koord pos, const player_t *owner) const
+{
+	FOR(vector_tpl<estimate_tile_t>, const& t, estimate_reserved) {
+		if(  t.pos == pos  &&  t.halt_owner!=NULL  &&  t.halt_owner == owner  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
+bool tool_build_station_t::estimate_reserve(koord pos, koord size, player_t *halt_owner)
+{
+	if(  estimate_is_reserved(pos, size)  ) {
+		return true;
+	}
 	for(  sint16 x=0;  x<size.x;  x++  ) {
 		for(  sint16 y=0;  y<size.y;  y++  ) {
-			estimate_reserved.append( pos+koord(x,y) );
+			estimate_tile_t t = { pos+koord(x,y), halt_owner };
+			estimate_reserved.append( t );
 		}
 	}
 	return false;

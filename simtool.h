@@ -576,10 +576,18 @@ class tool_build_station_t : public two_click_tool_t {
 	const building_desc_t *get_desc( sint8 &rotation ) const;
 	/// estimates only: the halt the last successfully estimated tile would join (unbound: a new one)
 	halthandle_t estimate_joined_halt;
-	/// estimates only: tiles a (multi tile) building was planned on
-	vector_tpl<koord> estimate_reserved;
+	/// estimates only: tiles a building was planned on (nothing is built while estimating)
+	struct estimate_tile_t {
+		koord pos;
+		player_t *halt_owner; ///< owner of the halt of an extension building planned there, else NULL
+	};
+	vector_tpl<estimate_tile_t> estimate_reserved;
+	/// true if one of the tiles of the area is in estimate_reserved
+	bool estimate_is_reserved(koord pos, koord size) const;
+	/// true if an extension building joining a halt of @p owner is planned at @p pos
+	bool estimate_has_planned_halt(koord pos, const player_t *owner) const;
 	/// true if one of the tiles of the area is in estimate_reserved, else reserves them
-	bool estimate_reserve(koord pos, koord size);
+	bool estimate_reserve(koord pos, koord size, player_t *halt_owner);
 	/// do_work() for two clicks, or the estimate of it
 	const char *build_area( player_t *, const koord3d &start, const koord3d &end, build_cost_t *estimate );
 
