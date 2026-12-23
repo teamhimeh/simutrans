@@ -5057,6 +5057,7 @@ void haltestelle_t::recalc_all_coverages()
 
 bool haltestelle_t::add_grund(grund_t *gr, bool relink_factories)
 {
+	planquadrat_t::bump_haltlist_revision(); // tile count changed: GUIs showing distances must refresh
 	assert(gr!=NULL);
 
 	// new halt?
@@ -5145,6 +5146,7 @@ bool haltestelle_t::add_grund(grund_t *gr, bool relink_factories)
 
 bool haltestelle_t::rem_grund(grund_t *gr)
 {
+	planquadrat_t::bump_haltlist_revision(); // tile count changed: GUIs showing distances must refresh
 	// namen merken
 	if(!gr) {
 		return false;
