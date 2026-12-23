@@ -231,8 +231,9 @@ void mcp_server_t::step_pending()
 			continue;
 		}
 		else {
-			// Error
-			result_json = std::string("{\"error\":\"") + json_escape(err) + "\"}";
+			// Error: include the Squirrel exception text (same form as run_squirrel's immediate failure)
+			result_json = std::string("{\"error\":\"")
+			            + json_escape(mcp_tools::squirrel_error_text(p->vm, err)) + "\"}";
 		}
 
 		// Wrap and send response
