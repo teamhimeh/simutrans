@@ -25,7 +25,13 @@ protected:
 
 	/// list of the stations covering this object (or any tile of the building)
 	gui_aligned_container_t halt_container;
-	vector_tpl<halthandle_t> shown_halts;
+	struct shown_halt_t {
+		halthandle_t halt;
+		uint32 dist;
+		koord3d jump_pos;
+	};
+	/// what the rows currently display (halt, distance and jump target)
+	vector_tpl<shown_halt_t> shown_halts;
 	/// planquadrat_t::get_haltlist_revision() at the last update
 	uint32 halt_revision;
 	/// set by the name buttons when a station was renamed; the window is resized on next draw

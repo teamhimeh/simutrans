@@ -223,7 +223,9 @@ void obj_infowin_t::update_halt_list()
 	// unchanged?
 	bool same = entries.get_count() == shown_halts.get_count();
 	for(  uint32 i = 0;  same  &&  i < entries.get_count();  i++  ) {
-		same = entries[i].halt == shown_halts[i];
+		same = entries[i].halt == shown_halts[i].halt
+			&&  entries[i].dist == shown_halts[i].dist
+			&&  entries[i].jump_pos == shown_halts[i].jump_pos;
 	}
 	if(  same  ) {
 		return;
@@ -234,7 +236,11 @@ void obj_infowin_t::update_halt_list()
 	if(  !entries.empty()  ) {
 		halt_container.new_component_span<gui_label_t>("Stations covering this tile", 4);
 		for(  uint32 i = 0;  i < entries.get_count();  i++  ) {
-			shown_halts.append(entries[i].halt);
+			shown_halt_t sh;
+			sh.halt = entries[i].halt;
+			sh.dist = entries[i].dist;
+			sh.jump_pos = entries[i].jump_pos;
+			shown_halts.append(sh);
 			halt_container.new_component<halt_jump_button_t>(entries[i].jump_pos);
 			halt_container.new_component<halt_name_button_t>(entries[i].halt, &name_changed);
 			// goods icons (passengers, mail, freight); hidden ones keep their space
