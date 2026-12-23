@@ -19,6 +19,7 @@
 #include "../player/simplay.h"
 #include "../dataobj/environment.h"
 #include "../simplan.h"
+#include <string>
 #include "../obj/gebaeude.h"
 #include "../boden/grund.h"
 #include "../dataobj/koord.h"
@@ -50,10 +51,15 @@ public:
 class halt_name_button_t : public button_t, public action_listener_t
 {
 	halthandle_t halt;
+	/// own copy: the halt may be renamed, which would invalidate halt->get_name()
+	std::string name;
 public:
-	halt_name_button_t(halthandle_t halt_) : halt(halt_)
+	halt_name_button_t(halthandle_t halt_) : halt(halt_), name(halt_->get_name())
 	{
-		init(button_t::box | button_t::flexible, halt->get_name());
+		set_no_translate(true);
+		init(button_t::box | button_t::flexible, name.c_str());
+		set_no_translate(true);
+		set_text(name.c_str());
 		if(  const player_t *owner = halt->get_owner()  ) {
 			background_color = color_idx_to_rgb(owner->get_player_color1() + env_t::gui_player_color_dark);
 		}
@@ -66,6 +72,46 @@ public:
 			create_win(new halt_info_t(halt), w_info, magic_halt_info);
 		}
 		return true;
+	}
+
+	void draw(scr_coord offset) OVERRIDE
+	{
+		if(  halt.is_bound()  &&  name != halt->get_name()  ) {
+			name = halt->get_name();
+			set_text(name.c_str());
+		}
+		button_t::draw(offset);
+	}
+};
+
+/// the passenger/mail/freight icons of a station, kept up to date while drawing
+class halt_goods_icons_t : public gui_aligned_container_t
+{
+	halthandle_t halt;
+	gui_image_t img[3];
+public:
+	halt_goods_icons_t(halthandle_t halt_) : halt(halt_)
+	{
+		set_table_layout(3,1);
+		set_spacing(scr_size(0,0));
+		const skin_desc_t *skins[3] = { skinverwaltung_t::passengers, skinverwaltung_t::mail, skinverwaltung_t::goods };
+		for(  int k = 0;  k < 3;  k++  ) {
+			if(  skins[k]  ) {
+				img[k].set_image(skins[k]->get_image_id(0), true);
+			}
+			img[k].set_rigid(true);
+			add_component(&img[k]);
+		}
+	}
+
+	void draw(scr_coord offset) OVERRIDE
+	{
+		if(  halt.is_bound()  ) {
+			img[0].set_visible(halt->get_pax_enabled());
+			img[1].set_visible(halt->get_mail_enabled());
+			img[2].set_visible(halt->get_ware_enabled());
+		}
+		gui_aligned_container_t::draw(offset);
 	}
 };
 
@@ -87,6 +133,7 @@ obj_infowin_t::obj_infowin_t(const obj_t* obj) :
 	fill_buffer();
 	set_embedded(&view);
 
+	halt_revision = planquadrat_t::get_haltlist_revision() - 1; // force the first update
 	halt_container.set_table_layout(4,0);
 	add_component(&halt_container);
 	update_halt_list();
@@ -95,6 +142,12 @@ obj_infowin_t::obj_infowin_t(const obj_t* obj) :
 
 void obj_infowin_t::update_halt_list()
 {
+	// the coverage can only change if some haltlist changed
+	if(  halt_revision == planquadrat_t::get_haltlist_revision()  ) {
+		return;
+	}
+	halt_revision = planquadrat_t::get_haltlist_revision();
+
 	const obj_t *obj = get_obj();
 	if(  !obj  ) {
 		return;
@@ -181,20 +234,7 @@ void obj_infowin_t::update_halt_list()
 			halt_container.new_component<halt_jump_button_t>(entries[i].jump_pos);
 			halt_container.new_component<halt_name_button_t>(entries[i].halt);
 			// goods icons (passengers, mail, freight); hidden ones keep their space
-			halt_container.add_table(3,1)->set_spacing(scr_size(0,0));
-			{
-				const bool enabled[3] = { entries[i].halt->get_pax_enabled(), entries[i].halt->get_mail_enabled(), entries[i].halt->get_ware_enabled() };
-				const skin_desc_t *skins[3] = { skinverwaltung_t::passengers, skinverwaltung_t::mail, skinverwaltung_t::goods };
-				for(  int k = 0;  k < 3;  k++  ) {
-					gui_image_t *img = halt_container.new_component<gui_image_t>();
-					if(  skins[k]  ) {
-						img->set_image(skins[k]->get_image_id(0), true);
-					}
-					img->set_rigid(true);
-					img->set_visible(enabled[k]);
-				}
-			}
-			halt_container.end_table();
+			halt_container.new_component<halt_goods_icons_t>(entries[i].halt);
 			gui_label_buf_t *lb = halt_container.new_component<gui_label_buf_t>();
 			lb->buf().printf("%u %s", entries[i].dist, translator::translate("tiles"));
 			lb->update();

@@ -26,6 +26,8 @@ protected:
 	/// list of the stations covering this object (or any tile of the building)
 	gui_aligned_container_t halt_container;
 	vector_tpl<halthandle_t> shown_halts;
+	/// planquadrat_t::get_haltlist_revision() at the last update
+	uint32 halt_revision;
 
 	/// collects the covering stations and rebuilds halt_container if the set has changed
 	void update_halt_list();
