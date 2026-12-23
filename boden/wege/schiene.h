@@ -36,28 +36,76 @@ protected:
 		return  ribi_t::are_disjoint_bends(d1, d2);
 	}
 
+	/**
+	 * True when the two lanes (corner_set d1/heading h1 and d2/h2) through a switch or
+	 * crossing tile neither touch nor cross each other, given on which side of the track
+	 * the vehicles are drawn (@p right_hand: positive vehicle offset).
+	 * See schiene.cc for the model.
+	 */
+	static bool lanes_do_not_cross(ribi_t::ribi d1, ribi_t::ribi h1, ribi_t::ribi d2, ribi_t::ribi h2, bool right_hand);
+
 public:
 	/**
-	 * True when a convoy heading @p travel_dir may share this tile with the convoy
-	 * holding the primary reservation because the way has a vehicle offset.
+	 * True when a convoy passing with corner_set @p dir and heading @p travel_dir may
+	 * share this tile with the convoy holding the primary reservation because the way
+	 * has a vehicle offset.
 	 *
 	 * With offset mode 0 vehicle_t::vehicle_offset_defined_by_way() distinguishes all
 	 * eight directions, so two opposite headings are drawn on opposite sides of the
 	 * tile and never touch.  With offset mode 1 the direction is folded (d%4) and both
 	 * convoys would get the *same* offset, so co-reservation is not allowed there.
 	 *
-	 * This needs the true heading, not the corner_set: only a pair of exactly opposite
-	 * single directions is safe, and only on a straight or diagonal tile (no switch/crossing).
+	 * The heading alone is not enough either: it is only the direction with which the
+	 * tile is entered, so two perpendicular headings may be a crossing (S->N and W->E)
+	 * as well as two convoys passing each other on a bend (N->E and E->N).  Both the
+	 * corner_set and the heading of the two convoys are needed, and they may share the
+	 * tile only when their lanes do not cross, which depends on the driving side (the
+	 * sign of the vehicle offset), see lanes_do_not_cross().
+	 * On a straight or diagonal tile the corner_set is the ribi of the way itself, so
+	 * only the exact reverse traversal is allowed and a heading that does not enter
+	 * through a border of the way is refused.  On a switch or crossing (threeway or
+	 * more) the corner_sets are taken from the reservations; an unknown one
+	 * (ribi_t::none) never allows co-reservation.
 	 */
-	bool can_co_reserve_offset(ribi_t::ribi travel_dir) const {
-		return  reserved.is_bound()
-		    &&  !reserved2.is_bound()
-		    &&  travel_dir!=ribi_t::none
-		    &&  reserved_travel_dir!=ribi_t::none
-		    &&  (travel_dir&reserved_travel_dir)==0
-		    &&  get_vehicle_offset_mode() == 0
-		    &&  get_vehicle_offset() != 0
-		    &&  ribi_t::is_twoway(get_ribi_unmasked());
+	bool can_co_reserve_offset(ribi_t::ribi dir, ribi_t::ribi travel_dir) const {
+		if(  !reserved.is_bound()  ||  reserved2.is_bound()
+		  ||  travel_dir==ribi_t::none  ||  reserved_travel_dir==ribi_t::none
+		  ||  get_vehicle_offset_mode() != 0  ||  get_vehicle_offset() == 0  ) {
+			return false;
+		}
+		const ribi_t::ribi ribi = get_ribi_unmasked();
+		const bool right_hand = get_vehicle_offset() > 0;
+		if(  ribi_t::is_twoway(ribi)  ) {
+			// only one transit path: its corner_set is the ribi of the way
+			return lanes_do_not_cross(ribi, reserved_travel_dir, ribi, travel_dir, right_hand);
+		}
+		if(  ribi_t::is_threeway(ribi)  ) {
+			return  (dir & ~ribi)==0
+			    &&  (reserved_dir & ~ribi)==0
+			    &&  lanes_do_not_cross(reserved_dir, reserved_travel_dir, dir, travel_dir, right_hand);
+		}
+		return false;
+	}
+
+	/**
+	 * Weak form of can_co_reserve_offset() for an entry-only check (route search): true
+	 * when a convoy entering with heading @p travel_dir could co-reserve this tile with
+	 * at least one of the possible exits.  The exact transit must be validated later.
+	 */
+	bool can_co_reserve_offset_approach(ribi_t::ribi travel_dir) const {
+		const ribi_t::ribi ribi = get_ribi_unmasked();
+		if(  !ribi_t::is_threeway(ribi)  ) {
+			// on a straight or diagonal tile the exit follows from the entry
+			return can_co_reserve_offset(ribi, travel_dir);
+		}
+		const ribi_t::ribi entry = ribi_t::backward(travel_dir);
+		for(  uint8 i=0;  i<4;  i++  ) {
+			const ribi_t::ribi exit = ribi_t::nesw[i];
+			if(  (ribi & exit)  &&  exit!=entry  &&  can_co_reserve_offset(entry|exit, travel_dir)  ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 public:
@@ -89,7 +137,7 @@ public:
 		if(  dir!=ribi_t::none  &&  get_ribi_unmasked()==ribi_t::all  &&  !reserved2.is_bound()  &&  can_co_reserve_dirs(reserved_dir, dir)  ) {
 			return true;
 		}
-		return can_co_reserve_offset(travel_dir);
+		return can_co_reserve_offset(dir, travel_dir);
 	}
 
 	/**
@@ -134,7 +182,7 @@ public:
 	 */
 	bool can_co_reserve_with(ribi_t::ribi dir, ribi_t::ribi travel_dir = ribi_t::none) const {
 		return (!reserved2.is_bound() && can_co_reserve_dirs(reserved_dir, dir))
-		    || can_co_reserve_offset(travel_dir);
+		    || can_co_reserve_offset(dir, travel_dir);
 	}
 
 	/**
