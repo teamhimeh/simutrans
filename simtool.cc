@@ -5328,6 +5328,7 @@ DBG_MESSAGE("tool_station_building_aux()", "building mail office/station buildin
 			estimate->public_fee += desc->get_maintenance(welt) * factor * 60;
 		}
 		estimate->count++;
+		estimate_joined_halt = halt; // unbound: a new halt of the player
 		return NULL;
 	}
 
@@ -5436,6 +5437,7 @@ const char *tool_build_station_t::tool_station_dock_aux(player_t *player, koord3
 			estimate->public_fee += desc->get_maintenance(welt) * 60 * (len+1);
 		}
 		estimate->count++;
+		estimate_joined_halt = halt; // unbound: a new halt of the player
 		return NULL;
 	}
 
@@ -5709,6 +5711,7 @@ const char *tool_build_station_t::tool_station_flat_dock_aux(player_t *player, k
 			estimate->public_fee += desc->get_maintenance(welt) * 60 * (len+1);
 		}
 		estimate->count++;
+		estimate_joined_halt = halt; // unbound: a new halt of the player
 		return NULL;
 	}
 
@@ -6121,6 +6124,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 			estimate->public_fee += desc->get_maintenance(welt) * desc->get_x() * desc->get_y() * (add_second_platform ? 1 : platforms) * 60;
 		}
 		estimate->count++;
+		estimate_joined_halt = halt; // unbound: a new halt of the player
 		return NULL;
 	}
 
@@ -6628,6 +6632,7 @@ const char *tool_build_station_t::build_area( player_t *player, const koord3d &s
 	// get their building descriptor updated (halt membership is preserved).
 	if(  is_shift_pressed()  &&  is_ctrl_pressed()  ) {
 		halthandle_t area_master_halt; // local — valid only during this loop
+		bool master_captured = false;  // (an estimate may capture a new halt as unbound master)
 
 		int dx2 = (start.x <= end.x) ? 1 : -1;
 		int dy2 = (start.y <= end.y) ? 1 : -1;
@@ -6696,10 +6701,19 @@ const char *tool_build_station_t::build_area( player_t *player, const koord3d &s
 						const char *e = process( player, tile_pos, area_master_halt, estimate );
 						if(  !error  ) { error = e; }
 						// Capture the master halt from the first tile that got one.
-						// (an estimate builds nothing: only an existing halt can be found here; a new
-						//  halt of the player costs the same as no master halt)
-						if(  !area_master_halt.is_bound()  &&  (!estimate  ||  tile_halt.is_bound())  ) {
-							area_master_halt = haltestelle_t::get_halt( tile_pos, player );
+						if(  !master_captured  ) {
+							if(  estimate  &&  e==NULL  &&  !tile_halt.is_bound()  ) {
+								// nothing was built: the halt the tile would join (a stop joins a
+								// nearby halt, an extension building maybe a public one), unbound for
+								// a new halt of the player, which costs the same as no master halt
+								area_master_halt = estimate_joined_halt;
+								master_captured = true;
+							}
+							else {
+								// (also a public halt, e.g. a dock next to a water tile)
+								area_master_halt = haltestelle_t::get_halt( tile_pos, player );
+								master_captured = area_master_halt.is_bound();
+							}
 						}
 					}
 				}
@@ -7103,10 +7117,9 @@ bool tool_build_roadsign_t::calc_route( route_t &verbindung, player_t *player, c
 	return can_built;
 }
 
-bool tool_build_roadsign_t::plan_signs( player_t *player, const koord3d &start, const koord3d &ziel, vector_tpl<sign_plan_t> &plan )
+bool tool_build_roadsign_t::plan_signs( player_t *player, const koord3d &start, const koord3d &ziel, route_t &route, vector_tpl<sign_plan_t> &plan )
 {
 	plan.clear();
-	route_t route;
 	if (!calc_route(route, player, start, ziel)) {
 		return false;
 	}
@@ -7258,7 +7271,8 @@ bool tool_build_roadsign_t::estimate_costs( player_t *player, const koord3d &sta
 		return true;
 	}
 	vector_tpl<sign_plan_t> plan;
-	if(  !plan_signs( player, start, end, plan )  ) {
+	route_t route;
+	if(  !plan_signs( player, start, end, route, plan )  ) {
 		return false;
 	}
 	estimate_planned_signs( player, plan, costs );
@@ -7269,13 +7283,11 @@ bool tool_build_roadsign_t::estimate_costs( player_t *player, const koord3d &sta
 void tool_build_roadsign_t::mark_tiles( player_t *player, const koord3d &start, const koord3d &ziel )
 {
 	vector_tpl<sign_plan_t> plan;
+	route_t route; // also for the route length in the tooltip
 	directions.clear();
-	if(  !plan_signs( player, start, ziel, plan )  ) {
+	if(  !plan_signs( player, start, ziel, route, plan )  ) {
 		return;
 	}
-	// the route length for the tooltip
-	route_t route;
-	calc_route( route, player, start, ziel );
 
 	// dummy roadsign to get images for preview
 	roadsign_t *dummy_rs;

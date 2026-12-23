@@ -574,6 +574,8 @@ class tool_build_station_t : public two_click_tool_t {
 	const char *tool_station_flat_dock_aux(player_t *, koord3d, const building_desc_t *, sint8, build_cost_t *estimate = NULL );
 	const char *tool_station_aux(player_t *, koord3d, const building_desc_t *, waytype_t, const char *halt_suffix, halthandle_t master_halt = halthandle_t(), build_cost_t *estimate = NULL);
 	const building_desc_t *get_desc( sint8 &rotation ) const;
+	/// estimates only: the halt the last successfully estimated tile would join (unbound: a new one)
+	halthandle_t estimate_joined_halt;
 	/// estimates only: tiles a (multi tile) building was planned on
 	vector_tpl<koord> estimate_reserved;
 	/// true if one of the tiles of the area is in estimate_reserved, else reserves them
@@ -639,8 +641,8 @@ private:
 		grund_t *gr;
 		ribi_t::ribi dir;
 	};
-	/// positions of signs do_work() places/removes along the route from start to ziel; false: no route
-	bool plan_signs( player_t *, const koord3d &start, const koord3d &ziel, vector_tpl<sign_plan_t> &plan );
+	/// positions of signs do_work() places/removes along the route from start to ziel (calculated into @p route); false: no route
+	bool plan_signs( player_t *, const koord3d &start, const koord3d &ziel, route_t &route, vector_tpl<sign_plan_t> &plan );
 	/// costs of place_sign_intern() on @p gr, ignoring the sign @p ignore (already removed); returns the error
 	const char *estimate_place_sign( player_t *, const grund_t *gr, const roadsign_t *ignore, build_cost_t &costs ) const;
 	/// costs of do_work() for planned signs

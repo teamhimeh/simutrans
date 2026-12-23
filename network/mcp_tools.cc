@@ -357,7 +357,9 @@ static std::string tool_estimate_build_cost(karte_t *welt, const std::string &ar
 		return text_content("{\"error\":\"name (descriptor name, or waytype number for remove_wayobj) or param is required\"}");
 	}
 
-	int player_nr = 1;
+	// default: the player active in the game (prices differ per player, e.g. the public player
+	// pays no fee for public stops and builds city roads for free)
+	int player_nr = welt->get_active_player_nr();
 	json_get_int(args_json, "player_nr", &player_nr);
 	if (player_nr < 0 || player_nr >= MAX_PLAYER_COUNT || welt->get_player((uint8)player_nr) == NULL) {
 		return text_content("{\"error\":\"invalid player_nr\"}");
@@ -382,7 +384,9 @@ static std::string tool_estimate_build_cost(karte_t *welt, const std::string &ar
 	if (!param.empty()) {
 		tool->set_default_param(param.c_str()); // param outlives the tool
 	}
-	const uint8 flags = (uint8)((json_get_bool(args_json, "ctrl") ? tool_t::WFL_CTRL : 0)
+	// stations with an end: the area is built as with a ctrl-drag, so ctrl is implied
+	const bool ctrl = json_get_bool(args_json, "ctrl")  ||  (tool_id == TOOL_BUILD_STATION  &&  end != koord3d::invalid);
+	const uint8 flags = (uint8)((ctrl ? tool_t::WFL_CTRL : 0)
 	                          | (json_get_bool(args_json, "shift") ? tool_t::WFL_SHIFT : 0)
 	                          | tool_t::WFL_SCRIPT);
 	tool->flags = flags;
@@ -529,7 +533,8 @@ static const tool_def_t TOOL_DEFS[] = {
 		"building tool from start to end (a single click when end is omitted), with the same "
 		"route, options and checks the real construction uses, and matches what the construction "
 		"books exactly. Scripts build the same with command_x work(start,end) (signs and multi tile "
-		"stops: with the ctrl flag, as a drag). All money values are in 1/100 credits (cents) with "
+		"stops: with the ctrl flag, as a drag). For stations with an end the area is estimated as a "
+		"ctrl-drag (ctrl is implied; add shift for one shared new stop). All money values are in 1/100 credits (cents) with "
 		"a *_credits copy: total = building + removing + terraforming + public_fee + refund; "
 		"positive values are expenses, refund is negative. 'removing' is for trees, groundobjs, "
 		"replaced or removed signs/wayobjs; 'public_fee' for using a public stop; 'refund' for "
@@ -544,9 +549,9 @@ static const tool_def_t TOOL_DEFS[] = {
 		   "\"param\":{\"type\":\"string\",\"description\":\"optional raw tool default_param instead of name, e.g. way options 'name,overtaking_mode,street_flag,height_offset,vehicle_offset,allow_closed_diagonal,prohibit_one_tile_way,keep_height'\"},"
 		   "\"start\":{\"type\":\"object\",\"description\":\"{x,y[,z]}; z defaults to the surface\"},"
 		   "\"end\":{\"type\":\"object\",\"description\":\"{x,y[,z]}; omit for a single click\"},"
-		   "\"ctrl\":{\"type\":\"boolean\",\"description\":\"ctrl pressed (way: straight route/replace ways; wayobj: replace faster ones; station: area mode)\"},"
-		   "\"shift\":{\"type\":\"boolean\",\"description\":\"shift pressed\"},"
-		   "\"player_nr\":{\"type\":\"integer\",\"description\":\"player index (0-15), default 1\"}"
+		   "\"ctrl\":{\"type\":\"boolean\",\"description\":\"ctrl pressed (way: straight route/replace ways; wayobj: replace faster ones; station: always set when end is given)\"},"
+		   "\"shift\":{\"type\":\"boolean\",\"description\":\"shift pressed (station: new stops instead of joining nearby ones; with end: one shared new stop)\"},"
+		   "\"player_nr\":{\"type\":\"integer\",\"description\":\"player index (0-15), default: the active player\"}"
 		 "},"
 		 "\"required\":[\"tool\",\"start\"]}"
 	},
