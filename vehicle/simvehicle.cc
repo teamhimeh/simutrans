@@ -4479,8 +4479,10 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 	}
 	cnv->set_next_reservation_index( 0 );	// nothing to reserve
 	target_halt = halthandle_t();	// no block reserved
-	uint16 len = pass_next?0:(welt->get_settings().get_advance_to_end() ? 8888 : cnv->get_entire_convoy_length());
-	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification());
+	const sint32 convoy_length = cnv->get_entire_convoy_length();
+	// With advance_to_end, len is 8888 and only makes the route go to the end of the stop; the real convoy length decides whether the stop is too short.
+	uint16 len = pass_next?0:(welt->get_settings().get_advance_to_end() ? 8888 : convoy_length);
+	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification(), convoy_length);
 	if(  r  ) {
 		cnv->set_use_electric(cnv->is_electrification());
 		if(  r == route_t::valid_route_halt_too_short  ) {
@@ -4490,7 +4492,7 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 		}
 		return true;
 	} else {
-		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification());
+		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification(), convoy_length);
 		if(  r  ) {
 			cnv->set_use_electric(false);
 			if(  r == route_t::valid_route_halt_too_short  ) {

@@ -856,7 +856,7 @@ bool is_way_bend(koord3d pos, waytype_t waytype) {
  * searches route, uses intern_calc_route() for distance between stations
  * handles only driving in stations by itself
  */
-route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 max_len, const bool need_electric )
+route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 max_len, const bool need_electric, const sint32 min_stop_len )
 {
 	route.clear();
 	// the start heading only applies to this search (see set_start_heading())
@@ -939,7 +939,9 @@ route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, c
 			is_front_diagonal = is_diagonal;
 		}
 		
-		if(  steps_covered_by_station < max_length_in_steps  ) {
+		// With advance_to_end, max_len is huge and only makes us advance to the end of the stop. The stop (its continuous run of tiles in the travel direction) is too short only if the convoy does not fit.
+		const uint32 required_length_in_steps = (min_stop_len > 0 ? min_stop_len : max_len) << 5;
+		if(  steps_covered_by_station < required_length_in_steps  ) {
 			// station too short => warning!
 			return valid_route_halt_too_short;
 		}
