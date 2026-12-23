@@ -148,9 +148,10 @@ static uint8 rotate_layout(const building_desc_t *desc, uint8 layout)
 	if(desc->get_type() == building_desc_t::unknown  ||  desc->get_all_layouts()<=4) {
 		layout = ((layout+3) % desc->get_all_layouts() & 3);
 	}
-	else if(  desc->get_all_layouts()==8  &&  desc->get_type() >= building_desc_t::city_res  ) {
-		// eight layout city building
-		layout = (layout & 4) + ((layout+3) & 3);
+	else if(  desc->get_all_layouts()>=8  &&  !desc->is_transport_building()  &&  !desc->is_factory()  ) {
+		// sets of four rotations (0-3, 4-7). Transport buildings number their layouts
+		// by platform ends instead, and factories are left as before.
+		layout = (layout & ~3) + ((layout+3) & 3);
 	}
 	else if(  layout>=48  &&  desc->get_all_layouts()>48  ) {
 		// slope stop layout: rotate90 cycles N->E->S->W->N
