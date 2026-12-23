@@ -208,6 +208,13 @@ void city_info_t::init()
 		allow_growth.add_listener( this );
 		add_component(&allow_growth);
 
+		// protect the cityhall against the remove tool and the move cityhall tool
+		prohibit_remove.init( button_t::square_state, "prohibit remove");
+		prohibit_remove.set_tooltip( "The cityhall cannot be removed by the remove tool and is not replaced when the city grows. It can still be moved by the move cityhall tool." );
+		prohibit_remove.pressed = city->get_prohibit_remove();
+		prohibit_remove.add_listener( this );
+		add_component(&prohibit_remove);
+
 		// add "change highlight button" based on active player
 		if (  welt->get_active_player()->is_public_service()  ) {
 			highlight.init( button_t::box_state_automatic | button_t::flexible, "Make building belong to");
@@ -534,6 +541,12 @@ bool city_info_t::action_triggered( gui_action_creator_t *comp,value_t /* */)
 		welt->set_tool( tool_t::simple_tool[TOOL_CHANGE_CITY], welt->get_public_player());
 		return true;
 	}
+	if(  comp==&prohibit_remove  ) {
+		sprintf(param,"p%hi,%hi,%hi", city->get_pos().x, city->get_pos().y, (short)(!city->get_prohibit_remove()) );
+		tool_t::simple_tool[TOOL_CHANGE_CITY]->set_default_param( param );
+		welt->set_tool( tool_t::simple_tool[TOOL_CHANGE_CITY], welt->get_public_player());
+		return true;
+	}
 	if(  comp==&name_input  ) {
 		// send rename command if necessary
 		rename_city();
@@ -608,6 +621,7 @@ bool city_info_t::infowin_event(const event_t *ev)
 void city_info_t::update_data()
 {
 	allow_growth.pressed = city->get_citygrowth();
+	prohibit_remove.pressed = city->get_prohibit_remove();
 	if(  strcmp(old_name, city->get_name())!=0  ) {
 		reset_city_name();
 	}
