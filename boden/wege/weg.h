@@ -312,6 +312,12 @@ public:
 	 */
 	void check_close_diagonal();
 
+	/**
+	 * the value check_close_diagonal() would set, by the shape and the neighbours alone
+	 * (0, if this way is not two close diagonals). Does not change any flag.
+	 */
+	uint8 calc_close_diagonal_state() const;
+
 	void count_sign();
 
 	/* flag query routines */
