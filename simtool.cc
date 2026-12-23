@@ -6061,13 +6061,29 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 					}
 				}
 			}
+			if(  !gr  ||  !gr->get_halt().is_bound()  ) {
+				// joined over a slope: the neighbour is on another height, so follow our ways
+				for(  int w = 0;  w < 2;  w++  ) {
+					const weg_t *weg = bd->get_weg_nr(w);
+					grund_t *to;
+					if(  weg  &&  bd->get_neighbour( to, weg->get_waytype(), ribi_t::nesw[i] )  &&  to->get_halt().is_bound()  ) {
+						gr = to;
+						break;
+					}
+				}
+			}
 			if(  gr && gr->get_halt().is_bound()  ) {
 				// check, if there is an oriented stop
 				const gebaeude_t* gb = gr->find<gebaeude_t>();
 				if(gb  &&  gb->get_tile()->get_desc()->get_all_layouts()>4  &&  (gb->get_tile()->get_desc()->get_type()>building_desc_t::dock  ||  gb->get_tile()->get_desc()->get_type()>building_desc_t::flat_dock)  ) {
 					next_own |= ribi_t::nesw[i];
 					// on a closed diagonal neighbour: the platform on the leg facing us
-					neighbour_layout[ribi_t::nesw[i]] = gb->get_tile_toward( ribi_t::backward(ribi_t::nesw[i]) )->get_layout();
+					sint32 &nb_layout = neighbour_layout[ribi_t::nesw[i]];
+					nb_layout = gb->get_tile_toward( ribi_t::backward(ribi_t::nesw[i]) )->get_layout();
+					// vertical diagonals mirror the platform face: translate it for stops joined along our track
+					if(  ribi_t::doubles(ribi) & ribi_t::nesw[i]  ) {
+						nb_layout = (nb_layout & ~8) | hausbauer_t::get_neighbour_platform_face( nb_layout, ribi_t::nesw[i], ribi_t::none );
+					}
 				}
 			}
 		}
