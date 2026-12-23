@@ -41,6 +41,7 @@
 SOCKET mcp_server_t::listen_sock = INVALID_SOCKET;
 std::vector<mcp_server_t::mcp_connection_t *> mcp_server_t::connections;
 std::vector<mcp_server_t::mcp_pending_t *>    mcp_server_t::pending_scripts;
+std::vector<mcp_server_t::mcp_world_task_t *> mcp_server_t::world_tasks;
 karte_t *mcp_server_t::world = NULL;
 
 
@@ -163,6 +164,11 @@ void mcp_server_t::shutdown()
 	}
 	pending_scripts.clear();
 
+	for (mcp_world_task_t *t : world_tasks) {
+		delete t;
+	}
+	world_tasks.clear();
+
 	for (mcp_connection_t *c : connections) {
 		close_socket(c->sock);
 		delete c;
@@ -191,11 +197,48 @@ void mcp_server_t::step(karte_t *welt)
 		}
 	}
 	for (mcp_connection_t *c : dead) {
+		// drop the calls still waiting for this connection, they must not keep a dangling pointer
+		for (size_t i = pending_scripts.size(); i-- > 0; ) {
+			if (pending_scripts[i]->conn == c) {
+				delete pending_scripts[i]->vm;
+				delete pending_scripts[i];
+				pending_scripts.erase(pending_scripts.begin() + i);
+			}
+		}
+		for (size_t i = world_tasks.size(); i-- > 0; ) {
+			if (world_tasks[i]->conn == c) {
+				delete world_tasks[i];
+				world_tasks.erase(world_tasks.begin() + i);
+			}
+		}
 		connections.erase(std::find(connections.begin(), connections.end(), c));
 		delete c;
 	}
 
 	step_pending();
+
+	// a paused game does not step: answer the queued calls here, nothing of the world runs now
+	if (welt  &&  welt->is_paused()) {
+		step_world_tasks(welt);
+	}
+}
+
+
+void mcp_server_t::step_world_tasks(karte_t *welt)
+{
+	if (world_tasks.empty()) {
+		return;
+	}
+	// a tool may not queue new tasks, but swap first anyway so the list stays consistent
+	std::vector<mcp_world_task_t *> tasks;
+	tasks.swap(world_tasks);
+	for (mcp_world_task_t *t : tasks) {
+		if (t->conn->sock != INVALID_SOCKET) {
+			const std::string result_json = mcp_tools::tools_call(t->name, t->args_json, welt);
+			t->conn->send_buf += make_response(t->id_json, result_json) + '\n';
+		}
+		delete t;
+	}
 }
 
 
@@ -410,6 +453,12 @@ std::string mcp_server_t::dispatch(mcp_connection_t   *c,
 		std::string tool_name = json_get_string(params_json, "name");
 		std::string args_json = json_get_raw(params_json, "arguments");
 		if (args_json.empty()) args_json = "{}";
+
+		if (world  &&  mcp_tools::runs_in_world_step(tool_name)) {
+			// answered from karte_t::step() (or the next step() here when paused)
+			world_tasks.push_back(new mcp_world_task_t{c, id_json, tool_name, args_json});
+			return "";
+		}
 
 		script_vm_t *pending_vm = nullptr;
 		std::string result_json = mcp_tools::tools_call(tool_name, args_json, world,

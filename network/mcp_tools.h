@@ -28,6 +28,13 @@ std::string squirrel_error_text(const script_vm_t *vm, const char *generic);
 std::string tools_list_json();
 
 /**
+ * True for tools that must run inside karte_t::step() (e.g. route searches),
+ * not in the main loop where mcp_server_t::step() reads the requests.
+ * The server queues these calls and runs them from mcp_server_t::step_world_tasks().
+ */
+bool runs_in_world_step(const std::string &name);
+
+/**
  * Execute a tool call.
  * @param name           tool name (e.g. "run_squirrel")
  * @param args_json      raw JSON object string for the arguments (may be "{}" or "")
