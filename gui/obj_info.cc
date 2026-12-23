@@ -53,8 +53,10 @@ class halt_name_button_t : public button_t, public action_listener_t
 	halthandle_t halt;
 	/// own copy: the halt may be renamed, which would invalidate halt->get_name()
 	std::string name;
+	/// flag of the owning window, set when the name changed so that it recalculates its size
+	bool *changed_flag;
 public:
-	halt_name_button_t(halthandle_t halt_) : halt(halt_), name(halt_->get_name())
+	halt_name_button_t(halthandle_t halt_, bool *changed_flag_) : halt(halt_), name(halt_->get_name()), changed_flag(changed_flag_)
 	{
 		set_no_translate(true);
 		init(button_t::box | button_t::flexible, name.c_str());
@@ -79,6 +81,7 @@ public:
 		if(  halt.is_bound()  &&  name != halt->get_name()  ) {
 			name = halt->get_name();
 			set_text(name.c_str());
+			*changed_flag = true;
 		}
 		button_t::draw(offset);
 	}
@@ -133,6 +136,7 @@ obj_infowin_t::obj_infowin_t(const obj_t* obj) :
 	fill_buffer();
 	set_embedded(&view);
 
+	name_changed = false;
 	halt_revision = planquadrat_t::get_haltlist_revision() - 1; // force the first update
 	halt_container.set_table_layout(4,0);
 	add_component(&halt_container);
@@ -232,7 +236,7 @@ void obj_infowin_t::update_halt_list()
 		for(  uint32 i = 0;  i < entries.get_count();  i++  ) {
 			shown_halts.append(entries[i].halt);
 			halt_container.new_component<halt_jump_button_t>(entries[i].jump_pos);
-			halt_container.new_component<halt_name_button_t>(entries[i].halt);
+			halt_container.new_component<halt_name_button_t>(entries[i].halt, &name_changed);
 			// goods icons (passengers, mail, freight); hidden ones keep their space
 			halt_container.new_component<halt_goods_icons_t>(entries[i].halt);
 			gui_label_buf_t *lb = halt_container.new_component<gui_label_buf_t>();
@@ -260,6 +264,11 @@ void obj_infowin_t::draw(scr_coord pos, scr_size size)
 {
 	const cbuffer_t old_buf(buf);
 	update_halt_list();
+	if(  name_changed  ) {
+		// a station was renamed (set while drawing the buttons): resize outside of child drawing
+		name_changed = false;
+		recalc_size();
+	}
 	fill_buffer();
 	if(  strcmp( buf, old_buf )  ) {
 		recalc_size();

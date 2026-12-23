@@ -28,6 +28,8 @@ protected:
 	vector_tpl<halthandle_t> shown_halts;
 	/// planquadrat_t::get_haltlist_revision() at the last update
 	uint32 halt_revision;
+	/// set by the name buttons when a station was renamed; the window is resized on next draw
+	bool name_changed;
 
 	/// collects the covering stations and rebuilds halt_container if the set has changed
 	void update_halt_list();
