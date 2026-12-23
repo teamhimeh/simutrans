@@ -1921,11 +1921,35 @@ void win_display_flush(double konto)
 				}
 			}
 			else if(!static_tooltip_text.empty()) {
-				const sint16 width = proportional_string_width(static_tooltip_text.c_str())+ (LINESPACE/2);
 				scr_coord_val x = get_mouse_x();
 				scr_coord_val y = get_mouse_y();
-				win_clamp_xywh_position(x, y, scr_size(width, (LINESPACE*9)/7), true);
-				display_ddd_proportional_clip(x, y, env_t::tooltip_color, env_t::tooltip_textcolor, static_tooltip_text.c_str(), true);
+				if(  static_tooltip_text.find('\n')==std::string::npos  ) {
+					const sint16 width = proportional_string_width(static_tooltip_text.c_str())+ (LINESPACE/2);
+					win_clamp_xywh_position(x, y, scr_size(width, (LINESPACE*9)/7), true);
+					display_ddd_proportional_clip(x, y, env_t::tooltip_color, env_t::tooltip_textcolor, static_tooltip_text.c_str(), true);
+				}
+				else {
+					// multi line tooltip (e.g. cost details while building)
+					sint16 width = 0;
+					sint16 lines = 0;
+					size_t pos = 0;
+					while(  pos <= static_tooltip_text.size()  ) {
+						size_t next = static_tooltip_text.find('\n', pos);
+						if(  next==std::string::npos  ) {
+							next = static_tooltip_text.size();
+						}
+						width = max( width, (sint16)display_calc_proportional_string_len_width( static_tooltip_text.c_str()+pos, next-pos ) );
+						lines++;
+						pos = next+1;
+					}
+					const scr_coord_val hpadding = LINESPACE/4;
+					const scr_coord_val vpadding = LINESPACE/7;
+					const scr_size size( width + 2*hpadding, lines*LINESPACE + 2*vpadding );
+					win_clamp_xywh_position(x, y, size, true);
+					display_fillbox_wh_clip_rgb( x, y, size.w, size.h, env_t::tooltip_color, true );
+					display_ddd_box_clip_rgb( x, y, size.w, size.h, display_blend_colors(env_t::tooltip_color, color_idx_to_rgb(COL_WHITE), 25), display_blend_colors(env_t::tooltip_color, color_idx_to_rgb(COL_BLACK), 25) );
+					display_multiline_text_rgb( x+hpadding, y+vpadding, static_tooltip_text.c_str(), env_t::tooltip_textcolor );
+				}
 				if(wl) {
 					wl->set_background_dirty();
 				}
