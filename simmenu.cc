@@ -17,6 +17,7 @@
 #include "gui/simwin.h"
 #include "player/simplay.h"
 #include "simmenu.h"
+#include "dataobj/build_cost.h"
 #include "simtool.h"
 #include "simtool-dialogs.h"
 #include "simtool-scripted.h"
@@ -1768,6 +1769,25 @@ bool two_click_tool_t::is_work_here_network_safe(player_t *player, koord3d pos )
 		// set starting position only
 		return true;
 	}
+}
+
+
+bool two_click_tool_t::estimate_drag_costs( player_t *player, const koord3d &start, const koord3d &end, build_cost_t &costs )
+{
+	const char *error = NULL;
+	if(  is_valid_pos( player, start, error, koord3d::invalid )==0  ) {
+		costs.error = error ? error : "";
+		return false;
+	}
+	if(  end != koord3d::invalid  ) {
+		error = NULL;
+		const uint8 value = is_valid_pos( player, end, error, start );
+		if(  (value & 2)==0  ) {
+			costs.error = error ? error : "";
+			return false;
+		}
+	}
+	return estimate_costs( player, start, end, costs );
 }
 
 

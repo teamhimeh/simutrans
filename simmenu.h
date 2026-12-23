@@ -29,6 +29,7 @@ class toolbar_t;
 class memory_rw_t;
 class karte_ptr_t;
 class zeiger_t;
+struct build_cost_t;
 
 enum {
 	// general tools
@@ -438,6 +439,20 @@ public:
 	 * necessary for all tools that create dummy tiles for preview
 	 */
 	virtual bool remove_preview_necessary() const { return false; }
+
+	/**
+	 * Calculates the costs do_work(player, start, end) would book now, without building
+	 * anything (used by the cost tooltip and the MCP cost estimate).
+	 * @return false if this tool cannot estimate its costs or nothing would be built
+	 */
+	virtual bool estimate_costs( player_t *, const koord3d &/*start*/, const koord3d &/*end*/, build_cost_t &/*costs*/ ) { return false; }
+
+	/**
+	 * Estimates the costs of dragging from @p start to @p end (end==koord3d::invalid: a single
+	 * click at start), after the position checks work() does for these clicks.
+	 * @return false if nothing would be built (costs.error may tell why)
+	 */
+	bool estimate_drag_costs( player_t *, const koord3d &start, const koord3d &end, build_cost_t &costs );
 
 	bool is_first_click() const;
 

@@ -35,6 +35,10 @@
 #include "../obj/simobj.h"
 #include "../player/simplay.h"
 #include "../gui/minimap.h"
+#include "../simmenu.h"
+#include "../dataobj/build_cost.h"
+#include "../player/finance.h"
+#include "../dataobj/translator.h"
 
 
 // ---------------------------------------------------------------------------
@@ -290,6 +294,131 @@ static std::string tool_get_tile_info(karte_t *welt, const std::string &args_jso
 	return text_content((const char *)buf);
 }
 
+// Reads {"x":..,"y":..,"z":..} from args[key]. z is optional: the surface height is used.
+static bool json_get_pos(karte_t *welt, const std::string &args_json, const std::string &key, koord3d &out, std::string &err)
+{
+	std::string obj = mcp_server_t::json_get_raw(args_json, key);
+	if (obj.empty() || obj == "null") {
+		return false;
+	}
+	int x = 0, y = 0, z = 0;
+	if (!json_get_int(obj, "x", &x) || !json_get_int(obj, "y", &y)) {
+		err = key + " needs x and y";
+		return false;
+	}
+	koord k((sint16)x, (sint16)y);
+	if (!welt->is_within_limits(k)) {
+		err = key + " is out of the map";
+		return false;
+	}
+	if (!json_get_int(obj, "z", &z)) {
+		z = welt->lookup_kartenboden(k)->get_hoehe();
+	}
+	out = koord3d(k, (sint8)z);
+	return true;
+}
+
+static bool json_get_bool(const std::string &args_json, const std::string &key)
+{
+	std::string raw = mcp_server_t::json_get_raw(args_json, key);
+	return raw == "true" || raw == "1";
+}
+
+static void append_money_json(cbuffer_t &buf, const char *key, sint64 cents)
+{
+	buf.printf("\"%s\":%lld,\"%s_credits\":%.2f", key, (long long)cents, key, (double)cents / 100.0);
+}
+
+// Estimates the construction costs of a way/wayobj/sign/stop tool for a drag from
+// start to end (or a single click at start), without building anything.
+// The tool is set up like command_x does it for scripts (see script/api/api_command.cc).
+static std::string tool_estimate_build_cost(karte_t *welt, const std::string &args_json)
+{
+	if (!welt) {
+		return text_content("{\"error\":\"world not ready\"}");
+	}
+	const std::string kind = mcp_server_t::json_get_string(args_json, "tool");
+	uint16 tool_id;
+	if (kind == "way")                  tool_id = TOOL_BUILD_WAY;
+	else if (kind == "cityroad")        tool_id = TOOL_BUILD_CITYROAD;
+	else if (kind == "wayobj")          tool_id = TOOL_BUILD_WAYOBJ;
+	else if (kind == "remove_wayobj")   tool_id = TOOL_REMOVE_WAYOBJ;
+	else if (kind == "sign")            tool_id = TOOL_BUILD_ROADSIGN;
+	else if (kind == "station")         tool_id = TOOL_BUILD_STATION;
+	else {
+		return text_content("{\"error\":\"tool must be one of way, cityroad, wayobj, remove_wayobj, sign, station\"}");
+	}
+
+	std::string param = mcp_server_t::json_get_string(args_json, "param");
+	if (param.empty()) {
+		param = mcp_server_t::json_get_string(args_json, "name");
+	}
+	if (param.empty()  &&  tool_id != TOOL_BUILD_CITYROAD) {
+		return text_content("{\"error\":\"name (descriptor name, or waytype number for remove_wayobj) or param is required\"}");
+	}
+
+	int player_nr = 1;
+	json_get_int(args_json, "player_nr", &player_nr);
+	if (player_nr < 0 || player_nr >= MAX_PLAYER_COUNT || welt->get_player((uint8)player_nr) == NULL) {
+		return text_content("{\"error\":\"invalid player_nr\"}");
+	}
+	player_t *player = welt->get_player((uint8)player_nr);
+
+	koord3d start, end = koord3d::invalid;
+	std::string err;
+	if (!json_get_pos(welt, args_json, "start", start, err)) {
+		return text_content("{\"error\":" + jstr(err.empty() ? "start is required" : err) + "}");
+	}
+	if (!json_get_pos(welt, args_json, "end", end, err)  &&  !err.empty()) {
+		return text_content("{\"error\":" + jstr(err) + "}");
+	}
+
+	tool_t *tool = create_tool(tool_id | GENERAL_TOOL);
+	two_click_tool_t *tct = dynamic_cast<two_click_tool_t *>(tool);
+	if (tct == NULL) {
+		delete tool;
+		return text_content("{\"error\":\"tool cannot estimate costs\"}");
+	}
+	if (!param.empty()) {
+		tool->set_default_param(param.c_str()); // param outlives the tool
+	}
+	const uint8 flags = (uint8)((json_get_bool(args_json, "ctrl") ? tool_t::WFL_CTRL : 0)
+	                          | (json_get_bool(args_json, "shift") ? tool_t::WFL_SHIFT : 0)
+	                          | tool_t::WFL_SCRIPT);
+	tool->flags = flags;
+	if (!tool->init(player)) {
+		delete tool;
+		return text_content("{\"error\":\"cannot initialize the tool (unknown or unavailable descriptor?)\"}");
+	}
+	tool->flags = flags; // might be reset by init()
+
+	build_cost_t costs;
+	const bool ok = tct->estimate_drag_costs(player, start, end, costs);
+	delete tool;
+
+	cbuffer_t buf;
+	buf.printf("{\"buildable\":%s,", ok ? "true" : "false");
+	append_money_json(buf, "total", costs.total());        buf.printf(",");
+	append_money_json(buf, "building", costs.building);    buf.printf(",");
+	append_money_json(buf, "removing", costs.removing);    buf.printf(",");
+	append_money_json(buf, "terraforming", costs.terraforming); buf.printf(",");
+	append_money_json(buf, "public_fee", costs.public_fee); buf.printf(",");
+	append_money_json(buf, "refund", costs.refund);        buf.printf(",");
+	buf.printf("\"count\":%u,\"cash\":%lld,\"cash_after\":%lld",
+		costs.count, (long long)player->get_finance()->get_account_balance(),
+		(long long)(player->get_finance()->get_account_balance() - costs.total()));
+	if (costs.error) {
+		std::string e = translator::translate(costs.error);
+		for (size_t i = 0; i < e.size(); i++) {
+			if (e[i] == '\n') e[i] = ' ';
+		}
+		buf.printf(",\"error\":%s", jstr(e).c_str());
+	}
+	buf.printf("}");
+	return text_content((const char *)buf);
+}
+
+
 static std::string tool_capture_screen()
 {
 	std::string png_data;
@@ -394,6 +523,34 @@ static const tool_def_t TOOL_DEFS[] = {
 		 "\"additionalProperties\":false}"
 	},
 	{
+		"estimate_build_cost",
+		"Estimate the construction costs of building ways, wayobjs (catenary), signs/signals or "
+		"stops BEFORE building them; nothing is built. The estimate is the cost of dragging the "
+		"building tool from start to end (a single click when end is omitted), with the same "
+		"route, options and checks the real construction uses, and matches what the construction "
+		"books exactly. Scripts build the same with command_x work(start,end) (signs and multi tile "
+		"stops: with the ctrl flag, as a drag). All money values are in 1/100 credits (cents) with "
+		"a *_credits copy: total = building + removing + terraforming + public_fee + refund; "
+		"positive values are expenses, refund is negative. 'removing' is for trees, groundobjs, "
+		"replaced or removed signs/wayobjs; 'public_fee' for using a public stop; 'refund' for "
+		"upgrading a stop. 'count' is the number of tiles/objects that are paid for. 'error' tells "
+		"why (part of) it would not be built. 'cash' is the current balance of the player.",
+		"{\"type\":\"object\","
+		 "\"properties\":{"
+		   "\"tool\":{\"type\":\"string\",\"enum\":[\"way\",\"cityroad\",\"wayobj\",\"remove_wayobj\",\"sign\",\"station\"],"
+		             "\"description\":\"way (also powerlines, canals, elevated ways), cityroad, wayobj (catenary), "
+		             "remove_wayobj, sign (signs and signals, spacing and options are the player's signal settings), station (stops, extension buildings, docks)\"},"
+		   "\"name\":{\"type\":\"string\",\"description\":\"descriptor name (way/wayobj/sign/building), or the waytype number for remove_wayobj\"},"
+		   "\"param\":{\"type\":\"string\",\"description\":\"optional raw tool default_param instead of name, e.g. way options 'name,overtaking_mode,street_flag,height_offset,vehicle_offset,allow_closed_diagonal,prohibit_one_tile_way,keep_height'\"},"
+		   "\"start\":{\"type\":\"object\",\"description\":\"{x,y[,z]}; z defaults to the surface\"},"
+		   "\"end\":{\"type\":\"object\",\"description\":\"{x,y[,z]}; omit for a single click\"},"
+		   "\"ctrl\":{\"type\":\"boolean\",\"description\":\"ctrl pressed (way: straight route/replace ways; wayobj: replace faster ones; station: area mode)\"},"
+		   "\"shift\":{\"type\":\"boolean\",\"description\":\"shift pressed\"},"
+		   "\"player_nr\":{\"type\":\"integer\",\"description\":\"player index (0-15), default 1\"}"
+		 "},"
+		 "\"required\":[\"tool\",\"start\"]}"
+	},
+	{
 		"get_tile_info",
 		"Inspect a single map tile: ground type (flat ground/bridge/tunnel/elevated way), "
 		"slope of the ground and of the way on it (with buildability flags), and the list "
@@ -462,6 +619,10 @@ std::string mcp_tools::tools_call(const std::string &name,
 
 	if (name == "export_minimap") {
 		return tool_export_minimap(welt, args_json);
+	}
+
+	if (name == "estimate_build_cost") {
+		return tool_estimate_build_cost(welt, args_json);
 	}
 
 	if (name == "get_tile_info") {

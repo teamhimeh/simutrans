@@ -2884,151 +2884,236 @@ void way_builder_t::build_tunnel_and_bridges()
 }
 
 
+static bool is_direction_already_built(const grund_t *gr, waytype_t wt, ribi_t::ribi ribi);
+
+
 /*
- * returns the amount needed to built this way
+ * returns the amount needed to built this way (positive: expenses)
  */
 sint64 way_builder_t::calc_costs()
 {
-	sint64 costs=0;
+	build_cost_t c;
+	calc_cost_details(c);
+	return c.total();
+}
+
+
+/*
+ * Calculates the costs build() would book, split into its parts.
+ * This must follow build(), do_terraforming(), build_tunnel_tile(), build_road(),
+ * build_track() and build_powerline() exactly: change them together!
+ */
+void way_builder_t::calc_cost_details(build_cost_t &c)
+{
+	if(  get_count()==0  ) {
+		return;
+	}
 	const bool is_elevated = (bautyp & elevated_flag) != 0;
 
-	sint64 single_cost;
-	sint32 new_speedlimit;
+	// terraforming (see do_terraforming())
+	if(  (bautyp&terraform_flag)!=0  &&  (bautyp&(tunnel_flag|elevated_flag))==0  &&  bautyp!=river  ) {
+		uint32 last_terraformed = terraform_index.get_count();
+		FOR(vector_tpl<uint32>, const i, terraform_index) { // index in route
+			grund_t *from = welt->lookup(route[i]);
+			uint8 from_slope = from->get_grund_hang();
 
-	if( bautyp&tunnel_flag ) {
-		assert( tunnel_desc );
-		single_cost = tunnel_desc->get_price();
-		new_speedlimit = tunnel_desc->get_topspeed();
-	}
-	else {
-		single_cost = desc->get_price();
-		new_speedlimit = desc->get_topspeed();
-	}
-
-	// calculate costs for terraforming
-	uint32 last_terraformed = terraform_index.get_count();
-
-	FOR(vector_tpl<uint32>, const i, terraform_index) { // index in route
-		grund_t *from = welt->lookup(route[i]);
-		uint8 from_slope = from->get_grund_hang();
-
-		grund_t *to = welt->lookup(route[i+1]);
-		uint8 to_slope = to->get_grund_hang();
-		// calculate new slopes
-		check_terraforming(from, to, &from_slope, &to_slope);
-		// change slope of from
-		if (from_slope != from->get_grund_hang()) {
-			if (last_terraformed != i) {
-				costs -= welt->get_settings().cst_set_slope;
+			grund_t *to = welt->lookup(route[i+1]);
+			uint8 to_slope = to->get_grund_hang();
+			// calculate new slopes
+			check_terraforming(from, to, &from_slope, &to_slope);
+			if(  from_slope != from->get_grund_hang()  &&  last_terraformed != i  ) {
+				c.terraforming -= welt->get_settings().cst_set_slope;
+			}
+			if(  to_slope != to->get_grund_hang()  ) {
+				c.terraforming -= welt->get_settings().cst_set_slope;
+				last_terraformed = i+1; // do not pay twice for terraforming one tile
 			}
 		}
-		// change slope of to
-		if (to_slope != to->get_grund_hang()) {
-			costs -= welt->get_settings().cst_set_slope;
-			last_terraformed = i+1; // do not pay twice for terraforming one tile
-		}
 	}
 
-	for(uint32 i=0; i<get_count(); i++) {
-		sint32 old_speedlimit = -1;
-		sint64 replace_cost = 0;
-
-		koord3d pos = route[i];
-		if(  is_elevated  &&  !fixed_height  ) {
-			// fixed height: the route already holds the elevated positions
-			pos.z += get_way_height_offset( welt->lookup(route[i]) );
+	if(  bautyp&tunnel_flag  ) {
+		// see build_tunnel_tile()
+		const way_desc_t *wb = tunnel_desc->get_way_desc();
+		if(  wb==NULL  ) {
+			wb = way_builder_t::weg_search( tunnel_desc->get_waytype(), tunnel_desc->get_topspeed(), 0, type_flat );
 		}
-		const grund_t* gr = welt->lookup(pos);
-		if( gr ) {
-			if( bautyp&tunnel_flag ) {
+		for(  uint32 i=0;  i<get_count();  i++  ) {
+			const grund_t* gr = welt->lookup(route[i]);
+			if(  gr==NULL  ) {
+				c.building += tunnel_desc->get_price();
+				c.count++;
+			}
+			else if(  is_tunnel_dual_leg( gr, route.get_ribi(i) )  ) {
+				c.building += wb->get_price();
+				c.count++;
+			}
+			else if(  gr->get_typ() == grund_t::tunnelboden  &&  tunnel_desc->get_waytype() != powerline_wt  ) {
+				const waytype_t wt = tunnel_desc->get_waytype();
 				const tunnel_t *tunnel = gr->find<tunnel_t>();
-				assert( tunnel );
-				if(  is_tunnel_dual_leg( gr, route.get_ribi(i) )  ) {
-					// a new independent leg in the existing tunnel: pay for the way only
-					const way_desc_t *wb = tunnel_desc->get_way_desc();
-					if(  wb==NULL  ) {
-						wb = way_builder_t::weg_search( tunnel_desc->get_waytype(), tunnel_desc->get_topspeed(), 0, type_flat );
-					}
-					costs -= wb ? wb->get_price() : 0;
+				if(  tunnel  &&  gr->get_weg(wt)
+				  &&  tunnel->get_desc()->get_waytype()==wt
+				  &&  (!keep_existing_faster_ways  ||  (tunnel->get_desc()->get_topspeed() < tunnel_desc->get_topspeed()))  ) {
+					c.building += tunnel_desc->get_price();
+					c.count++;
+				}
+			}
+		}
+		return;
+	}
+
+	switch(  bautyp&bautyp_mask  ) {
+		case wasser:
+		case schiene:
+		case schiene_tram:
+		case monorail:
+		case maglev:
+		case narrowgauge:
+		case luft:
+		case strasse: {
+			const bool is_road = (bautyp&bautyp_mask)==strasse;
+			const waytype_t wt = desc->get_wtyp();
+			if(  is_road  &&  build_sidewalk  &&  (player_builder==NULL  ||  player_builder->is_public_service())  ) {
+				// city roads with sidewalk are built without owner and therefore for free
+				return;
+			}
+			if(  player_builder==NULL  ) {
+				// nobody pays
+				return;
+			}
+			for(  uint32 i=0;  i<get_count();  i++  ) {
+				koord3d pos = route[i];
+				if(  is_elevated  &&  !fixed_height  ) {
+					// see build_elevated(): fixed height routes already hold the elevated positions
+					pos.z += get_way_height_offset( welt->lookup(route[i]) );
+				}
+				const grund_t* gr = welt->lookup(pos);
+				if(  gr==NULL  ) {
+					// new elevated ground (see build_elevated()): a new way without anything to remove
+					c.building += desc->get_price();
+					c.count++;
 					continue;
 				}
-				if(  tunnel->get_desc() == tunnel_desc  ||  tunnel->get_desc()->get_waytype() != tunnel_desc->get_waytype()  ) {
-					continue; // Nothing to pay on this tile (a tunnel of another waytype is never replaced).
+				if(  !is_road  &&  gr->get_typ()==grund_t::wasser  ) {
+					// not building on the sea ...
+					continue;
 				}
-				old_speedlimit = tunnel->get_desc()->get_topspeed();
-			}
-			else {
-				if(  desc->get_wtyp() == powerline_wt  ) {
-					if( leitung_t *lt=gr->get_leitung() ) {
-						old_speedlimit = lt->get_desc()->get_topspeed();
+				const ribi_t::ribi ribi = route.get_short_ribi(i);
+				const bool dual_leg = straight_route_mode  &&  allow_closed_diagonal;
+				weg_t *weg = NULL;
+				if(  is_direction_already_built(gr, wt, ribi)  ) {
+					weg = gr->get_weg(wt, ribi);
+				}
+				else {
+					weg = gr->get_weg_to_extend(wt, ribi, desc, dual_leg);
+				}
+
+				// bridges/tunnels have their own way type and must not upgrade
+				if(  is_road  ) {
+					if(  gr->get_typ()==grund_t::brueckenboden  ||  gr->get_typ()==grund_t::tunnelboden  ) {
+						continue;
+					}
+				}
+				else if(  (gr->get_typ()==grund_t::brueckenboden  ||  gr->get_typ()==grund_t::tunnelboden)  &&  gr->get_weg_nr(0)->get_waytype()==wt  ) {
+					continue;
+				}
+
+				if(  weg  ) {
+					// extend an existing way: pay only, if it gets the new descriptor
+					bool change_desc;
+					if(  is_road  ) {
+						strasse_t *str = (strasse_t *)weg;
+						change_desc = !(
+							(gr->get_typ()==grund_t::monorailboden  &&  (bautyp&elevated_flag)==0)
+							||  (str->get_desc()==desc  &&  str->get_overtaking_mode_raw()==overtaking_mode  &&  str->get_street_flag()==street_flag)
+							||  keep_existing_ways
+							||  (keep_existing_city_roads  &&  str->hat_gehweg())
+							||  (keep_existing_faster_ways  &&  str->get_desc()->get_topspeed()>desc->get_topspeed())
+							||  str->is_deletable(player_builder)!=NULL
+							||  (gr->has_two_ways()  &&  gr->get_weg_nr(1)->is_deletable(player_builder)!=NULL) );
+					}
+					else {
+						change_desc = !(
+							weg->get_desc() == desc
+							||  (desc->get_styp() == 0  &&  weg->get_desc()->get_styp() == type_tram  &&  gr->has_two_ways())
+							||  keep_existing_ways
+							||  (keep_existing_faster_ways  &&  weg->get_desc()->get_topspeed() > desc->get_topspeed())
+							||  (gr->get_typ() == grund_t::monorailboden  &&  !(bautyp & elevated_flag)  &&  gr->get_weg_nr(0)->get_waytype()==wt) );
+						// a tram track over a crossing removes the crossing (for free)
+						if(  gr->has_two_ways()  &&  (desc->get_styp() == type_tram  ||  weg->get_desc()->get_styp() == type_tram)  &&  gr->get_crossing()  ) {
+							change_desc = true;
+						}
+					}
+					if(  change_desc  ) {
+						// the more expensive one, so downgrading is between removing and new building
+						c.building += max( weg->get_desc()->get_price(), desc->get_price() );
+						c.count++;
 					}
 				}
 				else {
-					if (weg_t const* const weg = gr->get_weg(desc->get_wtyp())) {
-						replace_cost = weg->get_desc()->get_price();
-						if( weg->get_desc() == desc ) {
-							continue; // Nothing to pay on this tile.
-						}
-						if(  desc->get_styp() == type_flat  &&  weg->get_desc()->get_styp() == type_tram  &&  gr->get_weg_nr(0)->get_waytype() == road_wt  ) {
-							// Don't replace a tram on a road with a normal track.
-							continue;
-						}
-						old_speedlimit = weg->get_desc()->get_topspeed();
+					// new way: grund_t::neuen_weg_bauen() clears trees only for the first way of a tile
+					c.building += desc->get_price();
+					if(  gr->get_weg_nr(0)==NULL  ) {
+						c.removing += gr->get_remove_trees_cost();
 					}
-					else if (desc->get_wtyp()==water_wt  &&  gr->is_water()) {
-						old_speedlimit = new_speedlimit;
-					}
+					c.count++;
 				}
 			}
-			// eventually we have to remove trees
-			for(  uint8 i=0;  i<gr->get_top();  i++  ) {
-				obj_t *obj = gr->obj_bei(i);
-				switch(obj->get_typ()) {
-					case obj_t::baum:
-						costs -= welt->get_settings().cst_remove_tree;
-						break;
-					case obj_t::groundobj:
-						costs += ((groundobj_t *)obj)->get_desc()->get_price();
-						break;
-					default: break;
-				}
-			}
-		}
-		if(  !keep_existing_faster_ways  ||  old_speedlimit < new_speedlimit  ) {
-			costs += std::max(single_cost, replace_cost);
+			break;
 		}
 
-		// last tile cannot be start of tunnel/bridge
-		if(i+1<get_count()) {
+		case leitung:
+			// see build_powerline()
+			for(  uint32 i=0;  i<get_count();  i++  ) {
+				const grund_t* gr = welt->lookup(route[i]);
+				leitung_t* lt = gr->get_leitung();
+				if(  lt==NULL  ) {
+					if(  gr->ist_natur()  ) {
+						c.removing += gr->get_remove_trees_cost();
+					}
+					c.building += desc->get_price();
+					c.count++;
+				}
+				else if(  lt->get_typ() == obj_t::leitung  &&  (!keep_existing_faster_ways  ||  lt->get_desc()->get_topspeed() < desc->get_topspeed())  ) {
+					c.building += desc->get_price();
+					c.count++;
+				}
+			}
+			break;
+
+		default:
+			// rivers are free
+			break;
+	}
+
+	// bridges and tunnels at gaps in the route (see build_tunnel_and_bridges())
+	// only rough estimates: the actual bridge/tunnel may differ in length
+	if(  bridge_desc  ||  tunnel_desc  ) {
+		for(  uint32 i=1;  i+2<get_count();  i++  ) {
 			koord d = (route[i + 1] - route[i]).get_2d();
-			// ok, here is a gap ... => either bridge or tunnel
-			if(d.x > 1 || d.y > 1 || d.x < -1 || d.y < -1) {
-				koord zv = koord (sgn(d.x), sgn(d.y));
+			if(  d.x > 1 || d.y > 1 || d.x < -1 || d.y < -1  ) {
+				if(  d.x*d.y!=0  ) {
+					continue;
+				}
+				const koord zv(ribi_type(d));
 				const grund_t* start = welt->lookup(route[i]);
 				const grund_t* end   = welt->lookup(route[i + 1]);
-				if(start->get_weg_hang()!=start->get_grund_hang()) {
+				if(  start->get_weg_hang()!=start->get_grund_hang()  ||  end->get_weg_hang()!=end->get_grund_hang()  ) {
 					// already a bridge/tunnel there ...
 					continue;
 				}
-				if(end->get_weg_hang()!=end->get_grund_hang()) {
-					// already a bridge/tunnel there ...
-					continue;
+				const sint64 len = koord_distance(route[i], route[i+1])+1;
+				if(  start->get_grund_hang()==slope_t::flat  ||  start->get_grund_hang()==slope_type(zv*(-1))  ||  start->get_grund_hang()==2*slope_type(zv*(-1))  ) {
+					if(  bridge_desc  ) {
+						c.building += bridge_desc->get_price()*len;
+					}
 				}
-				if(start->get_grund_hang()==0  ||  start->get_grund_hang()==slope_type(zv*(-1))) {
-					// bridge
-					costs += bridge_desc->get_price()*(sint64)(koord_distance(route[i], route[i+1])+1);
-					continue;
-				}
-				else {
-					// tunnel
-					costs += tunnel_desc->get_price()*(sint64)(koord_distance(route[i], route[i+1])+1);
-					continue;
+				else if(  tunnel_desc  ) {
+					c.building += tunnel_desc->get_price()*len;
 				}
 			}
 		}
 	}
-	DBG_MESSAGE("way_builder_t::calc_costs()","construction estimate: %f",costs/100.0);
-	return costs;
+	DBG_MESSAGE("way_builder_t::calc_cost_details()","construction estimate: %f",c.total()/100.0);
 }
 
 
