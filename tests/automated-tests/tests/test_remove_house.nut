@@ -16,6 +16,21 @@
 //
 
 
+// The city founded by these tests grows at random and may put a road or a building
+// on the tiles the test uses. A city road on the test road would be taken over by the
+// public player and keep its branch after the cleanup (leaving maintenance behind),
+// and a building would make building the road or a house fail. So clear the tiles first.
+function _remove_house_clear_area(pl, x1, y1, x2, y2)
+{
+	for (local y = y1; y <= y2; y++) {
+		for (local x = x1; x <= x2; x++) {
+			// returns an error on an empty tile
+			command_x(tool_remover).work(pl, coord3d(x, y, 0))
+			ASSERT_TRUE(tile_x(x, y, 0).is_empty())
+		}
+	}
+}
+
 // One-click removes a city building; the road on a nearby tile is not affected.
 function test_remove_house_one_click()
 {
@@ -25,6 +40,7 @@ function test_remove_house_one_click()
 	// Setup: city at (8,8), road from (2,5) to (6,5), CITY_RES_2X2 at (2,2).
 	// CITY_RES_2X2 is city_res type (2x2), occupying (2,2),(3,2),(2,3),(3,3).
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
+	_remove_house_clear_area(public_pl, 2, 2, 6, 5)
 	ASSERT_EQUAL(command_x(tool_build_way).work(public_pl, coord3d(2, 5, 0), coord3d(6, 5, 0), "cobblestone_road"), null)
 	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "11CITY_RES_2X2"), null)
 
@@ -71,6 +87,7 @@ function test_remove_house_area()
 	// two CITY_RES_2X2 buildings at (2,2) and (5,2).
 	// Building A occupies (2,2)-(3,3), building B occupies (5,2)-(6,3).
 	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(8, 8, 0), "0"), null)
+	_remove_house_clear_area(public_pl, 2, 2, 8, 6)
 	ASSERT_EQUAL(command_x(tool_build_way).work(public_pl, coord3d(2, 6, 0), coord3d(8, 6, 0), "cobblestone_road"), null)
 	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "11CITY_RES_2X2"), null)
 	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(5, 2, 0), "11CITY_RES_2X2"), null)
