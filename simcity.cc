@@ -3979,9 +3979,11 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 			if(  h->get_x()==h->get_y()  ||  (h->get_x()<maxsize.y  &&  h->get_x()<maxsize.x)  ) {
 				// check for pavement
 				int streetdir = 0;
+				// k is the upper left tile: for a larger square building look for the roads just outside of it
+				const sint16 extra_offset = h->get_x()==h->get_y() ? h->get_x()-1 : 0;
 				for(  int i = 0;  i < 4;  i++  ) {
 					// Neighbors goes through these in 'preferred' order, orthogonal first
-					grund_t *gr = welt->lookup_kartenboden(k + neighbors[i]);
+					grund_t *gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
 					if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ){
 						streetdir += (1 << i);
 					}
@@ -3994,7 +3996,7 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 					int count = 0;
 					for(  int i = 4;  i < 8;  i++  ) {
 						// Neighbors goes through these in 'preferred' order, orthogonal first
-						grund_t *gr = welt->lookup_kartenboden(k + neighbors[i]);
+						grund_t *gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
 						if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
 							rotation = i;
 							count ++;
@@ -4006,7 +4008,7 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 					int max_layout = h->get_all_layouts()-1;
 					for(  int i = 0;  i < 4;  i++  ) {
 						// Neighbors goes through these in 'preferred' order, orthogonal first
-						grund_t *gr = welt->lookup_kartenboden(k + neighbors[i]);
+						grund_t *gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
 						if(  gr  &&  gr->get_typ()==grund_t::fundament  ){
 							if(  gebaeude_t *gb = gr->find<gebaeude_t>()  ) {
 								if(  gb->get_tile()->get_desc()->get_all_layouts() > max_layout  ) {
