@@ -1493,6 +1493,28 @@ void catch_dragging()
 /*
  * main window event handler
  */
+bool win_is_screen_pos_covered(scr_coord pos)
+{
+	const scr_coord_val menu_click_extra = get_main_menu_scrollbar_extra();
+	const scr_coord menuoffset((env_t::menupos == MENU_RIGHT) * (display_get_width() - env_t::iconsize.w - menu_click_extra), (env_t::menupos == MENU_BOTTOM) * (display_get_height() - env_t::iconsize.h - menu_click_extra) - D_TITLEBAR_HEIGHT);
+	tool_selector_t *menu_selector = tool_t::toolbar_tool.empty() ? NULL : tool_t::toolbar_tool[0]->get_tool_selector();
+	if(  menu_selector  &&  menu_selector->is_hit(pos.x-menuoffset.x, pos.y-menuoffset.y)  &&  pos.y > menuoffset.y+D_TITLEBAR_HEIGHT  ) {
+		return true;
+	}
+
+	if(  pos.y > display_get_height() - win_get_statusbar_height() - (show_ticker ? TICKER_HEIGHT : 0)  ) {
+		return true;
+	}
+
+	for(  int i=wins.get_count()-1;  i>=0;  i--  ) {
+		if(  wins[i].gui->is_hit( pos.x-wins[i].pos.x, pos.y-wins[i].pos.y )  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
 bool check_pos_win(event_t *ev)
 {
 	static int is_resizing = -1;

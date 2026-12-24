@@ -79,3 +79,28 @@ function test_gui_accessibility_windows_and_components()
 
 	gui.close_all_windows()
 }
+
+
+function test_gui_get_screen_coord()
+{
+	gui.close_all_windows()
+	gui.set_zoom(0)
+
+	local size = world.get_size()
+	local pos = square_x(size.x / 2, size.y / 2).get_ground_tile()
+	ASSERT_TRUE(gui.jump(pos))
+
+	local p = gui.get_screen_coord(pos)
+	ASSERT_TRUE(p != null)
+	ASSERT_EQUAL(typeof(p.x), "integer")
+	ASSERT_EQUAL(typeof(p.y), "integer")
+
+	// no ground at this height, and outside of the map
+	ASSERT_EQUAL(gui.get_screen_coord(coord3d(pos.x, pos.y, pos.z + 5)), null)
+	ASSERT_EQUAL(gui.get_screen_coord(coord3d(size.x + 10, size.y + 10, pos.z)), null)
+
+	// a tile far away from the centre is not on the screen
+	local corner = square_x(0, 0).get_ground_tile()
+	ASSERT_TRUE(gui.jump(square_x(size.x - 1, size.y - 1).get_ground_tile()))
+	ASSERT_EQUAL(gui.get_screen_coord(corner), null)
+}
