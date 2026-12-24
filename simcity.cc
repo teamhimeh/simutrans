@@ -3265,6 +3265,20 @@ bool update_city_street(koord pos)
 }
 
 
+// true if any tile along side i (0..3 of neighbors[]) of a w x w building at k has a road
+static bool has_road_along_side(const koord k, const int i, const sint16 w)
+{
+	const koord first = k + ((neighbors[i] + koord(1, 1)) / 2) * (w-1) + neighbors[i];
+	for(  sint16 n = 0;  n < w;  n++  ) {
+		grund_t *gr = world()->lookup_kartenboden(first + ((i&1) ? koord(0, n) : koord(n, 0)));
+		if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
 // return layout
 #define CHECK_NEIGHBOUR (128)
 static int const building_layout[] = { CHECK_NEIGHBOUR | 0, 0, 1, 4, 2, 0, 5, CHECK_NEIGHBOUR | 1, 3, 7, 1, CHECK_NEIGHBOUR | 0, 6, CHECK_NEIGHBOUR | 3, CHECK_NEIGHBOUR | 2, CHECK_NEIGHBOUR | 0 };
@@ -3983,8 +3997,8 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 				const sint16 extra_offset = h->get_x()==h->get_y() ? h->get_x()-1 : 0;
 				for(  int i = 0;  i < 4;  i++  ) {
 					// Neighbors goes through these in 'preferred' order, orthogonal first
-					grund_t *gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
-					if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ){
+					// the road may touch any tile of the side, not only the first one (e.g. a road running diagonally)
+					if(  has_road_along_side(k, i, extra_offset+1)  ){
 						streetdir += (1 << i);
 					}
 				}
