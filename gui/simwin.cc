@@ -1498,7 +1498,7 @@ bool win_is_screen_pos_covered(scr_coord pos)
 	const scr_coord_val menu_click_extra = get_main_menu_scrollbar_extra();
 	const scr_coord menuoffset((env_t::menupos == MENU_RIGHT) * (display_get_width() - env_t::iconsize.w - menu_click_extra), (env_t::menupos == MENU_BOTTOM) * (display_get_height() - env_t::iconsize.h - menu_click_extra) - D_TITLEBAR_HEIGHT);
 	tool_selector_t *menu_selector = tool_t::toolbar_tool.empty() ? NULL : tool_t::toolbar_tool[0]->get_tool_selector();
-	if(  menu_selector  &&  menu_selector->is_hit(pos.x-menuoffset.x, pos.y-menuoffset.y)  &&  pos.y > menuoffset.y+D_TITLEBAR_HEIGHT  ) {
+	if(  menu_selector  &&  menu_selector->is_hit(pos.x-menuoffset.x, pos.y-menuoffset.y)  &&  pos.y >= menuoffset.y+D_TITLEBAR_HEIGHT  ) {
 		return true;
 	}
 
