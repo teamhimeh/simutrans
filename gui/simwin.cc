@@ -1490,8 +1490,8 @@ void catch_dragging()
 	last_drag_is_caught = true;
 }
 
-// Where a position does not reach the map: shared by check_pos_win() and
-// win_is_screen_pos_covered(), so that both always agree.
+// Position hit tests shared by check_pos_win() and win_is_screen_pos_covered(),
+// so that a change applies to both.
 
 static scr_coord get_main_menu_offset()
 {
