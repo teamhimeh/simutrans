@@ -3324,12 +3324,25 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord
 				}
 				// not completely unique layout, see if any of the neighbouring building gives a hint
 				rotation = building_layout[streetdir] & ~CHECK_NEIGHBOUR;
+				bool unique_orientation = !(building_layout[streetdir] & CHECK_NEIGHBOUR);
+				// only streets in diagonal corners => make a house there in L direction
+				if(  !streetdir  ) {
+					int count = 0;
+					for(  int i = 4;  i < 8;  i++  ) {
+						gr = welt->lookup_kartenboden(k + neighbors[i]);
+						if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
+							// neighbors[4..7] are SE, NE, SW, NW, but the corner layouts are SE=4, NE=5, NW=6, SW=7
+							rotation = i==6 ? 7 : (i==7 ? 6 : i);
+							count ++;
+						}
+					}
+					unique_orientation = (count==1);
+				}
 				// for four rotation stop here ...
 				if(  max_layout<7  ) {
 					return rotation & max_layout;
 				}
 				// now this is an eight roation building, so we must put in more effort
-				bool unique_orientation = !(building_layout[streetdir] & CHECK_NEIGHBOUR);
 				if(  !unique_orientation  ) {
 					// no unique answer, check nearby buildings (more likely to fail)
 					int gb_dir = 0;
