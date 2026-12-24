@@ -1490,14 +1490,13 @@ void catch_dragging()
 	last_drag_is_caught = true;
 }
 
-/*
- * main window event handler
- */
+// keep the conditions in line with check_pos_win
 bool win_is_screen_pos_covered(scr_coord pos)
 {
 	const scr_coord_val menu_click_extra = get_main_menu_scrollbar_extra();
 	const scr_coord menuoffset((env_t::menupos == MENU_RIGHT) * (display_get_width() - env_t::iconsize.w - menu_click_extra), (env_t::menupos == MENU_BOTTOM) * (display_get_height() - env_t::iconsize.h - menu_click_extra) - D_TITLEBAR_HEIGHT);
 	tool_selector_t *menu_selector = tool_t::toolbar_tool.empty() ? NULL : tool_t::toolbar_tool[0]->get_tool_selector();
+	// >= : check_pos_win lets the first pixel row through, stay on the safe side
 	if(  menu_selector  &&  menu_selector->is_hit(pos.x-menuoffset.x, pos.y-menuoffset.y)  &&  pos.y >= menuoffset.y+D_TITLEBAR_HEIGHT  ) {
 		return true;
 	}
@@ -1507,7 +1506,9 @@ bool win_is_screen_pos_covered(scr_coord pos)
 	}
 
 	for(  int i=wins.get_count()-1;  i>=0;  i--  ) {
-		if(  wins[i].gui->is_hit( pos.x-wins[i].pos.x, pos.y-wins[i].pos.y )  ) {
+		// of a rolled up window only the title bar takes clicks
+		if(  wins[i].gui->is_hit( pos.x-wins[i].pos.x, pos.y-wins[i].pos.y )
+			&&  (!wins[i].rollup  ||  (wins[i].flags.title  &&  pos.y < wins[i].pos.y+D_TITLEBAR_HEIGHT))  ) {
 			return true;
 		}
 	}
@@ -1515,6 +1516,9 @@ bool win_is_screen_pos_covered(scr_coord pos)
 }
 
 
+/*
+ * main window event handler
+ */
 bool check_pos_win(event_t *ev)
 {
 	static int is_resizing = -1;

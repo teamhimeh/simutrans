@@ -649,6 +649,11 @@ void export_gui(HSQUIRRELVM vm, bool scenario)
 	* - the tile is outside the screen,
 	* - the tile is covered by a window, the main menu, the status bar, the ticker
 	*   or higher ground in front of it.
+	* Only some points around the middle of the tile are tried, so a mostly hidden
+	* tile can give null although a few of its pixels are clickable.
+	*
+	* With a tool working on grid points (raise or lower land), the click selects
+	* the grid point of this coordinate and the z of the result is not compared.
 	*
 	* @note The position is not the same on all clients of a network game.
 	* @param pos map position, the z coordinate must match the ground.
