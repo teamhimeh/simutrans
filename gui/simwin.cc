@@ -1490,25 +1490,61 @@ void catch_dragging()
 	last_drag_is_caught = true;
 }
 
-// keep the conditions in line with check_pos_win
-bool win_is_screen_pos_covered(scr_coord pos)
+// Where a position does not reach the map: shared by check_pos_win() and
+// win_is_screen_pos_covered(), so that both always agree.
+
+static scr_coord get_main_menu_offset()
 {
 	const scr_coord_val menu_click_extra = get_main_menu_scrollbar_extra();
-	const scr_coord menuoffset((env_t::menupos == MENU_RIGHT) * (display_get_width() - env_t::iconsize.w - menu_click_extra), (env_t::menupos == MENU_BOTTOM) * (display_get_height() - env_t::iconsize.h - menu_click_extra) - D_TITLEBAR_HEIGHT);
+	return scr_coord((env_t::menupos == MENU_RIGHT) * (display_get_width() - env_t::iconsize.w - menu_click_extra), (env_t::menupos == MENU_BOTTOM) * (display_get_height() - env_t::iconsize.h - menu_click_extra) - D_TITLEBAR_HEIGHT);
+}
+
+
+static bool is_over_main_menu(tool_selector_t *menu_selector, scr_coord menuoffset, int x, int y)
+{
+	return menu_selector->is_hit(x-menuoffset.x, y-menuoffset.y)  &&  y > menuoffset.y+D_TITLEBAR_HEIGHT;
+}
+
+
+static bool is_over_statusbar(int y)
+{
+	return y > display_get_height() - win_get_statusbar_height();
+}
+
+
+static bool is_over_ticker(int y)
+{
+	return show_ticker  &&  y > display_get_height() - win_get_statusbar_height() - TICKER_HEIGHT;
+}
+
+
+// for positions inside a window
+static bool is_on_title_bar(const simwin_t &win, int y)
+{
+	return y < win.pos.y+D_TITLEBAR_HEIGHT  &&  win.flags.title;
+}
+
+
+// for positions inside a window: of a rolled up window only the title bar takes clicks
+static bool takes_click(const simwin_t &win, int y)
+{
+	return !win.rollup  ||  is_on_title_bar(win, y);
+}
+
+
+bool win_is_screen_pos_covered(scr_coord pos)
+{
 	tool_selector_t *menu_selector = tool_t::toolbar_tool.empty() ? NULL : tool_t::toolbar_tool[0]->get_tool_selector();
-	// >= : check_pos_win lets the first pixel row through, stay on the safe side
-	if(  menu_selector  &&  menu_selector->is_hit(pos.x-menuoffset.x, pos.y-menuoffset.y)  &&  pos.y >= menuoffset.y+D_TITLEBAR_HEIGHT  ) {
+	if(  menu_selector  &&  is_over_main_menu(menu_selector, get_main_menu_offset(), pos.x, pos.y)  ) {
 		return true;
 	}
 
-	if(  pos.y > display_get_height() - win_get_statusbar_height() - (show_ticker ? TICKER_HEIGHT : 0)  ) {
+	if(  is_over_statusbar(pos.y)  ||  is_over_ticker(pos.y)  ) {
 		return true;
 	}
 
 	for(  int i=wins.get_count()-1;  i>=0;  i--  ) {
-		// of a rolled up window only the title bar takes clicks
-		if(  wins[i].gui->is_hit( pos.x-wins[i].pos.x, pos.y-wins[i].pos.y )
-			&&  (!wins[i].rollup  ||  (wins[i].flags.title  &&  pos.y < wins[i].pos.y+D_TITLEBAR_HEIGHT))  ) {
+		if(  wins[i].gui->is_hit( pos.x-wins[i].pos.x, pos.y-wins[i].pos.y )  &&  takes_click(wins[i], pos.y)  ) {
 			return true;
 		}
 	}
@@ -1564,8 +1600,7 @@ bool check_pos_win(event_t *ev)
 	}
 
 	// click in main menu?
-	const scr_coord_val menu_click_extra = get_main_menu_scrollbar_extra();
-	scr_coord menuoffset((env_t::menupos == MENU_RIGHT) * (display_get_width() - env_t::iconsize.w - menu_click_extra), (env_t::menupos == MENU_BOTTOM) * (display_get_height() - env_t::iconsize.h - menu_click_extra) - D_TITLEBAR_HEIGHT);
+	const scr_coord menuoffset = get_main_menu_offset();
 	tool_selector_t *menu_selector = tool_t::toolbar_tool.empty() ? NULL : tool_t::toolbar_tool[0]->get_tool_selector();
 	// while a drag (classic icon-drag or scrollbar) is in progress, keep routing
 	// events here regardless of is_hit()/the y-threshold below - mouse capture,
@@ -1573,7 +1608,7 @@ bool check_pos_win(event_t *ev)
 	// (see tool_selector_t::is_being_dragged())
 	if(  menu_selector  &&
 		( menu_selector->is_being_dragged()  ||
-		  (menu_selector->is_hit(x-menuoffset.x, y-menuoffset.y)  &&  y > menuoffset.y+D_TITLEBAR_HEIGHT) )  &&
+		  is_over_main_menu(menu_selector, menuoffset, x, y) )  &&
 		ev->ev_class != EVENT_KEYBOARD) {
 
 		event_t wev = *ev;
@@ -1612,13 +1647,13 @@ bool check_pos_win(event_t *ev)
 	}
 
 	// swallow all other events in the infobar
-	if(  !(ev->ev_class == EVENT_KEYBOARD  ||  ev->ev_class == EVENT_STRING)  &&  y > display_get_height()- win_get_statusbar_height()  ) {
+	if(  !(ev->ev_class == EVENT_KEYBOARD  ||  ev->ev_class == EVENT_STRING)  &&  is_over_statusbar(y)  ) {
 		// swallow event
 		return true;
 	}
 
 	// swallow all other events in ticker (if there)
-	if(  !(ev->ev_class == EVENT_KEYBOARD  ||  ev->ev_class == EVENT_STRING)  &&  show_ticker  &&  y > display_get_height()- win_get_statusbar_height() - TICKER_HEIGHT  ) {
+	if(  !(ev->ev_class == EVENT_KEYBOARD  ||  ev->ev_class == EVENT_STRING)  &&  is_over_ticker(y)  ) {
 		if(  IS_LEFTCLICK(ev)  ) {
 			// goto infowin koordinate, if ticker is active
 			koord p = ticker::get_welt_pos();
@@ -1647,7 +1682,7 @@ bool check_pos_win(event_t *ev)
 
 			// if within title bar && window needs decoration
 			// Max Kielland: Use title height
-			if(  y<wins[i].pos.y+D_TITLEBAR_HEIGHT  &&  wins[i].flags.title  ) {
+			if(  is_on_title_bar(wins[i], y)  ) {
 				// no more moving
 				is_moving = -1;
 				wins[i].dirty = true;
@@ -1728,7 +1763,7 @@ bool check_pos_win(event_t *ev)
 
 			}
 			else {
-				if(!wins[i].rollup) {
+				if(  takes_click(wins[i], y)  ) {
 					// click in Window / Resize?
 					//11-May-02   markus weber added
 
