@@ -441,16 +441,17 @@ static SQInteger drag(HSQUIRRELVM vm)
 
 #ifdef SQAPI_DOC
 	/**
-	 * Point in screen pixels, returned by @ref gui::get_screen_coord.
+	 * Point in pixels from the top left of the game's drawing area,
+	 * returned by @ref gui::get_screen_coord.
 	 */
 	class gui_point_x {
 		public:
 			/**
-			 * x coordinate on screen.
+			 * x position in pixels from the left edge of the game's drawing area.
 			 */
 			integer x;
 			/**
-			 * y coordinate on screen.
+			 * y position in pixels from the top edge of the game's drawing area.
 			 */
 			integer y;
 	};
@@ -643,6 +644,9 @@ void export_gui(HSQUIRRELVM vm, bool scenario)
 	* Returns the screen position at which a left click selects the given map tile,
 	* to be passed to @ref gui::click. The result depends on the current view, zoom
 	* and tool; get it again after any of them changed.
+	*
+	* The argument is a map tile coordinate. The result is a position in pixels with
+	* (0, 0) at the top left of the game's drawing area, as used by @ref gui::click.
 	*
 	* Returns null if the tile cannot be clicked there right now:
 	* - there is no visible ground at exactly this coord3d (also outside the map),
