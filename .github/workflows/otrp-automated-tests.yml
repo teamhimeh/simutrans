@@ -63,7 +63,7 @@ jobs:
     - uses: actions/checkout@v4
 
     - id: list
-      name: List test batches (20 tests per batch)
+      name: List test batches (at most 20 tests per batch)
       run: |
         # Extract test function names from all_tests array
         funcs=$(sed -n '/^all_tests <- \[/,/^\]/p' tests/automated-tests/all_tests.nut \
@@ -78,20 +78,24 @@ jobs:
         test_count=$(echo "$funcs" | wc -l | tr -d ' ')
         echo "Found $test_count test functions"
 
-        # Split into batches of 20 using awk
-        # Output format: [["test1","test2",...,"test20"],["test21",...],...]
+        # Split into batches of at most 20 tests, dealing the tests out in turn (round-robin).
+        # The slow tests are next to each other in all_tests, so contiguous slices would put
+        # them into one or two batches which then decide how long the whole run takes.
+        # Output format: [["test1","test18",...],["test2","test19",...],...]
         batches=$(echo "$funcs" | awk -v batch_size=20 '
-          BEGIN { print "[" }
-          {
-            if (NR % batch_size == 1) {
-              if (NR > 1) printf "],"  # Close previous batch
-              printf "["                # Start new batch
-            } else {
-              printf ","                # Separate tests within batch
+          { name[NR] = $0 }
+          END {
+            n_batches = int((NR + batch_size - 1) / batch_size)
+            printf "["
+            for (b = 1; b <= n_batches; b++) {
+              printf "%s[", (b > 1 ? "," : "")
+              for (i = b; i <= NR; i += n_batches) {
+                printf "%s\"%s\"", (i > b ? "," : ""), name[i]
+              }
+              printf "]"
             }
-            printf "\"%s\"", $0
+            print "]"
           }
-          END { print "]]" }              # Close last batch and outer array
         ' | jq -c .)
 
         echo "test-batches=$batches" >> "$GITHUB_OUTPUT"
