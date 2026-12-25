@@ -8113,18 +8113,39 @@ bool air_vehicle_t::can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed
 		return true;
 	}
 
-	// the stop tile is reserved at the start of the final approach
+	/* The stop tile is reserved at the start of the final approach. If all are taken,
+	 * the aircraft slows down and waits in the air before the stop tile; further
+	 * aircraft for this stop queue up behind it, one on each tile.
+	 */
 	const uint32 remaining = touchdown - route_index;
-	if(  remaining<=get_vtol_distance()  &&  reserve_vtol_pad(r.at(touchdown))  ) {
+	bool queued = false;
+	// no queueing for an aircraft which was just given another stop tile
+	for(  uint32 i=route_index;  takeoff!=VTOL_PAD_HELD  &&  !queued  &&  i<route_index+64u  &&  i+get_vtol_hover_distance()<=touchdown;  i++  ) {
+		const grund_t *const way = welt->lookup(r.at(i));
+		queued = way  &&  is_vtol_queued_before(way, remaining);
+	}
+	if(  !queued  &&  remaining<=get_vtol_distance()  &&  reserve_vtol_pad(r.at(touchdown))  ) {
 		state = landing;
 		return true;
 	}
+
+	bool blocked = false;
 	if(  remaining<get_vtol_hover_distance()  ) {
 		// the route finder is not re-entrant => decide in a step
 		if(  cnv->is_waiting()  &&  find_vtol_pad()  ) {
 			return true;
 		}
-		// still taken: stop before it
+		blocked = true;
+	}
+	else if(  queued  ) {
+		blocked = is_vtol_queued_before(gr, remaining);
+	}
+	if(  (blocked  ||  remaining<=get_vtol_distance())  &&  state!=circling  ) {
+		state = circling;
+		cnv->must_recalc_data();
+		cnv->must_recalc_data_front();
+	}
+	if(  blocked  ) {
 		restart_speed = 0;
 		return false;
 	}
@@ -8132,9 +8153,56 @@ bool air_vehicle_t::can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed
 }
 
 
+bool air_vehicle_t::is_vtol_queued_before(const grund_t *gr, uint32 remaining) const
+{
+	const halthandle_t halt = get_vtol_leg_halt();
+	for(  uint8 i=0;  i<gr->get_top();  i++  ) {
+		const obj_t *obj = gr->obj_bei(i);
+		if(  obj  &&  obj->get_typ()==obj_t::air_vehicle  ) {
+			const air_vehicle_t *const other = static_cast<const air_vehicle_t *>(obj);
+			// only aircraft nearer to their stop tile: so two can never wait for each other
+			if(  other->get_convoi()!=cnv  &&  other->is_vtol_hovering()  &&  other->get_vtol_leg_halt()==halt
+				&&  other->touchdown - other->route_index < remaining  ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+
 bool air_vehicle_t::is_vtol_hovering() const
 {
 	return state==circling  &&  is_vtol_able()  &&  is_vtol_landing()  &&  route_index<=touchdown;
+}
+
+
+void air_vehicle_t::vtol_hover_step(uint32 delta_t)
+{
+	if(  !is_vtol_hovering()  ) {
+		return;
+	}
+	const sint16 ground_height = (sint16)get_pos().z*TILE_HEIGHT_STEP;
+	const sint16 stop_z = max( cnv->get_route()->at(touchdown).z, get_pos().z );
+	const sint16 goal = (stop_z+get_vtol_hover_levels())*TILE_HEIGHT_STEP - ground_height;
+	if(  flying_height==goal  ) {
+		return;
+	}
+
+	vtol_time += delta_t*TILE_HEIGHT_STEP;
+	const sint16 change = (sint16)min( vtol_time/VTOL_MS_PER_LEVEL, 0x4000u );
+	vtol_time %= VTOL_MS_PER_LEVEL;
+	if(  change==0  ) {
+		return;
+	}
+
+	const int raster_width = get_current_tile_raster_width();
+	mark_image_dirty( image, tile_raster_scale_y(-flying_height-get_hoff()-2, raster_width) );
+	flying_height = flying_height>goal ? max( (sint16)(flying_height-change), goal ) : min( (sint16)(flying_height+change), goal );
+	// equal to the height, so that the display does not interpolate
+	target_height = ground_height+flying_height;
+	set_flag( obj_t::dirty );
+	mark_image_dirty( image, tile_raster_scale_y(-flying_height-get_hoff()-2, raster_width) );
 }
 
 
