@@ -2995,6 +2995,9 @@ const char *tool_plant_groundobj_t::work( player_t *player, koord3d pos )
 		else {
 			check_climates = default_param[0]=='0';
 			desc = groundobj_t::find_groundobj(default_param+3);
+			if (desc == NULL) {
+				return "";
+			}
 		}
 
 		// disable placing groundobj on slopes unless they have extra phases (=moving or for slopes)
