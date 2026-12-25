@@ -134,6 +134,7 @@ all_tests <- [
 	test_groundobj_build_invalid_pos,
 	test_groundobj_build_random,
 	test_groundobj_build_specific,
+	test_groundobj_build_unknown_name,
 	test_groundobj_build_invalid_climate,
 	test_groundobj_build_ignore_climate,
 	test_groundobj_build_occupied,

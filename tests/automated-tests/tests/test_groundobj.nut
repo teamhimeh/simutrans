@@ -122,6 +122,28 @@ function test_groundobj_build_specific()
 }
 
 
+function test_groundobj_build_unknown_name()
+{
+	// flat ground
+	{
+		ASSERT_EQUAL(command_x(tool_build_groundobj).work(player_x(0), coord3d(4, 2, 0), "0__NoSuchGroundobj"), "")
+		ASSERT_EQUAL(tile_x(4, 2, 0).find_object(mo_groundobj), null)
+	}
+
+	// slope
+	ASSERT_EQUAL(command_x.set_slope(player_x(0), coord3d(4, 2, 0), slope.south), null)
+
+	{
+		ASSERT_EQUAL(command_x(tool_build_groundobj).work(player_x(0), coord3d(4, 2, 0), "1__NoSuchGroundobj"), "")
+		ASSERT_EQUAL(tile_x(4, 2, 0).find_object(mo_groundobj), null)
+	}
+
+	// clean up
+	ASSERT_EQUAL(command_x.set_slope(player_x(0), coord3d(4, 2, 0), slope.flat), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_groundobj_build_invalid_climate()
 {
 	{
