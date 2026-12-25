@@ -1374,6 +1374,13 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 	// still have to wait before next action?
 	wait_lock -= delta_t;
 	if(wait_lock > 0) {
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+		if(  (state==WAITING_FOR_CLEARANCE  ||  state==WAITING_FOR_CLEARANCE_ONE_MONTH  ||  state==WAITING_FOR_CLEARANCE_TWO_MONTHS)
+			&&  anz_vehikel>0  &&  fahr[0]->get_waytype()==air_wt  ) {
+			// an aircraft waiting in the air for its stop sinks meanwhile
+			static_cast<air_vehicle_t *>(fahr[0])->vtol_hover_step(delta_t);
+		}
+#endif
 		return SYNC_OK;
 	}
 	wait_lock = 0;
@@ -1521,6 +1528,12 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 		case WAITING_FOR_CLEARANCE_ONE_MONTH:
 		case WAITING_FOR_CLEARANCE_TWO_MONTHS:
 			// waiting is asynchronous => fixed waiting order and route search
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+			// (an aircraft waiting in the air for its stop sinks meanwhile)
+			if(  fahr[0]->get_waytype()==air_wt  ) {
+				static_cast<air_vehicle_t *>(fahr[0])->vtol_hover_step(delta_t);
+			}
+#endif
 			break;
 
 		case SELF_DESTRUCT:
@@ -2177,8 +2190,14 @@ void convoi_t::new_month()
 	if(  state==NO_ROUTE  ) {
 		get_owner()->report_vehicle_problem( self, get_pos() );
 	}
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	// check for traffic jam (an aircraft waiting in the air for its stop is like a circling one)
+	const air_vehicle_t *const air = anz_vehikel>0 ? dynamic_cast<const air_vehicle_t *>(fahr[0]) : NULL;
+	if(  state==WAITING_FOR_CLEARANCE  &&  !(air  &&  air->is_vtol_hovering())  ) {
+#else
 	// check for traffic jam
 	if(state==WAITING_FOR_CLEARANCE) {
+#endif
 		state = WAITING_FOR_CLEARANCE_ONE_MONTH;
 		// check, if now free ...
 		// might also reset the state!

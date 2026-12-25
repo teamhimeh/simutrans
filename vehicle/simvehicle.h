@@ -921,6 +921,10 @@ protected:
 	uint16 get_vtol_distance() const { return 3; }
 	// while the stop is full, the aircraft waits in the air this many tiles before the stop tile ...
 	uint16 get_vtol_hover_distance() const { return 2; }
+	// ... and this many height levels above it
+	sint16 get_vtol_hover_levels() const { return 2; }
+	// is an aircraft of another convoi on gr waiting for the same stop, nearer to it than remaining tiles?
+	bool is_vtol_queued_before(const grund_t *gr, uint32 remaining) const;
 	bool is_vtol_pad(const grund_t *gr) const;
 	bool is_vtol_pad_free(const grund_t *gr) const;
 	bool reserve_vtol_pad(koord3d pos);
@@ -971,6 +975,8 @@ public:
 	static bool is_tile_occupied(const grund_t *gr, obj_t::typ typ);
 	// is gr reserved by an aircraft of another convoi, which will sink there vertically?
 	bool is_vtol_pad_awaited_by_other(const grund_t *gr) const;
+	// sinks to the waiting height; called while the convoi waits
+	void vtol_hover_step(uint32 delta_t);
 	// steps at which a VTOL aircraft is drawn in the middle of its tile
 	uint8 get_vtol_centre() const;
 	// after a new route: keep a VTOL aircraft in the middle of the tile whatever it heads to
