@@ -943,6 +943,7 @@ protected:
 	bool find_vtol_dest_pad(koord3d ziel, sint32 max_speed, route_t *tail, koord3d &pad);
 	bool append_vtol_landing(route_t *route, koord3d pad, uint32 &touchdown_idx, uint32 &search_idx) const;
 	bool can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed);
+	bool find_vtol_pad();
 	void restore_vtol_reservation();
 
 #endif

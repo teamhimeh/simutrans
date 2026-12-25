@@ -6871,6 +6871,9 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 		// start is not our position for a further segment after a waypoint: then it is in the air
 		// without way, or at a pass stop which is flown over
 		const bool airborne = (start==get_pos()  ?  !is_on_ground()  :  is_vtol_flyover_passed(start))  ||  !gr  ||  !gr->hat_weg(air_wt);
+		// The aircraft may fly towards a stop whose flag was just removed and which it can
+		// only reach by sinking: the current leg still ends there.
+		vtol_leg_halt = airborne ? get_vtol_leg_halt() : halthandle_t();
 		bool ok = false;
 		bool vertical = true;
 		if(  has_vtol_entry(halthandle_t())  ) {
@@ -6891,9 +6894,14 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 			}
 		}
 #if VERTICAL_TAKE_OFF_LANDING_ENABLED
+		else if(  airborne  &&  ((state==departing  &&  is_vtol_tile(takeoff))  ||  vtol_leg_halt.is_bound())  ) {
+			// all flags were removed during a vertical leg
+			ok = calc_route_vtol(start, ziel, max_speed, route);
+		}
 		else {
 			vertical = false;
 		}
+		vtol_leg_halt = halthandle_t();
 		if(  vertical  ) {
 			return ok;
 		}
@@ -7979,6 +7987,79 @@ bool air_vehicle_t::calc_route_vertical(koord3d start, koord3d ziel, sint32 max_
 }
 
 
+// the stop tile to land on is taken: land on another one of the same stop
+bool air_vehicle_t::find_vtol_pad()
+{
+	route_t *const rt = cnv->access_route();
+	if(  touchdown>=rt->get_count()  ||  route_index>=rt->get_count()  ) {
+		return false;
+	}
+	const koord3d old_pad = rt->at(touchdown);
+	const koord3d dest = rt->back();
+	const grund_t *const old_gr = welt->lookup(old_pad);
+	const halthandle_t halt = old_gr ? old_gr->get_halt() : halthandle_t();
+	if(  !halt.is_bound()  ) {
+		return false;
+	}
+
+	const flight_state prev_state = state;
+	const sint32 max_speed = speed_to_kmh( cnv->get_min_top_speed() );
+	koord3d best = koord3d::invalid;
+	route_t best_taxi;
+	uint32 best_cost = 0xFFFFFFFFul;
+	FOR(slist_tpl<haltestelle_t::tile_t>, const& i, halt->get_tiles()) {
+		const grund_t *const gr = i.grund;
+		if(  gr->get_pos()==old_pad  ||  !is_vtol_pad(gr)  ||  !is_vtol_pad_free(gr)  ) {
+			continue;
+		}
+		route_t taxi;
+		uint32 cost = koord_distance(old_pad, gr->get_pos());
+		if(  dest!=old_pad  ) {
+			state = taxiing;
+			vtol_routing = true;
+			const bool connected = taxi.calc_route(welt, gr->get_pos(), dest, this, max_speed, 0)!=route_t::no_route  &&  taxi.back()==dest;
+			vtol_routing = false;
+			state = prev_state;
+			if(  !connected  ) {
+				continue;
+			}
+			cost = taxi.get_count();
+		}
+		if(  cost<best_cost  ) {
+			best_cost = cost;
+			best = gr->get_pos();
+			best_taxi.clear();
+			if(  !taxi.empty()  ) {
+				best_taxi.append(&taxi);
+			}
+		}
+	}
+	if(  best==koord3d::invalid  ) {
+		return false;
+	}
+
+	// new landing route from the next tile
+	route_t new_route;
+	new_route.append( rt->at(route_index) );
+	uint32 new_touchdown, new_search;
+	if(  !append_vtol_landing(&new_route, best, new_touchdown, new_search)  ||  !reserve_vtol_pad(best)  ) {
+		return false;
+	}
+	if(  !best_taxi.empty()  ) {
+		new_route.append(&best_taxi);
+	}
+	rt->remove_koord_from(route_index);
+	rt->append(&new_route);
+	touchdown = route_index + new_touchdown;
+	search_for_stop = route_index + new_search;
+	takeoff = VTOL_PAD_HELD;
+	state = flying;
+	cnv->must_recalc_data();
+	cnv->must_recalc_data_front();
+	return true;
+}
+
+
 bool air_vehicle_t::can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed)
 {
 	if(  cnv->is_reversed()  ) {
@@ -8039,6 +8120,10 @@ bool air_vehicle_t::can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed
 		return true;
 	}
 	if(  remaining<get_vtol_hover_distance()  ) {
+		// the route finder is not re-entrant => decide in a step
+		if(  cnv->is_waiting()  &&  find_vtol_pad()  ) {
+			return true;
+		}
 		// still taken: stop before it
 		restart_speed = 0;
 		return false;
