@@ -3996,7 +3996,8 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 						// Neighbors goes through these in 'preferred' order, orthogonal first
 						grund_t *gr = welt->lookup_kartenboden(k + neighbors[i]);
 						if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
-							rotation = i;
+							// neighbors[4..7] are SE, NE, SW, NW, but the corner layouts are SE=4, NE=5, NW=6, SW=7
+							rotation = i==6 ? 7 : (i==7 ? 6 : i);
 							count ++;
 						}
 					}
