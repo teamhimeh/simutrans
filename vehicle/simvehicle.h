@@ -916,6 +916,11 @@ protected:
 	koord3d vtol_pad;
 	// time not yet used for climbing or sinking (does not need saving)
 	uint32 vtol_time;
+	bool is_vtol_pad(const grund_t *gr) const;
+	bool is_vtol_pad_free(const grund_t *gr) const;
+	bool reserve_vtol_pad(koord3d pos);
+	void release_vtol_pad();
+	void release_vtol_pad_if_held();
 	bool is_vtol_able() const;
 	bool has_vtol_entry(halthandle_t halt) const;
 	bool is_vtol_tile(uint32 index) const;
@@ -926,16 +931,24 @@ protected:
 	bool is_vtol_phase() const;
 	// set while searching taxi routes which must not use runways
 	bool vtol_routing;
+	void restore_vtol_reservation();
+
 #endif
 public:
 	void increment_route_index(sint16 i){route_index+=i;}
 #if VERTICAL_TAKE_OFF_LANDING_ENABLED
+
+	void rotate90() OVERRIDE;
 
 	// takes off and lands vertically at flagged stop tiles
 	bool is_vtol_stop(const grund_t *gr) const;
 	bool is_vtol_landing() const;
 	// waiting in the air, until a stop tile gets free
 	bool is_vtol_hovering() const;
+	// is gr occupied by a vehicle of this type? An aircraft waiting in the air for its stop does not count.
+	static bool is_tile_occupied(const grund_t *gr, obj_t::typ typ);
+	// is gr reserved by an aircraft of another convoi, which will sink there vertically?
+	bool is_vtol_pad_awaited_by_other(const grund_t *gr) const;
 #endif
 	air_vehicle_t(loadsave_t *file, bool is_first, bool is_last);
 	air_vehicle_t(koord3d pos, const vehicle_desc_t* desc, player_t* player, convoi_t* cnv); // start and schedule
