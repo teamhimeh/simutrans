@@ -916,10 +916,16 @@ protected:
 	koord3d vtol_pad;
 	// time not yet used for climbing or sinking (does not need saving)
 	uint32 vtol_time;
+
+	// length of the straight final approach; from here on the stop tile is reserved, if it is free
+	uint16 get_vtol_distance() const { return 3; }
 	bool is_vtol_pad(const grund_t *gr) const;
 	bool is_vtol_pad_free(const grund_t *gr) const;
 	bool reserve_vtol_pad(koord3d pos);
 	void release_vtol_pad();
+	bool calc_route_vtol(koord3d start, koord3d ziel, sint32 max_speed, route_t* route);
+	bool calc_route_vertical(koord3d start, koord3d ziel, sint32 max_speed, route_t* route);
+	bool calc_route_runway(koord3d start, koord3d ziel, sint32 max_speed, route_t* route);
 	void release_vtol_pad_if_held();
 	bool is_vtol_able() const;
 	bool has_vtol_entry(halthandle_t halt) const;
@@ -928,9 +934,12 @@ protected:
 	halthandle_t get_vtol_leg_halt() const;
 	// the same, kept while calc_route() replaces that route (does not need saving)
 	halthandle_t vtol_leg_halt;
+	void release_runway_reservations(const route_t *route);
 	bool is_vtol_phase() const;
 	// set while searching taxi routes which must not use runways
 	bool vtol_routing;
+	bool find_vtol_dest_pad(koord3d ziel, sint32 max_speed, route_t *tail, koord3d &pad);
+	bool append_vtol_landing(route_t *route, koord3d pad, uint32 &touchdown_idx, uint32 &search_idx) const;
 	void restore_vtol_reservation();
 
 #endif
@@ -943,6 +952,10 @@ public:
 	// takes off and lands vertically at flagged stop tiles
 	bool is_vtol_stop(const grund_t *gr) const;
 	bool is_vtol_landing() const;
+	// Pass stops of a schedule with flags are only flown over. ziel: is the destination of
+	// the current schedule entry such a one? start: a further segment begins at one.
+	bool is_vtol_flyover_ahead(koord3d ziel) const;
+	bool is_vtol_flyover_passed(koord3d start) const;
 	// waiting in the air, until a stop tile gets free
 	bool is_vtol_hovering() const;
 	// is gr occupied by a vehicle of this type? An aircraft waiting in the air for its stop does not count.

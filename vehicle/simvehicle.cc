@@ -6657,6 +6657,12 @@ bool air_vehicle_t::check_next_tile(const grund_t *bd, const bool, bool, bool, c
 			const ribi_t::ribi entry_bit = (prev!=koord3d::invalid) ? ribi_t::backward(ribi_type(prev, bd->get_pos())) : ribi_t::none;
 			const weg_t *w = bd->get_weg(air_wt, entry_bit);
 			if(w==NULL) { return false; }
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+			if(  vtol_routing  &&  w->get_desc()->get_styp()==type_runway  ) {
+				// connected only by a runway is not connected: fly
+				return false;
+			}
+#endif
 			const schiene_t *sch = obj_cast<schiene_t>(w);
 			if(sch && sch->has_sign()) {
 				const roadsign_t* rs = bd->find<roadsign_t>();
@@ -6732,6 +6738,12 @@ bool air_vehicle_t::is_landing_runway_end(const grund_t *gr, ribi_t::ribi approa
 
 bool air_vehicle_t::is_target(const grund_t *gr,const grund_t *) const
 {
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	if(  vtol_search!=0  ) {
+		// 1: a stop tile to take off from, 2: the stop tile to land on
+		return is_vtol_pad(gr)  &&  is_vtol_stop(gr)  &&  (vtol_search==2  ||  is_vtol_pad_free(gr));
+	}
+#endif
 	if(state!=looking_for_parking  ||  !target_halt.is_bound()) {
 		return is_landing_runway_end(gr, approach_dir);
 	}
@@ -6834,15 +6846,67 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 {
 //DBG_MESSAGE("aircraft_t::calc_route()","search route from %i,%i,%i to %i,%i,%i",start.x,start.y,start.z,ziel.x,ziel.y,ziel.z);
 
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	if(  leading  &&  is_vtol_able()  ) {
+		const grund_t *const gr = welt->lookup(start);
+		// start is not our position for a further segment after a waypoint: then it is in the air
+		// without way, or at a pass stop which is flown over
+		const bool airborne = (start==get_pos()  ?  !is_on_ground()  :  is_vtol_flyover_passed(start))  ||  !gr  ||  !gr->hat_weg(air_wt);
+		bool ok = false;
+		bool vertical = true;
+		if(  has_vtol_entry(halthandle_t())  ) {
+			// taking off vertically is decided by the flags alone
+			if(  airborne  ||  (gr->get_halt().is_bound()  &&  has_vtol_entry(gr->get_halt()))  ) {
+				ok = calc_route_vtol(start, ziel, max_speed, route);
+			}
+			else {
+				// e.g. from a hangar which only reaches a stop for vertical take off
+				ok = calc_route_runway(start, ziel, max_speed, route)  ||  calc_route_vtol(start, ziel, max_speed, route);
+#else
 	if(leading  &&  cnv) {
 		// free target reservation
 		if(  target_halt.is_bound() ) {
 			if (grund_t* const target = welt->lookup(cnv->get_route()->back())) {
 				target_halt->unreserve_position(target,cnv->self);
+#endif
 			}
 		}
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+		else {
+			vertical = false;
+		}
+		if(  vertical  ) {
+			return ok;
+		}
+	}
+	return calc_route_runway(start, ziel, max_speed, route);
+}
+
+
+// stop position and runway reservations of the route we are about to leave
+void air_vehicle_t::release_runway_reservations(const route_t *route)
+{
+	// free target reservation (a vertical stop tile is given back by release_vtol_pad())
+	if(  target_halt.is_bound()  &&  vtol_pad==koord3d::invalid  &&  !cnv->get_route()->empty()  ) {
+		if (grund_t* const target = welt->lookup(cnv->get_route()->back())) {
+			target_halt->unreserve_position(target,cnv->self);
+		}
+		target_halt = halthandle_t();
+	}
+	// free runway reservation
+	block_reserver( route_index, route->get_count(), false );
+}
+
+
+bool air_vehicle_t::calc_route_runway(koord3d start, koord3d ziel, sint32 max_speed, route_t* route)
+{
+	if(leading  &&  cnv) {
+		release_vtol_pad_if_held();
+		release_runway_reservations(route);
+#else
 		// free runway reservation
 		block_reserver( route_index, route->get_count(), false );
+#endif
 	}
 	target_halt = halthandle_t(); // no block reserved
 
@@ -6900,7 +6964,20 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 	approach_dir =  ~welt->get_settings().get_approach_dir(); // reverse
 	route_t end_route;
 
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	// take off from a runway, but land vertically?
+	koord3d pad = koord3d::invalid;
+	const bool flyover = leading  &&  is_vtol_flyover_ahead(ziel);
+	const bool vtol_arrival = leading  &&  !flyover  &&  is_vtol_stop(welt->lookup(ziel))  &&  find_vtol_dest_pad(ziel, max_speed, &end_route, pad);
+
+	if(  flyover  ) {
+		end_in_air = true;
+		search_end = ziel;
+	}
+	else if(  !vtol_arrival  &&  !end_route.find_route( welt, ziel, this, max_speed, ribi_t::all, welt->get_settings().get_max_choose_route_steps(), false )) {
+#else
 	if(!end_route.find_route( welt, ziel, this, max_speed, ribi_t::all, welt->get_settings().get_max_choose_route_steps(), false )) {
+#endif
 		// well, probably this is a waypoint
 		if(  grund_t *target = welt->lookup(ziel)  ) {
 			if(  !target->get_weg(air_wt)  ) {
@@ -6919,7 +6996,11 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 	}
 	else {
 		// save target route
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+		search_end = vtol_arrival ? pad : end_route.back();
+#else
 		search_end = end_route.back();
+#endif
 	}
 	//DBG_MESSAGE("aircraft_t::calc_route()","end at ground (%s)",search_end.get_str());
 
@@ -7008,7 +7089,20 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 
 //DBG_MESSAGE("aircraft_t::calc_route()","take off ok");
 
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	if(  vtol_arrival  ) {
+		if(  !append_vtol_landing( route, pad, touchdown, search_for_stop )  ) {
+			route->clear();
+			return false;
+		}
+		if(  !end_route.empty()  ) {
+			route->append(&end_route);
+		}
+	}
+	else if(!end_in_air) {
+#else
 	if(!end_in_air) {
+#endif
 		if(  !append_landing_route( route, search_end, touchdown, search_for_stop )  ) {
 			route->clear();
 			return false;
@@ -7028,6 +7122,13 @@ bool air_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, ro
 			dbg->error( "aircraft_t::calc_route()", "No straight route found!" );
 			return false;
 		}
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+		if(  flyover  ) {
+			// elevated pass stop: the next segment starts exactly there
+			route->remove_koord_from(route->get_count()-2);
+			route->append(search_end);
+		}
+#endif
 	}
 
 //DBG_MESSAGE("aircraft_t::calc_route()","departing=%i  touchdown=%i   suchen=%i   total=%i  state=%i",takeoff, touchdown, suchen, route->get_count()-1, state );
@@ -7292,6 +7393,35 @@ halthandle_t air_vehicle_t::get_vtol_leg_halt() const
 }
 
 
+/* A route has only one take off and one landing, so an aircraft cannot land at a pass
+ * stop and take off again before its next stop: with vertical legs it flies over it.
+ */
+bool air_vehicle_t::is_vtol_flyover_ahead(koord3d ziel) const
+{
+	if(  !has_vtol_entry(halthandle_t())  ) {
+		return false;
+	}
+	// the same stop may be in the schedule both as a normal and as a pass stop
+	const schedule_entry_t &entry = cnv->get_schedule()->get_current_entry();
+	return entry.pos==ziel  &&  entry.is_pass_stop();
+}
+
+
+bool air_vehicle_t::is_vtol_flyover_passed(koord3d start) const
+{
+	if(  !has_vtol_entry(halthandle_t())  ) {
+		return false;
+	}
+	// a further segment only starts at a waypoint, so this entry was not a normal stop
+	FOR(minivec_tpl<schedule_entry_t>, const& i, cnv->get_schedule()->get_entries()) {
+		if(  i.pos==start  &&  i.is_pass_stop()  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
 // a flagged stop, or the one at which the vertical landing of the current route ends
 bool air_vehicle_t::is_vtol_stop(const grund_t *gr) const
 {
@@ -7503,6 +7633,217 @@ void air_vehicle_t::restore_vtol_reservation()
 		}
 	}
 }
+
+
+// the tile to land on for the destination ziel (which has an air way), and the taxi route from there
+bool air_vehicle_t::find_vtol_dest_pad(koord3d ziel, sint32 max_speed, route_t *tail, koord3d &pad)
+{
+	const grund_t *ziel_gr = welt->lookup(ziel);
+	if(  ziel_gr->get_halt().is_bound()  ) {
+		if(  !is_vtol_stop(ziel_gr)  ) {
+			return false;
+		}
+		if(  is_vtol_pad(ziel_gr)  ) {
+			pad = ziel;
+			return true;
+		}
+	}
+	// a depot or a taxiway: land at a stop connected by taxiways, preferably a free one
+	const flight_state prev_state = state;
+	state = taxiing_to_halt;
+	route_t search;
+	bool found = false;
+	const bool was_routing = vtol_routing;
+	vtol_routing = true;
+	for(  vtol_search=1;  !found  &&  vtol_search<=2;  vtol_search++  ) {
+		found = search.find_route(welt, ziel, this, max_speed, ribi_t::all, welt->get_settings().get_max_choose_route_steps(), false);
+	}
+	vtol_search = 0;
+	vtol_routing = was_routing;
+	state = prev_state;
+	if(  !found  ) {
+		return false;
+	}
+	pad = search.back();
+	tail->clear();
+	for(  sint32 i=search.get_count()-1;  i>=0;  i--  ) {
+		tail->append(search.at(i));
+	}
+	return true;
+}
+
+
+// appends straight approach and descent onto the stop tile pad
+bool air_vehicle_t::append_vtol_landing(route_t *route, koord3d pad, uint32 &touchdown_idx, uint32 &search_idx) const
+{
+	const uint16 distance = get_vtol_distance();
+	/* A vertical landing does not depend on the wind: approach from the side we come from,
+	 * so that waiting aircraft line up behind each other and do not have to pass the stop.
+	 * The other sides follow, in case the first one is outside the map.
+	 */
+	const koord from = route->back().get_2d() - pad.get_2d();
+	ribi_t::ribi sides[4] = { ribi_t::nesw[0], ribi_t::nesw[1], ribi_t::nesw[2], ribi_t::nesw[3] };
+	for(  int i=1;  i<4;  i++  ) {
+		for(  int j=i;  j>0;  j--  ) {
+			const koord a(sides[j]), b(sides[j-1]);
+			if(  a.x*from.x+a.y*from.y <= b.x*from.x+b.y*from.y  ) {
+				break;
+			}
+			const ribi_t::ribi swap = sides[j];
+			sides[j] = sides[j-1];
+			sides[j-1] = swap;
+		}
+	}
+	for(  int n=0;  n<4;  n++  ) {
+		const ribi_t::ribi dir = sides[n];
+		const koord start = pad.get_2d() + koord(dir)*distance;
+		if(  !welt->is_within_limits(start)  ) {
+			continue;
+		}
+
+		if(  !route->append_straight_route(welt, welt->lookup_kartenboden(start)->get_pos())  ) {
+			return false;
+		}
+		touchdown_idx = route->get_count() + distance - 1;
+		if(  !route->append_straight_route(welt, pad)  ) {
+			return false;
+		}
+		if(  route->back()!=pad  ) {
+			// elevated stop tile
+			route->remove_koord_from(route->get_count()-2);
+			route->append(pad);
+		}
+		search_idx = route->get_count()-2;
+		return true;
+	}
+	dbg->message("air_vehicle_t::append_vtol_landing()", "no room for an approach to (%s)", pad.get_str());
+	return false;
+}
+
+
+bool air_vehicle_t::calc_route_vtol(koord3d start, koord3d ziel, sint32 max_speed, route_t* route)
+{
+	// taxiing must not use runways here: stops only connected by a runway are flown to
+	vtol_routing = true;
+	const bool ok = calc_route_vertical(start, ziel, max_speed, route);
+	vtol_routing = false;
+	return ok;
+}
+
+
+bool air_vehicle_t::calc_route_vertical(koord3d start, koord3d ziel, sint32 max_speed, route_t* route)
+{
+	// false: a further segment after a waypoint, appended by convoi_t::drive_to() before we move
+	const bool from_vehicle = start==get_pos();
+	const grund_t *const start_gr = welt->lookup(start);
+	const grund_t *const ziel_gr = welt->lookup(ziel);
+	if(  !start_gr  ||  !ziel_gr  ) {
+		return false;
+	}
+	const bool airborne = (from_vehicle  ?  !is_on_ground()  :  is_vtol_flyover_passed(start))  ||  !start_gr->hat_weg(air_wt);
+	// A further segment must not move the aircraft, nor exchange the stop tile it holds. It only
+	// takes one, if it holds none yet and stands on the ground (the segment before was taxiing).
+	const bool may_reserve = from_vehicle  ||  (vtol_pad==koord3d::invalid  &&  is_on_ground());
+
+	if(  from_vehicle  ) {
+		release_runway_reservations(route);
+		release_vtol_pad();
+		calc_altitude_level( desc->get_topspeed() );
+	}
+	search_for_stop = takeoff = touchdown = 0x7ffffffful;
+
+	if(  !airborne  ) {
+		state = taxiing;
+		if(  from_vehicle  ) {
+			flying_height = 0;
+			target_height = (sint16)get_pos().z*TILE_HEIGHT_STEP;
+		}
+
+		// connected by taxiways: just taxi there
+		if(  route->calc_route( welt, start, ziel, this, max_speed, 0 )  ) {
+			const grund_t *end_gr = welt->lookup(route->back());
+			if(  may_reserve  &&  end_gr  &&  end_gr->is_halt()  ) {
+				reserve_vtol_pad(route->back());
+			}
+			return true;
+		}
+
+		// lift off from this stop tile, or taxi to a connected one first
+		if(  is_vtol_pad(start_gr)  &&  is_vtol_stop(start_gr)  ) {
+			route->clear();
+			route->append(start);
+		}
+		else {
+			bool found = false;
+			for(  vtol_search=1;  !found  &&  vtol_search<=2;  vtol_search++  ) {
+				found = route->find_route( welt, start, this, max_speed, ribi_t::all, welt->get_settings().get_max_choose_route_steps(), false );
+			}
+			vtol_search = 0;
+			if(  !found  ) {
+				route->clear();
+				return false;
+			}
+		}
+		takeoff = route->get_count()-1;
+		if(  may_reserve  ) {
+			reserve_vtol_pad(route->back());
+		}
+	}
+	else {
+		route->clear();
+		route->append(start);
+		takeoff = 0;
+		if(  from_vehicle  ) {
+			state = flying;
+			target_height = ((sint16)start.z+altitude_level)*TILE_HEIGHT_STEP;
+		}
+	}
+
+	if(  !ziel_gr->hat_weg(air_wt)  ||  is_vtol_flyover_ahead(ziel)  ) {
+		// waypoint in the air, or a pass stop
+		if(  !route->append_straight_route(welt, ziel)  ) {
+			route->clear();
+			return false;
+		}
+		if(  route->back()!=ziel  ) {
+			// elevated pass stop: the next segment starts exactly there
+			route->remove_koord_from(route->get_count()-2);
+			route->append(ziel);
+		}
+		return true;
+	}
+
+	koord3d pad;
+	route_t tail;
+	if(  find_vtol_dest_pad(ziel, max_speed, &tail, pad)  ) {
+		if(  !append_vtol_landing(route, pad, touchdown, search_for_stop)  ) {
+			route->clear();
+			return false;
+		}
+		if(  !tail.empty()  ) {
+			route->append(&tail);
+		}
+		return true;
+	}
+
+	// vertical take off, but land on a runway
+	const flight_state prev_state = state;
+	state = taxiing_to_halt; // only used for search
+	approach_dir = ~welt->get_settings().get_approach_dir(); // reverse
+	route_t end_route;
+	vtol_routing = false;
+	const bool found = end_route.find_route( welt, ziel, this, max_speed, ribi_t::all, welt->get_settings().get_max_choose_route_steps(), false );
+	state = prev_state;
+	if(  !found  ||  !append_landing_route(route, end_route.back(), touchdown, search_for_stop)  ) {
+		route->clear();
+		return false;
+	}
+	for(  sint32 i=end_route.get_count()-2;  i>=0;  i--  ) {
+		route->append(end_route.at(i));
+	}
+	return true;
+}
+
 
 bool air_vehicle_t::is_vtol_hovering() const
 {
