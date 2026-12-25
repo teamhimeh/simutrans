@@ -164,8 +164,6 @@ function test_start_signal_convoy_stays_at_station()
 	command_x.set_start_signal(pl, coord3d(8, 7, 0), 1)
 	ASSERT_TRUE(sig.is_start_signal())
 
-	debug.set_game_speed(5)
-
 	// Start blocker first; wait until it reaches station_B (y=10).
 	local cnv2 = _start_convoy_2(pl)
 	for (local i = 0; i < 4000 && cnv2.is_valid() && cnv2.get_pos().y > 10; i++) {
@@ -217,7 +215,6 @@ function test_start_signal_convoy_stays_at_station()
 	print("  eventually_passed: " + eventually_passed)
 
 	// ── Cleanup BEFORE assertions ─────────────────────────────────────────────
-	debug.set_game_speed(1)
 	if (cnv2.is_valid()) {
 		cnv2.destroy(pl)
 		sleep()
@@ -250,8 +247,6 @@ function test_start_signal_false_convoy_advances_to_signal()
 	// is_start_signal remains false (default)
 	ASSERT_FALSE(sig.is_start_signal())
 
-	debug.set_game_speed(5)
-
 	// Start blocker and wait until it reaches station_B.
 	local cnv2 = _start_convoy_2(pl)
 	for (local i = 0; i < 4000 && cnv2.is_valid() && cnv2.get_pos().y > 10; i++) {
@@ -275,7 +270,6 @@ function test_start_signal_false_convoy_advances_to_signal()
 	print("  convoy_left_station: " + convoy_left_station)
 
 	// ── Cleanup BEFORE assertions ─────────────────────────────────────────────
-	debug.set_game_speed(1)
 	if (cnv2.is_valid()) {
 		cnv2.destroy(pl)
 		sleep()
@@ -307,8 +301,6 @@ function test_start_signal_convoy_passes_when_clear()
 	command_x.set_start_signal(pl, coord3d(8, 7, 0), 1)
 	ASSERT_TRUE(sig.is_start_signal())
 
-	debug.set_game_speed(5)
-
 	// No blocker; convoy_1 should depart and pass the signal freely.
 	local cnv1 = _start_convoy_1(pl)
 
@@ -325,7 +317,6 @@ function test_start_signal_convoy_passes_when_clear()
 	print("  convoy_passed: " + convoy_passed)
 
 	// ── Cleanup BEFORE assertions ─────────────────────────────────────────────
-	debug.set_game_speed(1)
 	if (cnv1.is_valid()) {
 		cnv1.destroy(pl)
 		sleep()

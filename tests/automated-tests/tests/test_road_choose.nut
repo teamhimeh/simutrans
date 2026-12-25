@@ -73,8 +73,6 @@ function _rc_run(target_y)
 		schedule_entry_x(coord3d(x, 5,      0),   0, 0)
 	])
 
-	debug.set_game_speed(5)
-
 	// Bus: park at far stop forever
 	dep.append_vehicle(pl, convoy_x(0), vehicle_desc_x("Buessig"))
 	local cnv = dep.get_convoy_list()[0]

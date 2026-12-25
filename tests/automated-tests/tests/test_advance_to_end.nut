@@ -74,8 +74,6 @@ function test_advance_to_end_true_behavior()
 	// Override global setting by setting signal flag
 	command_x.set_advance_to_end(pl, coord3d(6, 7, 0), 1)
 
-	debug.set_game_speed(5)
-	
 	local blocker = _start_blocker_convoy(pl)
 	// Wait for blocker to arrive
 	for (local i = 0; i < 4000; i++) {
@@ -115,8 +113,6 @@ function test_advance_to_end_false_behavior()
 
 	// Override global setting by setting signal flag
 	command_x.set_advance_to_end(pl, coord3d(6, 7, 0), 0)
-
-	debug.set_game_speed(5)
 
 	local blocker = _start_blocker_convoy(pl)
 	// Wait for blocker to arrive

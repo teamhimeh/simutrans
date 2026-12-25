@@ -47,8 +47,6 @@ function test_two_ways_false_blocks_reverse()
 	// Set two_ways to false (One-way signal behavior)
 	command_x.set_two_ways(pl, coord3d(6, 7, 0), 0)
 
-	debug.set_game_speed(5)
-	
 	local cnv_southbound = _start_convoy(pl, 2, 12, 0)
 	local southbound_reached = false
 	local southbound_blocked = false
@@ -111,8 +109,6 @@ function test_two_ways_true_allows_reverse()
 	// Set two_ways to true (Standard two-way signal behavior)
 	command_x.set_two_ways(pl, coord3d(6, 7, 0), 1)
 
-	debug.set_game_speed(5)
-	
 	// Start Southbound first
 	local cnv_southbound = _start_convoy(pl, 2, 12, 0)
 	local southbound_reached = false

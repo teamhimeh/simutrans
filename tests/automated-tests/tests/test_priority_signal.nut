@@ -56,7 +56,6 @@ function test_priority_signal_reserve()
 		schedule_entry_x(coord3d(1, 14, 0), 0, 0)  // C
 	]))
 	
-	debug.set_game_speed(5)
 	depot.start_all_convoys(pl)
 
 
@@ -120,6 +119,5 @@ function test_priority_signal_reserve()
 	
 
 
-	debug.set_game_speed(1)
 	ASSERT_TRUE(is_green)
 }

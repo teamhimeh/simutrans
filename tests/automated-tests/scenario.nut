@@ -23,6 +23,12 @@ include("all_tests")
 // test runner stuff
 //
 
+// Game speed the tests run at. Up to 20 a step is nominally 200 ms of game time, so
+// sleep() loops look at the game about as often (in game time) as at speed 1. Steps
+// get longer under load, and vehicles move about once per step instead of about 20
+// times. Assumes -fps 100: above 20 a step would be shorter than a frame.
+const TEST_GAME_SPEED = 20
+
 local num_tests_done = 0
 local num_tests = all_tests.len()
 local error_msg = null
@@ -43,6 +49,8 @@ function run_all_tests()
 		local func_name = test_func.getinfos().name
 		print("[" + (num_tests_done+1) + "/" + num_tests + "] " + func_name)
 		try {
+			// every test starts at the same speed, whatever the one before it left
+			debug.set_game_speed(TEST_GAME_SPEED)
 			test_func() // run the test
 		} catch(e) {
 			print("  FAILED: " + e)

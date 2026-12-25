@@ -59,7 +59,6 @@ function test_priority_signal_before_crossing_no_slowdown()
 		schedule_entry_x(coord3d(5, 15, 0), 0, 0),
 		schedule_entry_x(coord3d(5, 1, 0), 0, 0)
 	]))
-	debug.set_game_speed(8)
 	depot.start_all_convoys(pl)
 
 	// slowest speed seen while running over the crossing and the tiles right after it
@@ -77,7 +76,6 @@ function test_priority_signal_before_crossing_no_slowdown()
 		if (p.y >= 12) { reached = true; break }
 		sleep()
 	}
-	debug.set_game_speed(1)
 
 	// clean up before asserting, so that following tests find the tiles free even on failure.
 	// test_otrp_signal_options builds its own track and platforms on x=5, y=8..11.
