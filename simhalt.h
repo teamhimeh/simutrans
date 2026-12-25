@@ -913,7 +913,6 @@ public:
 	 */
 	bool reserve_position(grund_t *gr,convoihandle_t cnv);
 
-#if VERTICAL_TAKE_OFF_LANDING_ENABLED
 	/**
 	 * reserves a position without looking for vehicles on the tile
 	 * (the caller checks that no one stands there; flying aircraft above are no obstacle)
@@ -924,7 +923,6 @@ public:
 	/// the convoi holding the reservation of this tile (unbound, if none)
 	convoihandle_t get_position_reservation(const grund_t *gr) const;
 
-#endif
 	/**
 	 * frees a reserved  position (caution: railblocks work differently!
 	 */

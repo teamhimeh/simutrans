@@ -908,7 +908,6 @@ protected:
 	// must be called in a step (uses the route finder)
 	bool find_runway();
 
-#if VERTICAL_TAKE_OFF_LANDING_ENABLED
 	// vertical take off and landing (flag of the schedule entry): stop tile to stop tile without a runway
 	// only used for the route search of a stop tile (do not need saving)
 	uint8 vtol_search;
@@ -950,10 +949,8 @@ protected:
 	bool find_vtol_pad();
 	void restore_vtol_reservation();
 
-#endif
 public:
 	void increment_route_index(sint16 i){route_index+=i;}
-#if VERTICAL_TAKE_OFF_LANDING_ENABLED
 
 	void rotate90() OVERRIDE;
 
@@ -981,7 +978,6 @@ public:
 	uint8 get_vtol_centre() const;
 	// after a new route: keep a VTOL aircraft in the middle of the tile whatever it heads to
 	void centre_on_stop_tile();
-#endif
 	air_vehicle_t(loadsave_t *file, bool is_first, bool is_last);
 	air_vehicle_t(koord3d pos, const vehicle_desc_t* desc, player_t* player, convoi_t* cnv); // start and schedule
 

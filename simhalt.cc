@@ -5312,11 +5312,7 @@ bool haltestelle_t::find_free_position(const waytype_t w,convoihandle_t cnv,cons
 			grund_t* const gr = i.grund;
 			assert(gr);
 			// found a stop for this waytype but without object d ...
-#if VERTICAL_TAKE_OFF_LANDING_ENABLED
 			if(gr->hat_weg(w)  &&  !air_vehicle_t::is_tile_occupied(gr, d)) {
-#else
-			if(gr->hat_weg(w)  &&  gr->suche_obj(d)==NULL) {
-#endif
 				// not occupied
 				return true;
 			}
@@ -5356,11 +5352,7 @@ bool haltestelle_t::reserve_position(grund_t *gr,convoihandle_t cnv)
 			grund_t* gr = i->grund;
 			if(gr) {
 				// found a stop for this waytype but without object d ...
-#if VERTICAL_TAKE_OFF_LANDING_ENABLED
 				if (gr->hat_weg(v.get_waytype()) && !air_vehicle_t::is_tile_occupied(gr, v.get_typ())) {
-#else
-				if (gr->hat_weg(v.get_waytype()) && !gr->suche_obj(v.get_typ())) {
-#endif
 					// not occupied
 //DBG_MESSAGE("haltestelle_t::reserve_position()","success for gr=%i,%i cnv=%d",gr->get_pos().x,gr->get_pos().y,cnv.get_id());
 					i->reservation[0] = cnv;
@@ -5374,7 +5366,6 @@ bool haltestelle_t::reserve_position(grund_t *gr,convoihandle_t cnv)
 }
 
 
-#if VERTICAL_TAKE_OFF_LANDING_ENABLED
 bool haltestelle_t::can_reserve_position_unchecked(const grund_t *gr, convoihandle_t cnv) const
 {
 	FOR(slist_tpl<tile_t>, const& i, tiles) {
@@ -5407,7 +5398,6 @@ bool haltestelle_t::reserve_position_unchecked(grund_t *gr, convoihandle_t cnv)
 }
 
 
-#endif
 /** frees a reserved  position (caution: railblocks work differently!
  */
 bool haltestelle_t::unreserve_position(grund_t *gr, convoihandle_t cnv)
@@ -5440,11 +5430,7 @@ DBG_MESSAGE("haltestelle_t::is_reservable()","gr=%d,%d already reserved by cnv=%
 			if (!i.reservation[0].is_bound()) {
 				// found a stop for this waytype but without object d ...
 				vehicle_t const& v = *cnv->front();
-#if VERTICAL_TAKE_OFF_LANDING_ENABLED
 				if (gr->hat_weg(v.get_waytype()) && !air_vehicle_t::is_tile_occupied(gr, v.get_typ())) {
-#else
-				if (gr->hat_weg(v.get_waytype()) && !gr->suche_obj(v.get_typ())) {
-#endif
 					// not occupied
 					return true;
 				}
