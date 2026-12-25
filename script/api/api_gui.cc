@@ -19,6 +19,9 @@
 #include "../../gui/simwin.h"
 #include "../../gui/gui_frame.h"
 #include "../../player/simplay.h"
+#include "../../boden/grund.h"
+#include "../../obj/zeiger.h"
+#include "../../simticker.h"
 
 #include "../../dataobj/environment.h"
 #include "../../network/network.h"
@@ -436,6 +439,70 @@ static SQInteger drag(HSQUIRRELVM vm)
 	return SQ_OK;
 }
 
+#ifdef SQAPI_DOC
+	/**
+	 * Point in pixels from the top left of the game's drawing area,
+	 * returned by @ref gui::get_screen_coord.
+	 */
+	class gui_point_x {
+		public:
+			/**
+			 * x position in pixels from the left edge of the game's drawing area.
+			 */
+			integer x;
+			/**
+			 * y position in pixels from the top edge of the game's drawing area.
+			 */
+			integer y;
+	};
+#endif
+
+// Screen position where a left click selects the ground at pos (with the current tool).
+static SQInteger get_screen_coord(HSQUIRRELVM vm)
+{
+	const koord3d pos = param<koord3d>::get(vm, 2);
+
+	const grund_t *gr = welt->lookup(pos);
+	const zeiger_t *zeiger = welt->get_zeiger();
+	const tool_t *tool = welt->get_active_player() ? welt->get_tool(welt->get_active_player_nr()) : NULL;
+	if(  gr == NULL  ||  !gr->is_visible()  ||  zeiger == NULL  ||  tool == NULL  ) {
+		sq_pushnull(vm);
+		return 1;
+	}
+
+	viewport_t *viewport = welt->get_viewport();
+	const sint32 rw = get_tile_raster_width();
+	// middle of the tile diamond; get_new_cursor_position() shifts grid tools by a quarter tile
+	const scr_coord center = viewport->get_screen_coord( koord3d(pos.get_2d(), gr->get_disp_height()) )
+		+ scr_coord( rw/2, 3*rw/4 - (zeiger->get_yoff() == Z_PLAN ? 0 : rw/4) );
+
+	// the middle can be hidden behind higher ground, so try some more points of the diamond
+	const scr_coord probes[] = {
+		scr_coord(0, 0), scr_coord(0, -rw/8), scr_coord(-rw/4, 0), scr_coord(rw/4, 0), scr_coord(0, rw/8)
+	};
+	// the map does not react to clicks below this line (see interaction_t::interactive_event)
+	const sint32 bottom = display_get_height() - 16 - (TICKER_HEIGHT*ticker::empty());
+
+	for(  uint32 i = 0;  i < lengthof(probes);  i++  ) {
+		const scr_coord p = center + probes[i];
+		if(  p.x < 0  ||  p.y < 0  ||  p.x >= display_get_width()  ||  p.y >= bottom  ||  win_is_screen_pos_covered(p)  ) {
+			continue;
+		}
+		// ask the same function that resolves a click
+		const koord3d hit = viewport->get_new_cursor_position(p, tool->is_grid_tool());
+		if(  hit.get_2d() == pos.get_2d()  &&  (tool->is_grid_tool()  ||  hit.z == gr->get_disp_height())  ) {
+			sq_newtableex(vm, 2);
+			create_slot(vm, "x", (SQInteger)p.x);
+			create_slot(vm, "y", (SQInteger)p.y);
+			return 1;
+		}
+	}
+
+	sq_pushnull(vm);
+	return 1;
+}
+
+
 void export_gui(HSQUIRRELVM vm, bool scenario)
 {
 	/**
@@ -572,6 +639,31 @@ void export_gui(HSQUIRRELVM vm, bool scenario)
 	* @typemask array<gui_component_x> (integer)
 	*/
 	register_function(vm, get_window_components, "get_window_components", 2, ".i");
+
+	/**
+	* Returns the screen position at which a left click selects the given map tile,
+	* to be passed to @ref gui::click. The result depends on the current view, zoom
+	* and tool; get it again after any of them changed.
+	*
+	* The argument is a map tile coordinate. The result is a position in pixels with
+	* (0, 0) at the top left of the game's drawing area, as used by @ref gui::click.
+	*
+	* Returns null if the tile cannot be clicked there right now:
+	* - there is no visible ground at exactly this coord3d (also outside the map),
+	* - the tile is outside the screen,
+	* - the tile is covered by a window, the main menu, the status bar, the ticker
+	*   or higher ground in front of it.
+	* Only some points around the middle of the tile are tried, so a mostly hidden
+	* tile can give null although a few of its pixels are clickable.
+	*
+	* With a tool working on grid points (raise or lower land), the click selects
+	* the grid point of this coordinate and the z of the result is not compared.
+	*
+	* @note The position is not the same on all clients of a network game.
+	* @param pos map position, the z coordinate must match the ground.
+	* @typemask gui_point_x (coord3d)
+	*/
+	register_function(vm, get_screen_coord, "get_screen_coord", 2, ".t|x|y");
 
 	/**
 	* Simulate a left mouse click at the given screen coordinates.

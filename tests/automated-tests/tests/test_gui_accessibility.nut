@@ -79,3 +79,50 @@ function test_gui_accessibility_windows_and_components()
 
 	gui.close_all_windows()
 }
+
+
+function test_gui_get_screen_coord()
+{
+	gui.close_all_windows()
+	gui.set_zoom(0)
+
+	local size = world.get_size()
+	local pos = square_x(size.x / 2 + 1, size.y / 2 - 1).get_ground_tile()
+	ASSERT_TRUE(gui.jump(pos))
+
+	local p = gui.get_screen_coord(pos)
+	ASSERT_TRUE(p != null)
+	ASSERT_EQUAL(typeof(p.x), "integer")
+	ASSERT_EQUAL(typeof(p.y), "integer")
+
+	// a tile under a window must not be reported there
+	gui.open_info_win()
+	local bounds = null
+	foreach (w in gui.get_windows()) {
+		if (w.top) {
+			bounds = w.bounds
+		}
+	}
+	ASSERT_TRUE(bounds != null)
+
+	for (local x = 0; x < size.x; x++) {
+		for (local y = 0; y < size.y; y++) {
+			local c = gui.get_screen_coord(square_x(x, y).get_ground_tile())
+			if (c != null) {
+				ASSERT_FALSE(c.x >= bounds.x && c.x < bounds.x + bounds.w && c.y >= bounds.y && c.y < bounds.y + bounds.h)
+			}
+		}
+	}
+	gui.close_all_windows()
+
+	// no ground at this height, and outside of the map
+	ASSERT_EQUAL(gui.get_screen_coord(coord3d(pos.x, pos.y, pos.z + 5)), null)
+	ASSERT_EQUAL(gui.get_screen_coord(coord3d(size.x + 10, size.y + 10, pos.z)), null)
+
+	// a tile far away from the centre is not on the screen
+	local corner = square_x(0, 0).get_ground_tile()
+	ASSERT_TRUE(gui.jump(square_x(size.x - 1, size.y - 1).get_ground_tile()))
+	ASSERT_EQUAL(gui.get_screen_coord(corner), null)
+
+	gui.set_zoom(3)
+}
