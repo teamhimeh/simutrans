@@ -60,7 +60,6 @@ function no_go_setup(entries, time_based_routing, freight = false, schedule_flag
 		old_tbgr = settings.get_time_based_routing_enabled(good)
 	}
 	ASSERT_TRUE(settings.set_time_based_routing_enabled(good, time_based_routing))
-	debug.set_game_speed(5)
 
 	build_pax_abc_test_route(pl)
 	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(4, 10, 0), coord3d(9, 10, 0), "cobblestone_road"), null)
@@ -92,7 +91,6 @@ function no_go_setup(entries, time_based_routing, freight = false, schedule_flag
 
 function no_go_teardown(t)
 {
-	debug.set_game_speed(1)
 	t.cnv.destroy(t.pl)
 	sleep()
 	sleep()

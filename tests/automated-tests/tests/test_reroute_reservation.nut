@@ -190,7 +190,6 @@ function test_rail_reroute_no_line()
 		schedule_entry_x(coord3d(RR_X_STOP2, RR_Y_UPPER, 0), 0, 0)
 	]))
 
-	debug.set_game_speed(5)
 	depot_x(RR_X_DEPOT, RR_Y_UPPER, 0).start_all_convoys(pl)
 	sleep()
 
@@ -200,7 +199,6 @@ function test_rail_reroute_no_line()
 	local cut_done      = _rr_wait_for_trigger_and_cut(pl, cnv)
 	local reached_stop2 = _rr_wait_for_stop2(cnv)
 
-	debug.set_game_speed(1)
 	if (cnv.is_valid()) { cnv.destroy(pl); sleep(); sleep() }
 	_rr_remove_infra(pl)
 
@@ -228,8 +226,6 @@ function test_rail_reroute_with_line_stale_cache()
 
 	// Route cache is off by default; enable it so the tests exercise that path.
 	settings.set_use_route_cache(true)
-
-	debug.set_game_speed(5)
 
 	// cnv1: populate line cache with the upper (short) route.
 	local cnv1 = _rr_create_convoy(pl)
@@ -259,7 +255,6 @@ function test_rail_reroute_with_line_stale_cache()
 
 	local reached_stop2 = _rr_wait_for_stop2(cnv2)
 
-	debug.set_game_speed(1)
 	settings.set_use_route_cache(false)
 	if (cnv2.is_valid()) { cnv2.destroy(pl); sleep(); sleep() }
 	_rr_remove_infra(pl)
@@ -291,8 +286,6 @@ function test_rail_reroute_with_line_mid_travel()
 	// Route cache is off by default; enable it so the tests exercise that path.
 	settings.set_use_route_cache(true)
 
-	debug.set_game_speed(5)
-
 	// cnv1: populate line cache with the upper route.
 	local cnv1 = _rr_create_convoy(pl)
 	cnv1.set_line(pl, line)
@@ -318,7 +311,6 @@ function test_rail_reroute_with_line_mid_travel()
 	local cut_done      = _rr_wait_for_trigger_and_cut(pl, cnv2)
 	local reached_stop2 = _rr_wait_for_stop2(cnv2)
 
-	debug.set_game_speed(1)
 	settings.set_use_route_cache(false)
 	if (cnv2.is_valid()) { cnv2.destroy(pl); sleep(); sleep() }
 	_rr_remove_infra(pl)

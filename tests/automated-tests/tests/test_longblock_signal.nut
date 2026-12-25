@@ -172,7 +172,6 @@ function test_longblock_open_no_prefix_signal()
 	local sigs = _lb_build_infra(pl, rail)
 	// No signal at S1.
 
-	debug.set_game_speed(5)
 	local cnv = _lb_start_main(pl)
 
 	// Convoy must reach H3 (y=12).
@@ -180,7 +179,6 @@ function test_longblock_open_no_prefix_signal()
 
 	print("  reached_H3: " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, cnv)
 	_lb_remove_infra(pl)
 	RESET_ALL_PLAYER_FUNDS()
@@ -201,8 +199,6 @@ function test_longblock_blocked_no_prefix_signal()
 	ASSERT_TRUE(rail != null)
 
 	local sigs = _lb_build_infra(pl, rail)
-
-	debug.set_game_speed(5)
 
 	// Blocker first, then main convoy.
 	local blocker = _lb_start_blocker(pl)
@@ -229,7 +225,6 @@ function test_longblock_blocked_no_prefix_signal()
 	print("  stopped_at_L: " + stopped_at_L)
 	print("  reached_H3:   " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, blocker)
 	_lb_destroy(pl, cnv)
 	_lb_remove_infra(pl)
@@ -259,14 +254,12 @@ function test_longblock_open_pre_signal()
 	local sig_S1 = tile_x(10, 2, 0).find_object(mo_signal)
 	ASSERT_TRUE(sig_S1 != null)
 
-	debug.set_game_speed(5)
 	local cnv = _lb_start_main(pl)
 
 	local reached_H3 = _lb_wait_until_y(cnv, 12, 8000)
 
 	print("  reached_H3: " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, cnv)
 	_lb_remove_infra(pl)
 	RESET_ALL_PLAYER_FUNDS()
@@ -296,8 +289,6 @@ function test_longblock_blocked_pre_signal()
 	local sig_S1 = tile_x(10, 2, 0).find_object(mo_signal)
 	ASSERT_TRUE(sig_S1 != null)
 
-	debug.set_game_speed(5)
-
 	local blocker = _lb_start_blocker(pl)
 	local cnv     = _lb_start_main(pl)
 
@@ -323,7 +314,6 @@ function test_longblock_blocked_pre_signal()
 	print("  stopped_near_S1: " + stopped_near_S1)
 	print("  reached_H3:      " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, blocker)
 	_lb_destroy(pl, cnv)
 	_lb_remove_infra(pl)
@@ -355,7 +345,6 @@ function test_longblock_open_priority_signal()
 	local sig_S1 = tile_x(10, 2, 0).find_object(mo_signal)
 	ASSERT_TRUE(sig_S1 != null)
 
-	debug.set_game_speed(5)
 	local cnv = _lb_start_main(pl)
 
 	// The convoy should pass S1 (briefly waiting) and then L, then reach H3.
@@ -379,7 +368,6 @@ function test_longblock_open_priority_signal()
 	print("  waited_at_S1: " + waited_at_S1)
 	print("  reached_H3:   " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, cnv)
 	_lb_remove_infra(pl)
 	RESET_ALL_PLAYER_FUNDS()
@@ -414,8 +402,6 @@ function test_longblock_blocked_priority_signal()
 	ASSERT_TRUE(sig_S1 != null)
 	print("  S1 placed")
 
-	debug.set_game_speed(5)
-
 	local blocker = _lb_start_blocker(pl)
 	print("  blocker at y=" + blocker.get_pos().y)
 	local cnv     = _lb_start_main(pl)
@@ -447,7 +433,6 @@ function test_longblock_blocked_priority_signal()
 	print("  stopped_at_L: " + stopped_at_L)
 	print("  reached_H3:   " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, blocker)
 	_lb_destroy(pl, cnv)
 	_lb_remove_infra(pl)
@@ -492,8 +477,6 @@ function test_longblock_blocked_priority_priority_long()
 	ASSERT_TRUE(tile_x(10, 2, 0).find_object(mo_signal) != null)
 	ASSERT_TRUE(tile_x(10, 3, 0).find_object(mo_signal) != null)
 
-	debug.set_game_speed(5)
-
 	local blocker = _lb_start_blocker(pl)
 	local cnv     = _lb_start_main(pl)
 
@@ -518,7 +501,6 @@ function test_longblock_blocked_priority_priority_long()
 	print("  stopped_at_L: " + stopped_at_L)
 	print("  reached_H3:   " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, blocker)
 	_lb_destroy(pl, cnv)
 	_lb_remove_y3_signal(pl)
@@ -556,8 +538,6 @@ function test_longblock_blocked_priority_pre_long()
 	ASSERT_TRUE(tile_x(10, 2, 0).find_object(mo_signal) != null)
 	ASSERT_TRUE(tile_x(10, 3, 0).find_object(mo_signal) != null)
 
-	debug.set_game_speed(5)
-
 	local blocker = _lb_start_blocker(pl)
 	local cnv     = _lb_start_main(pl)
 
@@ -582,7 +562,6 @@ function test_longblock_blocked_priority_pre_long()
 	print("  stopped_at_pre: " + stopped_at_pre)
 	print("  reached_H3:     " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, blocker)
 	_lb_destroy(pl, cnv)
 	_lb_remove_y3_signal(pl)
@@ -620,8 +599,6 @@ function test_longblock_blocked_pre_priority_long()
 	ASSERT_TRUE(tile_x(10, 2, 0).find_object(mo_signal) != null)
 	ASSERT_TRUE(tile_x(10, 3, 0).find_object(mo_signal) != null)
 
-	debug.set_game_speed(5)
-
 	local blocker = _lb_start_blocker(pl)
 	local cnv     = _lb_start_main(pl)
 
@@ -646,7 +623,6 @@ function test_longblock_blocked_pre_priority_long()
 	print("  stopped_at_L: " + stopped_at_L)
 	print("  reached_H3:   " + reached_H3)
 
-	debug.set_game_speed(1)
 	_lb_destroy(pl, blocker)
 	_lb_destroy(pl, cnv)
 	_lb_remove_y3_signal(pl)

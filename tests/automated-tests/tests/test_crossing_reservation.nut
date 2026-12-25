@@ -184,8 +184,6 @@ function test_crossing_straight_single_convoy()
     ASSERT_EQUAL(command_x.build_station(pl, coord3d(9, 5, 0), station_desc), null)
     ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(9, 2, 0), signal_desc), null)
 
-    debug.set_game_speed(5)
-
     local depot = depot_x(9, 0, 0)
     depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x("H-Trans-Pantheress"))
     local cnv = depot.get_convoy_list()[0]
@@ -201,7 +199,6 @@ function test_crossing_straight_single_convoy()
     local reached = _cr_wait_at(cnv, 9, 5, 6000)
     print("  TC-S1 reached y=5: " + reached)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, cnv)
     if (tile_x(9, 2, 0).find_object(mo_signal) != null) command_x(tool_remover).work(pl, coord3d(9, 2, 0))
     foreach (y in [0, 1, 5]) command_x(tool_remover).work(pl, coord3d(9, y, 0))
@@ -240,8 +237,6 @@ function test_crossing_straight_two_convoys_sequential()
     ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(9, 2, 0), signal_desc), null)
     ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(9, 5, 0), signal_desc), null)
 
-    debug.set_game_speed(5)
-
     local depot_n = depot_x(9, 0, 0)
     depot_n.append_vehicle(pl, convoy_x(0), vehicle_desc_x("H-Trans-Pantheress"))
     local ca = depot_n.get_convoy_list()[0]
@@ -270,7 +265,6 @@ function test_crossing_straight_two_convoys_sequential()
     local both_stopped = _cr_wait_both_stopped(ca, cb, 3000)
     print("  TC-S2 same-dir both stopped (A at dest, B at signal): " + both_stopped)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     foreach (y in [2, 5]) {
@@ -314,8 +308,6 @@ function test_crossing_straight_opposite_directions()
     ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(9, 2, 0), signal_desc), null)
     ASSERT_EQUAL(command_x.build_sign_at(pl, coord3d(9, 5, 0), signal_desc), null)
 
-    debug.set_game_speed(5)
-
     // ca: N→S — gets the block first.
     local depot_n = depot_x(9, 0, 0)
     depot_n.append_vehicle(pl, convoy_x(0), vehicle_desc_x("H-Trans-Pantheress"))
@@ -348,7 +340,6 @@ function test_crossing_straight_opposite_directions()
     local both_stopped = _cr_wait_both_stopped(ca, cb, 3000)
     print("  TC-S3 opp-dir both stopped (A at dest, B at signal): " + both_stopped)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     foreach (y in [2, 5]) {
@@ -388,8 +379,6 @@ function test_crossing_three_way_single_convoy()
     // (14,5) is free — no other test uses x=14, y=5.
     ASSERT_EQUAL(command_x.build_way(pl, coord3d(13, 5, 0), coord3d(14, 5, 0), rail, true), null)
 
-    debug.set_game_speed(5)
-
     // Single convoy: N→S straight through the 3-way at (13,5).
     local cnv = _cr_start_from_n(pl, [
         schedule_entry_x(coord3d(13, 2, 0), 0, 0),
@@ -399,7 +388,6 @@ function test_crossing_three_way_single_convoy()
     local reached = _cr_wait_at(cnv, 13, 12, 6000)
     print("  TC-3W reached stn_S (13,12): " + reached)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, cnv)
     command_x(tool_remove_way).work(pl, coord3d(13, 5, 0), coord3d(14, 5, 0), "" + wt_rail)
     _cr_remove_infra(pl)
@@ -431,7 +419,6 @@ function test_crossing_four_way_ne_sw_permitted_a_first()
     ASSERT_TRUE(rail != null && station_desc != null && signal_desc != null)
 
     _cr_build_infra(pl, rail, station_desc, signal_desc)
-    debug.set_game_speed(5)
 
     local sync_wait_shift = (1 << world.get_bits_per_month()) / 64
 
@@ -463,7 +450,6 @@ function test_crossing_four_way_ne_sw_permitted_a_first()
     local permitted_ok = cb_sig_pass >= 0 && ca_cross_exit >= 0 && cb_sig_pass <= ca_cross_exit
     print("  TC-4A ca_cross_exit=" + ca_cross_exit + " cb_sig_pass=" + cb_sig_pass + " permitted_ok=" + permitted_ok)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     _cr_remove_infra(pl)
@@ -496,7 +482,6 @@ function test_crossing_four_way_ne_sw_permitted_b_first()
     ASSERT_TRUE(rail != null && station_desc != null && signal_desc != null)
 
     _cr_build_infra(pl, rail, station_desc, signal_desc)
-    debug.set_game_speed(5)
 
     local sync_wait_shift = (1 << world.get_bits_per_month()) / 64
 
@@ -528,7 +513,6 @@ function test_crossing_four_way_ne_sw_permitted_b_first()
     local permitted_ok = ca_sig_pass >= 0 && cb_cross_exit >= 0 && ca_sig_pass <= cb_cross_exit
     print("  TC-4B cb_cross_exit=" + cb_cross_exit + " ca_sig_pass=" + ca_sig_pass + " permitted_ok=" + permitted_ok)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     _cr_remove_infra(pl)
@@ -561,7 +545,6 @@ function test_crossing_four_way_se_nw_permitted_a_first()
     ASSERT_TRUE(rail != null && station_desc != null && signal_desc != null)
 
     _cr_build_infra(pl, rail, station_desc, signal_desc)
-    debug.set_game_speed(5)
 
     local sync_wait_shift = (1 << world.get_bits_per_month()) / 64
 
@@ -593,7 +576,6 @@ function test_crossing_four_way_se_nw_permitted_a_first()
     local permitted_ok = cb_sig_pass >= 0 && ca_cross_exit >= 0 && cb_sig_pass <= ca_cross_exit
     print("  TC-4C ca_cross_exit=" + ca_cross_exit + " cb_sig_pass=" + cb_sig_pass + " permitted_ok=" + permitted_ok)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     _cr_remove_infra(pl)
@@ -626,7 +608,6 @@ function test_crossing_four_way_se_nw_permitted_b_first()
     ASSERT_TRUE(rail != null && station_desc != null && signal_desc != null)
 
     _cr_build_infra(pl, rail, station_desc, signal_desc)
-    debug.set_game_speed(5)
 
     local sync_wait_shift = (1 << world.get_bits_per_month()) / 64
 
@@ -658,7 +639,6 @@ function test_crossing_four_way_se_nw_permitted_b_first()
     local permitted_ok = ca_sig_pass >= 0 && cb_cross_exit >= 0 && ca_sig_pass <= cb_cross_exit
     print("  TC-4D cb_cross_exit=" + cb_cross_exit + " ca_sig_pass=" + ca_sig_pass + " permitted_ok=" + permitted_ok)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     _cr_remove_infra(pl)
@@ -688,7 +668,6 @@ function test_crossing_four_way_ns_sequential_prohibited()
     ASSERT_TRUE(rail != null && station_desc != null && signal_desc != null)
 
     _cr_build_infra(pl, rail, station_desc, signal_desc)
-    debug.set_game_speed(5)
 
     local ca = _cr_start_from_n(pl, [
         schedule_entry_x(coord3d(13, 2, 0), 0, 0),
@@ -706,7 +685,6 @@ function test_crossing_four_way_ns_sequential_prohibited()
     local both_stopped = _cr_wait_both_stopped(ca, cb, 3000)
     print("  TC-4P1 both stopped (A in block, B at signal): " + both_stopped)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     _cr_remove_infra(pl)
@@ -733,7 +711,6 @@ function test_crossing_four_way_ne_ne_sequential_prohibited()
     ASSERT_TRUE(rail != null && station_desc != null && signal_desc != null)
 
     _cr_build_infra(pl, rail, station_desc, signal_desc)
-    debug.set_game_speed(5)
 
     local ca = _cr_start_from_n(pl, [
         schedule_entry_x(coord3d(13, 2, 0), 0, 0),
@@ -751,7 +728,6 @@ function test_crossing_four_way_ne_ne_sequential_prohibited()
     local both_stopped = _cr_wait_both_stopped(ca, cb, 3000)
     print("  TC-4P2 both stopped (A in block, B at signal): " + both_stopped)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     _cr_remove_infra(pl)
@@ -779,7 +755,6 @@ function test_crossing_four_way_ne_se_sequential_prohibited()
     ASSERT_TRUE(rail != null && station_desc != null && signal_desc != null)
 
     _cr_build_infra(pl, rail, station_desc, signal_desc)
-    debug.set_game_speed(5)
 
     // Train A: N→E
     local ca = _cr_start_from_n(pl, [
@@ -799,7 +774,6 @@ function test_crossing_four_way_ne_se_sequential_prohibited()
     local reached_b = _cr_wait_at(cb, 15, 7, 8000)
     print("  TC-4P3 ca (N→E) stn_E: " + reached_a + "  cb (S→E) stn_E: " + reached_b)
 
-    debug.set_game_speed(1)
     _cr_destroy(pl, ca)
     _cr_destroy(pl, cb)
     _cr_remove_infra(pl)
