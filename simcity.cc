@@ -4059,6 +4059,19 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 			}
 		}
 
+		// A non square building must stay inside the area checked above (maxsize) and cover
+		// every tile of the old one, or parts of other or old buildings would be left behind.
+		const auto fits = [&](int layout) {
+			const koord size = h->get_size(layout);
+			return size.x<=maxsize.x  &&  size.y<=maxsize.y  &&  size.x>=minsize_koord.x  &&  size.y>=minsize_koord.y;
+		};
+		if(  !fits(rotation)  ) {
+			if(  h->get_all_layouts()<=1  ||  !fits(rotation^1)  ) {
+				return;
+			}
+			rotation ^= 1;
+		}
+
 		// we only renovate, if there is not an identical building (unless its a cluster)
 		if(  !h->get_clusters() ) {
 			for( int i = 0; i < 8; i++ ) {
