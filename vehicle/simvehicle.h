@@ -908,8 +908,35 @@ protected:
 	// must be called in a step (uses the route finder)
 	bool find_runway();
 
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	// vertical take off and landing (flag of the schedule entry): stop tile to stop tile without a runway
+	// only used for the route search of a stop tile (do not need saving)
+	uint8 vtol_search;
+	// the stop tile reserved by target_halt (recomputed after loading)
+	koord3d vtol_pad;
+	// time not yet used for climbing or sinking (does not need saving)
+	uint32 vtol_time;
+	bool is_vtol_able() const;
+	bool has_vtol_entry(halthandle_t halt) const;
+	bool is_vtol_tile(uint32 index) const;
+	// the stop of the vertical landing of the current route (unbound, if there is none)
+	halthandle_t get_vtol_leg_halt() const;
+	// the same, kept while calc_route() replaces that route (does not need saving)
+	halthandle_t vtol_leg_halt;
+	bool is_vtol_phase() const;
+	// set while searching taxi routes which must not use runways
+	bool vtol_routing;
+#endif
 public:
 	void increment_route_index(sint16 i){route_index+=i;}
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+
+	// takes off and lands vertically at flagged stop tiles
+	bool is_vtol_stop(const grund_t *gr) const;
+	bool is_vtol_landing() const;
+	// waiting in the air, until a stop tile gets free
+	bool is_vtol_hovering() const;
+#endif
 	air_vehicle_t(loadsave_t *file, bool is_first, bool is_last);
 	air_vehicle_t(koord3d pos, const vehicle_desc_t* desc, player_t* player, convoi_t* cnv); // start and schedule
 

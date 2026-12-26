@@ -7232,6 +7232,122 @@ bool air_vehicle_t::find_runway()
 }
 
 
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+/* Vertical take off and landing (flag of the schedule entry)
+ *
+ * At a flagged stop such an aircraft lands and takes off on the stop tile itself.
+ * The other end of a leg may still use a runway, if that stop is not flagged.
+ * On the ground it taxis like any other aircraft. The reservation of a stop tile
+ * is held in target_halt / vtol_pad.
+ * takeoff is the route index of the tile to lift off from, touchdown the one of the tile
+ * to land on (0x7FFFFFFF if the route has none).
+ */
+
+/* Vertical take off and landing is chosen by a flag of the schedule entry. A stop is
+ * used vertically, if any entry of the schedule pointing to it has the flag.
+ * The route tells how the current leg was built: a runway take off or landing uses a
+ * runway tile, a vertical one never does. So a flag changed during the flight does not
+ * affect the current leg.
+ */
+bool air_vehicle_t::is_vtol_able() const
+{
+	// cnv is 1 while loading; only single vehicle convoys
+	return (uintptr_t)cnv>1  &&  cnv->get_vehicle_count()==1;
+}
+
+
+// with an unbound halt: is any entry flagged?
+bool air_vehicle_t::has_vtol_entry(halthandle_t halt) const
+{
+	const schedule_t *const schedule = is_vtol_able() ? cnv->get_schedule() : NULL;
+	if(  !schedule  ) {
+		return false;
+	}
+	FOR(minivec_tpl<schedule_entry_t>, const& i, schedule->get_entries()) {
+		if(  i.is_vertical_take_off_landing()  &&  (!halt.is_bound()  ||  haltestelle_t::get_stoppable_halt(i.pos, get_owner(), air_wt)==halt)  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
+halthandle_t air_vehicle_t::get_vtol_leg_halt() const
+{
+	if(  vtol_leg_halt.is_bound()  ) {
+		return vtol_leg_halt;
+	}
+	if(  is_vtol_landing()  ) {
+		if(  const grund_t *const gr = welt->lookup(cnv->get_route()->at(touchdown))  ) {
+			return gr->get_halt();
+		}
+	}
+	return halthandle_t();
+}
+
+
+// a flagged stop, or the one at which the vertical landing of the current route ends
+bool air_vehicle_t::is_vtol_stop(const grund_t *gr) const
+{
+	const halthandle_t halt = gr ? gr->get_halt() : halthandle_t();
+	return halt.is_bound()  &&  is_vtol_able()  &&  (has_vtol_entry(halt)  ||  halt==get_vtol_leg_halt());
+}
+
+
+// take off or landing tile of the current route which is not a runway
+bool air_vehicle_t::is_vtol_tile(uint32 index) const
+{
+	if(  !is_vtol_able()  ||  index>=cnv->get_route()->get_count()  ) {
+		return false;
+	}
+	const grund_t *const gr = welt->lookup(cnv->get_route()->at(index));
+	const weg_t *const w = gr ? gr->get_weg(air_wt) : NULL;
+	return w  &&  w->get_desc()->get_styp()!=type_runway;
+}
+
+
+/* A vertical landing reaches the last decision tile directly before the touchdown.
+ * A runway landing may end on a straight taxiway beyond the runway too, but there the
+ * search for a stop begins at the other end of the runway, so this is not enough to
+ * look at the touchdown tile.
+ */
+bool air_vehicle_t::is_vtol_landing() const
+{
+	return search_for_stop+1==touchdown  &&  is_vtol_tile(touchdown);
+}
+
+
+// is the part of the current leg, in which the aircraft is now, a vertical one?
+bool air_vehicle_t::is_vtol_phase() const
+{
+	if(  !is_vtol_able()  ) {
+		return false;
+	}
+	const route_t &r = *cnv->get_route();
+	if(  state==departing  ) {
+		return is_vtol_tile(takeoff);
+	}
+	if(  state==taxiing  ) {
+		if(  takeoff<r.get_count()  &&  route_index<=takeoff+1  ) {
+			return is_vtol_tile(takeoff);
+		}
+		if(  touchdown<r.get_count()  ) {
+			return is_vtol_landing();
+		}
+		// only taxiing
+		return vtol_pad!=koord3d::invalid  ||  (!r.empty()  &&  is_vtol_stop(welt->lookup(r.back())));
+	}
+	return is_vtol_landing();
+}
+
+
+bool air_vehicle_t::is_vtol_hovering() const
+{
+	return state==circling  &&  is_vtol_able()  &&  is_vtol_landing()  &&  route_index<=touchdown;
+}
+
+
+#endif
 /* reserves runways (reserve true) or removes the reservation
  * finishes when reaching end tile or leaving the ground (end of runway)
  * @return true if the reservation is successful
@@ -7543,6 +7659,12 @@ void air_vehicle_t::enter_tile(grund_t* gr)
 
 air_vehicle_t::air_vehicle_t(loadsave_t *file, bool is_first, bool is_last) : vehicle_t()
 {
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	vtol_search = 0;
+	vtol_pad = koord3d::invalid;
+	vtol_time = 0;
+	vtol_routing = false;
+#endif
 	rdwr_from_convoi(file);
 	calc_altitude_level( desc?desc->get_topspeed():kmh_to_speed(300) );
 
@@ -7575,6 +7697,12 @@ air_vehicle_t::air_vehicle_t(koord3d pos, const vehicle_desc_t* desc, player_t* 
 	state = taxiing;
 	flying_height = 0;
 	target_height = pos.z;
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	vtol_search = 0;
+	vtol_pad = koord3d::invalid;
+	vtol_time = 0;
+	vtol_routing = false;
+#endif
 	calc_altitude_level( desc->get_topspeed() );
 }
 
