@@ -914,6 +914,16 @@ public:
 	bool reserve_position(grund_t *gr,convoihandle_t cnv);
 
 	/**
+	 * reserves a position without looking for vehicles on the tile
+	 * (the caller checks that no one stands there; flying aircraft above are no obstacle)
+	 */
+	bool reserve_position_unchecked(grund_t *gr, convoihandle_t cnv);
+	bool can_reserve_position_unchecked(const grund_t *gr, convoihandle_t cnv) const;
+
+	/// the convoi holding the reservation of this tile (unbound, if none)
+	convoihandle_t get_position_reservation(const grund_t *gr) const;
+
+	/**
 	 * frees a reserved  position (caution: railblocks work differently!
 	 */
 	bool unreserve_position(grund_t *gr, convoihandle_t cnv);

@@ -5312,7 +5312,7 @@ bool haltestelle_t::find_free_position(const waytype_t w,convoihandle_t cnv,cons
 			grund_t* const gr = i.grund;
 			assert(gr);
 			// found a stop for this waytype but without object d ...
-			if(gr->hat_weg(w)  &&  gr->suche_obj(d)==NULL) {
+			if(gr->hat_weg(w)  &&  !air_vehicle_t::is_tile_occupied(gr, d)) {
 				// not occupied
 				return true;
 			}
@@ -5352,7 +5352,7 @@ bool haltestelle_t::reserve_position(grund_t *gr,convoihandle_t cnv)
 			grund_t* gr = i->grund;
 			if(gr) {
 				// found a stop for this waytype but without object d ...
-				if (gr->hat_weg(v.get_waytype()) && !gr->suche_obj(v.get_typ())) {
+				if (gr->hat_weg(v.get_waytype()) && !air_vehicle_t::is_tile_occupied(gr, v.get_typ())) {
 					// not occupied
 //DBG_MESSAGE("haltestelle_t::reserve_position()","success for gr=%i,%i cnv=%d",gr->get_pos().x,gr->get_pos().y,cnv.get_id());
 					i->reservation[0] = cnv;
@@ -5363,6 +5363,38 @@ bool haltestelle_t::reserve_position(grund_t *gr,convoihandle_t cnv)
 	}
 //DBG_MESSAGE("haltestelle_t::reserve_position()","failed for gr=%i,%i, cnv=%d",gr->get_pos().x,gr->get_pos().y,cnv.get_id());
 	return false;
+}
+
+
+bool haltestelle_t::can_reserve_position_unchecked(const grund_t *gr, convoihandle_t cnv) const
+{
+	FOR(slist_tpl<tile_t>, const& i, tiles) {
+		if(  gr==i.grund  ) {
+			return !i.reservation[0].is_bound()  ||  i.reservation[0]==cnv;
+		}
+	}
+	return false;
+}
+
+
+convoihandle_t haltestelle_t::get_position_reservation(const grund_t *gr) const
+{
+	FOR(slist_tpl<tile_t>, const& i, tiles) {
+		if(  gr==i.grund  ) {
+			return i.reservation[0];
+		}
+	}
+	return convoihandle_t();
+}
+
+
+bool haltestelle_t::reserve_position_unchecked(grund_t *gr, convoihandle_t cnv)
+{
+	if(  !can_reserve_position_unchecked(gr, cnv)  ) {
+		return false;
+	}
+	std::find(tiles.begin(), tiles.end(), gr)->reservation[0] = cnv;
+	return true;
 }
 
 
@@ -5398,7 +5430,7 @@ DBG_MESSAGE("haltestelle_t::is_reservable()","gr=%d,%d already reserved by cnv=%
 			if (!i.reservation[0].is_bound()) {
 				// found a stop for this waytype but without object d ...
 				vehicle_t const& v = *cnv->front();
-				if (gr->hat_weg(v.get_waytype()) && !gr->suche_obj(v.get_typ())) {
+				if (gr->hat_weg(v.get_waytype()) && !air_vehicle_t::is_tile_occupied(gr, v.get_typ())) {
 					// not occupied
 					return true;
 				}
