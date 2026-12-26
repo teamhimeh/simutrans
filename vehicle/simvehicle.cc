@@ -7500,6 +7500,7 @@ bool air_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, uin
 			state = taxiing;
 			return true;
 		}
+		set_flyingheight_for_all(0);
 		restart_speed = 0;
 		return false;
 	}
@@ -7521,6 +7522,23 @@ bool air_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, uin
 
 	return true;
 }
+
+
+void air_vehicle_t::set_flyingheight_for_all( sint16 const new_flying_height )
+{
+	if(!cnv) {
+		return;
+	}
+	convoihandle_t c = cnv->self;
+	while(c.is_bound()) {
+		for(uint8 i=0; i<c->get_vehicle_count(); i++) {
+			air_vehicle_t* v = (air_vehicle_t*)c->get_vehikel(i);
+			v->flying_height = new_flying_height;
+		}
+		c = c->get_coupling_convoi();
+	}
+}
+
 
 
 // this must also change the internal modes for the calculation
