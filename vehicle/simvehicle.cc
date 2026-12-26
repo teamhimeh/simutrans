@@ -7501,6 +7501,19 @@ bool air_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, uin
 			return true;
 		}
 		restart_speed = 0;
+
+		// On a runway of 3 or 4 tiles we stop here before we have come down completely.
+		// Draw the aircraft on the ground while it waits. The height is kept, since an
+		// aircraft on the ground would block others which cross this tile.
+		if(  flying_height>0  ) {
+			const int raster_width = get_current_tile_raster_width();
+			for(  uint8 i=0;  i<cnv->get_vehicle_count();  i++  ) {
+				air_vehicle_t *const v = dynamic_cast<air_vehicle_t *>(cnv->get_vehikel(i));
+				v->mark_image_dirty( v->image, tile_raster_scale_y(-v->flying_height-v->get_hoff()-2, raster_width) );
+				v->held_on_runway = true;
+				v->set_flag( obj_t::dirty );
+			}
+		}
 		return false;
 	}
 
@@ -7701,6 +7714,9 @@ void air_vehicle_t::hop(grund_t* gr)
 	sint32 new_speed_limit = SPEED_UNLIMITED;
 	sint32 new_friction = 0;
 
+	// moving again: draw by the height again
+	held_on_runway = false;
+
 	// take care of in-flight height ...
 	const sint16 h_cur = (sint16)get_pos().z*TILE_HEIGHT_STEP;
 	const sint16 h_next = (sint16)pos_next.z*TILE_HEIGHT_STEP;
@@ -7868,7 +7884,7 @@ void air_vehicle_t::display_after(int xpos_org, int ypos_org, const sint8 clip_n
 void air_vehicle_t::display_after(int xpos_org, int ypos_org, bool is_global) const
 #endif
 {
-	if(  image != IMG_EMPTY  &&  !is_on_ground()  ) {
+	if(  image != IMG_EMPTY  &&  !is_drawn_on_ground()  ) {
 		int xpos = xpos_org, ypos = ypos_org;
 
 		const int raster_width = get_current_tile_raster_width();
@@ -7919,7 +7935,7 @@ void air_vehicle_t::display_after(int xpos_org, int ypos_org, bool is_global) co
 }
 void air_vehicle_t::display_overlay(int xpos_org, int ypos_org) const
 {
-	if(  image != IMG_EMPTY  &&  !is_on_ground()  ) {
+	if(  image != IMG_EMPTY  &&  !is_drawn_on_ground()  ) {
 		const int raster_width = get_current_tile_raster_width();
 		const sint16 z = get_pos().z;
 		if(  z + flying_height/TILE_HEIGHT_STEP - 1 > grund_t::underground_level  ) {
@@ -7937,7 +7953,7 @@ void air_vehicle_t::display_overlay(int xpos_org, int ypos_org) const
 		vehicle_t::display_overlay( xpos_org, ypos_org - tile_raster_scale_y( current_flughohe - get_hoff() - 2, raster_width ) );
 	}
 #endif
-	else if(  is_on_ground()  ) {
+	else if(  is_drawn_on_ground()  ) {
 		// show loading tooltips on ground
 #ifdef MULTI_THREAD
 		vehicle_t::display_overlay( xpos_org, ypos_org );

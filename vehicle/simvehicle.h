@@ -875,6 +875,9 @@ private:
 	sint16 target_height;
 	uint32 search_for_stop, touchdown, takeoff;
 
+	// waiting for a stop on a runway too short to touch down: only drawn on the ground (do not need saving)
+	bool held_on_runway = false;
+
 	sint16 altitude_level; // for AFHP
 	sint16 landing_distance; // for AFHP
 
@@ -950,13 +953,13 @@ public:
 	int get_targetheight() const {return target_height-get_hoff()-2;}
 
 	// image: when flying empty, on ground the plane
-	image_id get_image() const OVERRIDE {return !is_on_ground() ? IMG_EMPTY : image;}
+	image_id get_image() const OVERRIDE {return !is_drawn_on_ground() ? IMG_EMPTY : image;}
 
 	// image: when flying the shadow, on ground empty
-	image_id get_outline_image() const OVERRIDE {return !is_on_ground() ? image : IMG_EMPTY;}
+	image_id get_outline_image() const OVERRIDE {return !is_drawn_on_ground() ? image : IMG_EMPTY;}
 
 	// shadow has black color (when flying)
-	FLAGGED_PIXVAL get_outline_colour() const OVERRIDE {return !is_on_ground() ? TRANSPARENT75_FLAG | OUTLINE_FLAG | color_idx_to_rgb(COL_BLACK) : 0;}
+	FLAGGED_PIXVAL get_outline_colour() const OVERRIDE {return !is_drawn_on_ground() ? TRANSPARENT75_FLAG | OUTLINE_FLAG | color_idx_to_rgb(COL_BLACK) : 0;}
 
 #ifdef MULTI_THREAD
 	// this draws the "real" aircrafts (when flying)
@@ -972,6 +975,10 @@ public:
 	void calc_friction(const grund_t*) OVERRIDE {}
 
 	bool is_on_ground() const { return flying_height==0  &&  !(state==circling  ||  state==flying); }
+
+	// for the display only: also true while waiting on a short runway
+	bool is_drawn_on_ground() const { return held_on_runway  ||  is_on_ground(); }
+	bool is_held_on_runway() const { return held_on_runway; }
 
 	const char *is_deletable(const player_t *player) OVERRIDE;
 
