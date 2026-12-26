@@ -85,7 +85,8 @@ public:
 		// See schedule_t::get_no_go_no_users_section().
 		NO_GO_NO_USERS_SECTION_START = 1U<<24,
 		// Marks the last entry of a demand-based skip section. See NO_GO_NO_USERS_SECTION_START.
-		NO_GO_NO_USERS_SECTION_END   = 1U<<25
+		NO_GO_NO_USERS_SECTION_END   = 1U<<25,
+		VERTICAL_TAKE_OFF_LANDING    = 1U<<26 // aircraft land on and take off from this stop vertically
 	};
 
 	/**
@@ -219,6 +220,8 @@ public:
 	void set_no_go_no_users_section_end(bool y) {y? stop_flags|=NO_GO_NO_USERS_SECTION_END: stop_flags &= ~NO_GO_NO_USERS_SECTION_END; }
 	// True for any entry that takes part in a demand-based skip section (start, end, or both).
 	bool is_no_go_no_users_section_member() const {return (stop_flags&(NO_GO_NO_USERS_SECTION_START|NO_GO_NO_USERS_SECTION_END))>0;}
+	bool is_vertical_take_off_landing() const { return (stop_flags&VERTICAL_TAKE_OFF_LANDING)>0; }
+	void set_vertical_take_off_landing(bool y) { y? stop_flags|=VERTICAL_TAKE_OFF_LANDING : stop_flags &= ~VERTICAL_TAKE_OFF_LANDING; }
 	bool is_temp_load() const {return (stop_flags&TEMP_LOAD)>0;}
 	bool is_temp_unload() const {return (stop_flags&TEMP_UNLOAD)>0;}
 	void set_temp_load(bool y) {y? stop_flags|=TEMP_LOAD: stop_flags&= ~TEMP_LOAD;}
