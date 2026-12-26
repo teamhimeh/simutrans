@@ -908,8 +908,73 @@ protected:
 	// must be called in a step (uses the route finder)
 	bool find_runway();
 
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	// vertical take off and landing (flag of the schedule entry): stop tile to stop tile without a runway
+	// only used for the route search of a stop tile (do not need saving)
+	uint8 vtol_search;
+	// the stop tile reserved by target_halt (recomputed after loading)
+	koord3d vtol_pad;
+	// time not yet used for climbing or sinking (does not need saving)
+	uint32 vtol_time;
+
+	// length of the straight final approach; from here on the stop tile is reserved, if it is free
+	uint16 get_vtol_distance() const { return 3; }
+	// while the stop is full, the aircraft waits in the air this many tiles before the stop tile ...
+	uint16 get_vtol_hover_distance() const { return 2; }
+	bool is_vtol_pad(const grund_t *gr) const;
+	bool is_vtol_pad_free(const grund_t *gr) const;
+	bool reserve_vtol_pad(koord3d pos);
+	void release_vtol_pad();
+	bool calc_route_vtol(koord3d start, koord3d ziel, sint32 max_speed, route_t* route);
+	bool calc_route_vertical(koord3d start, koord3d ziel, sint32 max_speed, route_t* route);
+	bool calc_route_runway(koord3d start, koord3d ziel, sint32 max_speed, route_t* route);
+	void release_vtol_pad_if_held();
+	bool is_vtol_able() const;
+	bool has_vtol_entry(halthandle_t halt) const;
+	bool is_vtol_tile(uint32 index) const;
+	// the stop of the vertical landing of the current route (unbound, if there is none)
+	halthandle_t get_vtol_leg_halt() const;
+	// the same, kept while calc_route() replaces that route (does not need saving)
+	halthandle_t vtol_leg_halt;
+	void release_runway_reservations(const route_t *route);
+	bool is_vtol_phase() const;
+	// set while searching taxi routes which must not use runways
+	bool vtol_routing;
+	bool find_vtol_dest_pad(koord3d ziel, sint32 max_speed, route_t *tail, koord3d &pad);
+	bool append_vtol_landing(route_t *route, koord3d pad, uint32 &touchdown_idx, uint32 &search_idx) const;
+	bool can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed);
+	void restore_vtol_reservation();
+
+#endif
 public:
 	void increment_route_index(sint16 i){route_index+=i;}
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+
+	void rotate90() OVERRIDE;
+
+	// takes off and lands vertically at flagged stop tiles
+	bool is_vtol_stop(const grund_t *gr) const;
+	bool is_vtol_arrival() const;
+	bool is_vtol_departure() const;
+	bool is_vtol_landing() const;
+	// Pass stops of a schedule with flags are only flown over. ziel: is the destination of
+	// the current schedule entry such a one? start: a further segment begins at one.
+	bool is_vtol_flyover_ahead(koord3d ziel) const;
+	bool is_vtol_flyover_passed(koord3d start) const;
+	// vertical part of take off and landing above the middle of the stop tile (called before do_drive)
+	// returns true if the aircraft must not move now; limits dist so that it does not pass the middle
+	bool vtol_vertical_step(uint32 delta_t, sint32 &dist);
+	// waiting in the air, until a stop tile gets free
+	bool is_vtol_hovering() const;
+	// is gr occupied by a vehicle of this type? An aircraft waiting in the air for its stop does not count.
+	static bool is_tile_occupied(const grund_t *gr, obj_t::typ typ);
+	// is gr reserved by an aircraft of another convoi, which will sink there vertically?
+	bool is_vtol_pad_awaited_by_other(const grund_t *gr) const;
+	// steps at which a VTOL aircraft is drawn in the middle of its tile
+	uint8 get_vtol_centre() const;
+	// after a new route: keep a VTOL aircraft in the middle of the tile whatever it heads to
+	void centre_on_stop_tile();
+#endif
 	air_vehicle_t(loadsave_t *file, bool is_first, bool is_last);
 	air_vehicle_t(koord3d pos, const vehicle_desc_t* desc, player_t* player, convoi_t* cnv); // start and schedule
 
