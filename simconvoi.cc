@@ -1374,6 +1374,13 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 	// still have to wait before next action?
 	wait_lock -= delta_t;
 	if(wait_lock > 0) {
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+		if(  (state==WAITING_FOR_CLEARANCE  ||  state==WAITING_FOR_CLEARANCE_ONE_MONTH  ||  state==WAITING_FOR_CLEARANCE_TWO_MONTHS)
+			&&  anz_vehikel>0  &&  fahr[0]->get_waytype()==air_wt  ) {
+			// an aircraft waiting in the air for its stop sinks meanwhile
+			static_cast<air_vehicle_t *>(fahr[0])->vtol_hover_step(delta_t);
+		}
+#endif
 		return SYNC_OK;
 	}
 	wait_lock = 0;
@@ -1468,6 +1475,14 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 
 				// now actually move the units
 				sp_soll += (akt_speed*delta_t*speed_magnification/100);
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+				if(  fahr[0]->get_waytype()==air_wt  &&  static_cast<air_vehicle_t *>(fahr[0])->vtol_vertical_step(delta_t, sp_soll)  ) {
+					// taking off or landing vertically: stands still
+					akt_speed = 0;
+					sp_soll = 0;
+					break;
+				}
+#endif
 				uint32 sp_hat = fahr[0]->do_drive(sp_soll);
 				// stop when depot reached ...
 				if(state==INITIAL) {
@@ -1513,6 +1528,12 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 		case WAITING_FOR_CLEARANCE_ONE_MONTH:
 		case WAITING_FOR_CLEARANCE_TWO_MONTHS:
 			// waiting is asynchronous => fixed waiting order and route search
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+			// (an aircraft waiting in the air for its stop sinks meanwhile)
+			if(  fahr[0]->get_waytype()==air_wt  ) {
+				static_cast<air_vehicle_t *>(fahr[0])->vtol_hover_step(delta_t);
+			}
+#endif
 			break;
 
 		case SELF_DESTRUCT:
@@ -1902,7 +1923,13 @@ void convoi_t::step()
 						if (route.get_count() > 0) {
 							koord3d const& pos = route.back();
 							if (h == haltestelle_t::get_stoppable_halt(pos, get_owner(),front()->get_waytype())) {
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+								const air_vehicle_t *const air = dynamic_cast<const air_vehicle_t *>(front());
+								const bool sinking = air  &&  air->is_vtol_landing()  &&  !air->is_on_ground();
+								state = get_pos() == pos  &&  !sinking ? LOADING : DRIVING;
+#else
 								state = get_pos() == pos ? LOADING : DRIVING;
+#endif
 								break;
 							}
 						}
@@ -2163,8 +2190,14 @@ void convoi_t::new_month()
 	if(  state==NO_ROUTE  ) {
 		get_owner()->report_vehicle_problem( self, get_pos() );
 	}
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	// check for traffic jam (an aircraft waiting in the air for its stop is like a circling one)
+	const air_vehicle_t *const air = anz_vehikel>0 ? dynamic_cast<const air_vehicle_t *>(fahr[0]) : NULL;
+	if(  state==WAITING_FOR_CLEARANCE  &&  !(air  &&  air->is_vtol_hovering())  ) {
+#else
 	// check for traffic jam
 	if(state==WAITING_FOR_CLEARANCE) {
+#endif
 		state = WAITING_FOR_CLEARANCE_ONE_MONTH;
 		// check, if now free ...
 		// might also reset the state!
@@ -2662,7 +2695,14 @@ void convoi_t::ziel_erreicht()
 	// direction. The masked ribi is then 0 and a perfectly good stop was taken for a
 	// waypoint - the schedule advanced on the spot, so e.g. a START_SHIPPED convoy never
 	// waited for its carrier.
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+	// a VTOL aircraft also stops on a way tile without any connection (there is no direction to check)
+	const air_vehicle_t *const air = dynamic_cast<const air_vehicle_t *>(v);
+	const bool vtol_stop = air  &&  air->is_vtol_stop(gr)  &&  gr->hat_weg(air_wt);
+	if(  halt.is_bound() &&  (gr->get_weg_ribi_unmasked(v->get_waytype())!=0  ||  vtol_stop) && !schedule->get_current_entry().is_pass_stop()  ) {
+#else
 	if(  halt.is_bound() &&  gr->get_weg_ribi_unmasked(v->get_waytype())!=0 && !schedule->get_current_entry().is_pass_stop()  ) {
+#endif
 		// seems to be a stop, so book the money for the trip
 		halt->book(1, HALT_CONVOIS_ARRIVED);
 		c = self;
@@ -3329,7 +3369,15 @@ void convoi_t::vorfahren()
 		state = CAN_START;
 	}
 	else {
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+		// VTOL aircraft wait in the middle of the stop tile and lift off from there
+		const air_vehicle_t *const air = dynamic_cast<const air_vehicle_t *>(fahr[0]);
+		const bool vtol = air  &&  air->is_vtol_departure();
+		// an inserted tile would shift the take off index of a VTOL aircraft
+		bool insert_diagonal_step = !vtol  &&  steps_driven!=0 && insert_route_to_draw_diagonal();
+#else
 		bool insert_diagonal_step = steps_driven!=0 && insert_route_to_draw_diagonal();
+#endif
 		// copy route to all coupling convoys in advance.
 		convoihandle_t inspecting = coupling_convoi;
 		while(  inspecting.is_bound()  ) {
@@ -3381,11 +3429,21 @@ void convoi_t::vorfahren()
 				train_length = max(1,train_length);
 			}
 
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+			if(  vtol  ) {
+				train_length = CARUNITS_PER_TILE/2;
+			}
+
+#endif
 			// now advance all convoi until it is completely on the track
 			fahr[0]->set_leading(false); // switches off signal checks ...
 			uint32 dist = VEHICLE_STEPS_PER_CARUNIT*train_length<<YARDS_PER_VEHICLE_STEP_SHIFT;
 			inspecting = self;
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+			if(  using_last_car_steps  &&  !vtol  ) {
+#else
 			if(  using_last_car_steps  ) {
+#endif
 				// we know the exact step of back vehicle.
 				dist += start_step<<YARDS_PER_VEHICLE_STEP_SHIFT;
 			}
@@ -3417,6 +3475,11 @@ void convoi_t::vorfahren()
 				}
 			}
 			fahr[0]->set_leading(true);
+#if VERTICAL_TAKE_OFF_LANDING_ENABLED
+			if(  vtol  ) {
+				static_cast<air_vehicle_t *>(fahr[0])->centre_on_stop_tile();
+			}
+#endif
 		}
 		if (!at_dest) {
 			state = CAN_START;
