@@ -1327,3 +1327,7 @@ keep height
 高さを維持
 Build the whole elevated way at the same height (start tile height + usual height + height offset), regardless of the ground below.
 地面の高さに関係なく, 高架全体を同じ高さ(始点の高さ + 通常の高架の高さ + 高度のオフセット)で建設します.
+Vertical take off and landing (single vehicle only)
+垂直に離着陸する（1両のみ）
+Aircraft land on and take off from the stops of this schedule vertically. Only for convoys of one vehicle.
+この予定の停留所では、航空機が滑走路を使わずに垂直に離着陸します。1両だけの編成でのみ有効です。
