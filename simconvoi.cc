@@ -7495,7 +7495,7 @@ ribi_t::ribi convoi_t::get_reserved_tiles_travel_dir(uint32 index) const
 
 
 void convoi_t::clear_reserved_tiles(){
-	dbg->message("convoi_t::clear_reserved_tiles()","%s clear its reserved tiles",get_name());
+	// dbg->message("convoi_t::clear_reserved_tiles()","%s clear its reserved tiles",get_name());
 	if(  reserved_tiles.get_count()==0  ) {
 		// nothing to do.
 		return;

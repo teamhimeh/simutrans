@@ -492,6 +492,9 @@ public:
 	/// @returns a random point within city borders.
 	koord get_zufallspunkt() const;
 
+	/// a random destination for a citycar starting a new trip from this city
+	koord get_citycar_destination() const;
+
 	/// @returns passenger destination statistics for the last month
 	const sparse_tpl<PIXVAL>* get_pax_destinations_old() const { return &pax_destinations_old; }
 

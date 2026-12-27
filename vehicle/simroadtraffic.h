@@ -149,13 +149,16 @@ private:
 	bool is_rerouting_needed() const;
 
 	/// calculates full_route from @p start to target. @p prev is the tile before @p start (or invalid).
-	bool calc_full_route(koord3d start, koord3d prev);
+	bool calc_full_route(koord3d start, koord3d prev, const char **reason = NULL);
 
 	/// true if the next tiles of the route and the target are still usable
 	bool is_full_route_valid() const;
 
 	/// registers this car to reroute_queue
 	void request_reroute();
+
+	/// chooses a new destination and calculates the route to it from pos_next
+	bool start_next_trip();
 
 	/// recalculates the route (called from step_reroute())
 	void process_reroute();
@@ -181,8 +184,9 @@ public:
 	 * Calculates the route to target of a newly created car (before it is placed on the map)
 	 * and sets its first step. Must not be called in sync_step().
 	 * @return false if there is no route.
+	 * @param reason if not NULL, receives why there is no route
 	 */
-	bool calc_route_to_target();
+	bool calc_route_to_target(const char **reason = NULL);
 
 	/**
 	 * Gives a destination to a newly created car (before it is placed on the map) and calculates the route.

@@ -2253,6 +2253,14 @@ void stadt_t::step_passagiere()
 }
 
 
+koord stadt_t::get_citycar_destination() const
+{
+	// nearby and large cities are chosen more often, as for passengers
+	const stadt_t *city = target_cities.get_sum_weight()>0 ? pick_any_weighted(target_cities) : this;
+	return city->get_zufallspunkt();
+}
+
+
 koord stadt_t::get_zufallspunkt() const
 {
 	if(!buildings.empty()) {
@@ -3950,12 +3958,19 @@ void stadt_t::generate_private_cars(koord pos, koord target, halthandle_t start_
 	}
 	if(  start_gr==NULL  ) {
 		// no road near the origin: the passengers cannot use a car
+		dbg->message("stadt_t::generate_private_cars()", "%s: no car: no free straight road to start near (%i,%i)", get_name(), pos.x, pos.y);
 		return;
 	}
 
 	const koord3d target_pos = private_car_t::find_target_tile(target, 3);
 	if(  target_pos==koord3d::invalid  ||  koord_distance(target_pos, start_gr->get_pos())<2  ) {
 		// no road near the destination, or the destination is just around the corner
+		if(  target_pos==koord3d::invalid  ) {
+			dbg->message("stadt_t::generate_private_cars()", "%s: no car: no valid target road near (%i,%i)", get_name(), target.x, target.y);
+		}
+		else {
+			dbg->message("stadt_t::generate_private_cars()", "%s: no car: target (%i,%i,%i) is too close to the start", get_name(), target_pos.x, target_pos.y, target_pos.z);
+		}
 		return;
 	}
 
@@ -3965,8 +3980,11 @@ void stadt_t::generate_private_cars(koord pos, koord target, halthandle_t start_
 	}
 
 	private_car_t* vt = new private_car_t(start_gr, target_pos);
-	if(  !vt->calc_route_to_target()  ) {
+	const char *reason = "";
+	if(  !vt->calc_route_to_target(&reason)  ) {
 		// no route to the destination => remove this car
+		const koord3d from = start_gr->get_pos();
+		dbg->message("stadt_t::generate_private_cars()", "%s: no car: no route from (%i,%i,%i) to (%i,%i,%i): %s", get_name(), from.x, from.y, from.z, target_pos.x, target_pos.y, target_pos.z, reason);
 		private_car_t::destroy_unplaced(vt);
 		return;
 	}

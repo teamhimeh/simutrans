@@ -13,6 +13,7 @@
 #include "../simunits.h"
 #include "../simtypes.h"
 #include "../simconvoi.h"
+#include "../simcity.h"
 
 #include "simroadtraffic.h"
 
@@ -341,10 +342,9 @@ private_car_t::~private_car_t()
 		reroute_queue.remove(this);
 	}
 
-	// just to be sure we are removed from this list!
-	if(time_to_life>0) {
-		welt->sync.remove(this);
-	}
+	// remove directly from the sync list, also when time_to_life already ran out but sync_step did not delete the car yet
+	// (does nothing if the car is not in the list or if sync_step is deleting it)
+	welt->sync.remove(this);
 	welt->buche( -1, karte_t::WORLD_CITYCARS );
 }
 
@@ -1560,11 +1560,15 @@ koord3d private_car_t::find_target_tile(koord pos, sint16 radius)
 }
 
 
-bool private_car_t::calc_full_route(koord3d start, koord3d prev)
+bool private_car_t::calc_full_route(koord3d start, koord3d prev, const char **reason)
 {
+	const char *dummy;
+	const char *&why = reason ? *reason : dummy;
+
 	full_route.clear();
 	full_route_index = 0;
 	if(  !has_target()  ||  desc==NULL  ) {
+		why = "car has no target or no vehicle type";
 		return false;
 	}
 	citycar_route_driver_t driver(desc->get_topspeed(), start, prev);
@@ -1573,10 +1577,25 @@ bool private_car_t::calc_full_route(koord3d start, koord3d prev)
 		r.set_start_heading(ribi_type(prev, start));
 	}
 	if(  r.calc_route(welt, start, target, &driver, speed_to_kmh(desc->get_topspeed()), 0)!=route_t::valid_route  ) {
+		const grund_t *gr_start = welt->lookup(start);
+		const grund_t *gr_target = welt->lookup(target);
+		if(  !gr_start  ||  !driver.check_next_tile(gr_start)  ) {
+			why = "citycars cannot use the start tile (no entry, speed limit 0 or road sign)";
+		}
+		else if(  !gr_target  ||  !driver.check_next_tile(gr_target)  ) {
+			why = "citycars cannot enter the target tile (no entry, speed limit 0 or road sign)";
+		}
+		else if(  r.is_step_limit_reached()  ) {
+			why = "search aborted: max_route_steps reached (route too long or complex)";
+		}
+		else {
+			why = "target not reachable (not connected, one-way road, no entry or road sign)";
+		}
 		return false;
 	}
 	const koord3d_vector_t &rt = r.get_route();
 	if(  rt.get_count()<2  ||  rt.front()!=start  ||  rt.back()!=target  ) {
+		why = "found route is too short or does not connect start and target";
 		return false;
 	}
 	full_route.resize(rt.get_count());
@@ -1587,10 +1606,10 @@ bool private_car_t::calc_full_route(koord3d start, koord3d prev)
 }
 
 
-bool private_car_t::calc_route_to_target()
+bool private_car_t::calc_route_to_target(const char **reason)
 {
 	const koord3d start = get_pos();
-	if(  !calc_full_route(start, koord3d::invalid)  ) {
+	if(  !calc_full_route(start, koord3d::invalid, reason)  ) {
 		return false;
 	}
 	// drive to the first tile of the route
@@ -1628,8 +1647,6 @@ void private_car_t::remove_all()
 
 void private_car_t::destroy_unplaced(private_car_t *car)
 {
-	// it was never added to the sync list
-	car->time_to_life = 0;
 	delete car;
 }
 
@@ -1688,12 +1705,14 @@ void private_car_t::process_reroute()
 	if(  time_to_life<=0  ) {
 		return;
 	}
-	if(  reroute_count>=MAX_CITYCAR_REROUTES  ) {
-		// this car got lost too often
-		time_to_life = 0;
-		return;
+	if(  pos_next!=target  ) {
+		if(  reroute_count>=MAX_CITYCAR_REROUTES  ) {
+			// this car got lost too often
+			time_to_life = 0;
+			return;
+		}
+		reroute_count ++;
 	}
-	reroute_count ++;
 
 	if(  !is_valid_target_tile(welt->lookup(target))  ) {
 		// the destination was removed: search another road near the destination
@@ -1704,10 +1723,12 @@ void private_car_t::process_reroute()
 		}
 	}
 	if(  pos_next==target  ) {
-		// will arrive on the next tile
-		full_route.clear();
-		full_route.append(pos_next);
-		full_route_index = 0;
+		// will arrive on the next tile: continue to a new destination for the rest of its life
+		if(  !start_next_trip()  ) {
+			time_to_life = 0;
+			return;
+		}
+		reroute_count = 0;
 	}
 	else if(  !calc_full_route(pos_next, get_pos())  ) {
 		// no route => remove this car
@@ -1723,6 +1744,30 @@ void private_car_t::process_reroute()
 	lane_affinity = 0;
 	lane_affinity_end_index = -1;
 	yielding_quit_index = -1;
+}
+
+
+bool private_car_t::start_next_trip()
+{
+	const stadt_t *city = welt->find_nearest_city(pos_next.get_2d());
+	if(  city==NULL  ) {
+		return false;
+	}
+	// few attempts only, as the route search is expensive
+	const char *reason = "no road near the destination";
+	for(  uint8 i=0;  i<3;  i++  ) {
+		const koord3d new_target = find_target_tile(city->get_citycar_destination(), 3);
+		if(  new_target==koord3d::invalid  ||  koord_distance(new_target, pos_next)<2  ) {
+			continue;
+		}
+		target = new_target;
+		// go on forward if possible, otherwise turn around at the destination (e.g. dead end)
+		if(  calc_full_route(pos_next, get_pos(), &reason)  ||  calc_full_route(pos_next, koord3d::invalid, &reason)  ) {
+			return true;
+		}
+	}
+	dbg->message("private_car_t::start_next_trip()", "car removed at (%i,%i,%i): no new destination found: %s", pos_next.x, pos_next.y, pos_next.z, reason);
+	return false;
 }
 
 
@@ -1756,8 +1801,8 @@ grund_t* private_car_t::hop_check()
 	
 	if(  has_target()  ) {
 		// this car follows its route to the destination
-		if(  !reroute_requested  &&  !is_full_route_valid()  ) {
-			// a road on the route or the destination was changed
+		if(  !reroute_requested  &&  (!is_full_route_valid()  ||  full_route_index+1>=full_route.get_count())  ) {
+			// a road on the route or the destination was changed, or the destination is the next tile
 			request_reroute();
 		}
 		if(  reroute_requested  ) {
