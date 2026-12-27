@@ -1154,6 +1154,7 @@ network_broadcast_world_command_t* nwc_tool_t::clone(karte_t *welt)
 				case TOOL_BUILD_FACTORY | GENERAL_TOOL:
 				case TOOL_LINK_FACTORY | GENERAL_TOOL:
 				case TOOL_ADD_CITYCAR | GENERAL_TOOL:
+				case TOOL_REMOVE_ALL_CITYCARS | SIMPLE_TOOL:
 				case TOOL_INCREASE_INDUSTRY | SIMPLE_TOOL:
 				case TOOL_STEP_YEAR | SIMPLE_TOOL:
 				case TOOL_FILL_TREES | SIMPLE_TOOL:

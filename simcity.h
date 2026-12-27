@@ -371,7 +371,7 @@ private:
 	sint16 number_of_cars;
 	/**
 	 * may spawn a citycar for passengers which travel from @p pos to @p target by private car
-	 * (used with settings_t::use_route_for_citycars). Uses up number_of_cars.
+	 * (used with settings_t::use_route_for_citycars). Uses up number_of_cars only if a route is found.
 	 * The chance depends on the traffic level, and at most one car per step is spawned
 	 * for passengers of the same @p start_halt (unbound: no stop near the origin).
 	 */

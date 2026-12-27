@@ -137,7 +137,9 @@ enum magic_numbers {
 	magic_wayobj_edit   = magic_way_edit      + 256,
 	magic_halt_edit     = magic_wayobj_edit   + 256,
 	magic_roadsign_edit = magic_halt_edit     + 256,
-	magic_max           = magic_roadsign_edit + 256
+	// appended at the end: these ids are saved in savegames
+	magic_citycar_list  = magic_roadsign_edit + 256,
+	magic_max
 };
 
 // Holding time for auto-closing windows

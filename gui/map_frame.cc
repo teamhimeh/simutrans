@@ -16,6 +16,7 @@
 #include "../sys/simsys.h"
 
 #include "../simworld.h"
+#include "../simmenu.h"
 #include "../display/simgraph.h"
 #include "../display/viewport.h"
 #include "../simcolor.h"
@@ -141,7 +142,8 @@ map_button_t button_init[MAP_MAX_BUTTONS] = {
 	{ COL_WHITE,        COL_GREY5,       "Powerlines", "Highlite electrical transmission lines", minimap_t::MAP_POWERLINES },
 	{ COL_WHITE,        COL_GREY5,       "Forest", "Highlite forests", minimap_t::MAP_FOREST },
 	{ COL_WHITE,        COL_GREY5,       "Ownership", "Show the owenership of infrastructure", minimap_t::MAP_OWNER },
-	{ COL_LIGHT_GREEN,  COL_DARK_GREEN,  "Markers", "Show player-placed map markers", minimap_t::MAP_LABELS }
+	{ COL_LIGHT_GREEN,  COL_DARK_GREEN,  "Markers", "Show player-placed map markers", minimap_t::MAP_LABELS },
+	{ COL_LIGHT_GREEN,  COL_DARK_GREEN,  "city car", "Show city car positions", minimap_t::MAP_CITYCARS }
 };
 
 #define scrolly (*p_scrolly)
@@ -362,6 +364,11 @@ map_frame_t::map_frame_t() :
 		filter_container.add_component(filter_buttons + index);
 	}
 	filter_container.end_table();
+
+	b_citycar_list.init(button_t::roundbox, "city car list");
+	b_citycar_list.set_tooltip("Show the list of all city cars");
+	b_citycar_list.add_listener(this);
+	filter_container.add_component(&b_citycar_list);
 	update_buttons();
 
 	// directory container
@@ -550,6 +557,9 @@ bool map_frame_t::action_triggered( gui_action_creator_t *comp, value_t v )
 		scrolly.set_size( scrolly.get_size() );
 		zoomed = true;
 		old_ij = koord::invalid;
+	}
+	else if(  comp == &b_citycar_list  ) {
+		welt->set_tool( tool_t::dialog_tool[DIALOG_LIST_CITYCAR], welt->get_active_player() );
 	}
 	else if(  comp == &b_show_convoi  ) {
 		b_show_convoi.pressed ^= 1;

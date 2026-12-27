@@ -9825,6 +9825,13 @@ bool tool_increase_industry_t::init( player_t * )
 }
 
 
+bool tool_remove_all_citycars_t::init( player_t * )
+{
+	private_car_t::remove_all();
+	return false;
+}
+
+
 bool tool_zoom_in_t::init( player_t * )
 {
 	win_change_zoom_factor(true);

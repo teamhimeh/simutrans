@@ -249,6 +249,7 @@ static weighted_vector_tpl<const citycar_desc_t*> liste_timeline;
 stringhashtable_tpl<const citycar_desc_t *> private_car_t::table;
 vector_tpl<private_car_t*> private_car_t::reroute_queue;
 private_car_t* private_car_t::car_in_reroute = NULL;
+vector_tpl<private_car_t*> private_car_t::all_cars;
 
 // a car gives up after this number of reroutes
 static const uint8 MAX_CITYCAR_REROUTES = 16;
@@ -325,6 +326,8 @@ bool private_car_t::list_empty()
 
 private_car_t::~private_car_t()
 {
+	all_cars.remove(this);
+
 	// first: release crossing
 	grund_t *gr = welt->lookup(get_pos());
 	if(gr  &&  gr->get_crossing()) {
@@ -370,6 +373,7 @@ private_car_t::private_car_t(loadsave_t *file) :
 		// the request was not processed before saving
 		reroute_queue.append(this);
 	}
+	all_cars.append(this);
 	welt->buche( +1, karte_t::WORLD_CITYCARS );
 }
 
@@ -408,6 +412,7 @@ private_car_t::private_car_t(grund_t* gr, koord3d const target_, const char* nam
 	pos_prev = koord3d::invalid;
 	calc_image();
 	calc_disp_lane();
+	all_cars.append(this);
 	welt->buche( +1, karte_t::WORLD_CITYCARS );
 }
 
@@ -1609,6 +1614,15 @@ bool private_car_t::set_target(koord3d new_target)
 	full_route.clear();
 	full_route_index = 0;
 	return false;
+}
+
+
+void private_car_t::remove_all()
+{
+	while(  !all_cars.empty()  ) {
+		// the destructor removes the car from the map and from all lists
+		delete all_cars.back();
+	}
 }
 
 

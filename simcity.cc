@@ -3959,8 +3959,7 @@ void stadt_t::generate_private_cars(koord pos, koord target, halthandle_t start_
 		return;
 	}
 
-	// from here on, the car is born (even if it cannot find a route)
-	number_of_cars --;
+	// this stop made its attempt for this step (even if no route is found, as the route search is expensive)
 	if(  start_halt.is_bound()  ) {
 		citycar_spawned_halts.append(start_halt);
 	}
@@ -3971,6 +3970,8 @@ void stadt_t::generate_private_cars(koord pos, koord target, halthandle_t start_
 		private_car_t::destroy_unplaced(vt);
 		return;
 	}
+	// only a car with a valid route uses up the car production of this city
+	number_of_cars --;
 	start_gr->obj_add(vt);
 	welt->sync.add(vt);
 	city_history_month[0][HIST_CITYCARS] ++;

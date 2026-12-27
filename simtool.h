@@ -994,6 +994,14 @@ public:
 	bool init( player_t * ) OVERRIDE;
 };
 
+/* removes all city cars from the map */
+class tool_remove_all_citycars_t : public tool_t {
+public:
+	tool_remove_all_citycars_t() : tool_t(TOOL_REMOVE_ALL_CITYCARS | SIMPLE_TOOL) {}
+	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("remove all citycar"); }
+	bool init( player_t * ) OVERRIDE;
+};
+
 /* undo building */
 class tool_undo_t : public tool_t {
 public:

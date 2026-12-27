@@ -51,6 +51,9 @@ protected:
 	void init_start_direction(ribi_t::ribi dir);
 
 public:
+	/// ms until destruction
+	sint32 get_time_to_life() const { return time_to_life; }
+
 	virtual ~road_user_t();
 
 	const char *get_name() const OVERRIDE = 0;
@@ -75,6 +78,9 @@ class private_car_t : public road_user_t, public overtaker_t
 {
 private:
 	static stringhashtable_tpl<const citycar_desc_t *> table;
+
+	/// all existing city cars (for the minimap)
+	static vector_tpl<private_car_t*> all_cars;
 
 	const citycar_desc_t *desc;
 
@@ -194,6 +200,11 @@ public:
 	static bool is_valid_target_tile(const grund_t *gr);
 	/// the nearest tile around @p pos which a car can choose as its destination
 	static koord3d find_target_tile(koord pos, sint16 radius);
+
+	static const vector_tpl<private_car_t*>& get_all_cars() { return all_cars; }
+
+	/// deletes all city cars
+	static void remove_all();
 
 	/// recalculates the routes of the cars in reroute_queue. Called from karte_t::step().
 	static void step_reroute();
