@@ -1,13 +1,17 @@
-"""Check the sole Windows release on any host using synthetic PE signatures."""
+"""Check full and EXE-only Windows releases on any host using synthetic PE signatures."""
 import hashlib
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools import package_windows
+
 PE_X64 = b'MZ' + bytes(58) + (64).to_bytes(4, 'little') + b'PE\0\0\x64\x86'
 ENGINE = PE_X64 + b'-pak-sprites -classic-2d -pak-viewer config/pak-startup.tab'
 
@@ -37,10 +41,32 @@ class WindowsPackageTest(unittest.TestCase):
             self.assertFalse(self.output.exists())
         # Earlier engines understand the switches but skip the startup menu.
         (self.bin / 'simutrans-3d.exe').write_bytes(PE_X64 + b'-pak-sprites -classic-2d -pak-viewer')
-        result = self.package()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn(b'pak-startup.tab', result.stderr)
-        self.assertFalse(self.output.exists())
+        for options in ((), ('--exe-only',)):
+            result = self.package(*options)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'pak-startup.tab', result.stderr)
+            self.assertFalse(self.output.exists())
+
+    def test_exe_only_archive(self):
+        report = b'\tDLL Name: KERNEL32.dll\r\n\tDLL Name: api-ms-win-crt-runtime-l1-1-0.dll\r\n'
+        with patch('subprocess.check_output', return_value=report):
+            package_windows.package(self.bin, self.output, exe_only=True)
+        with zipfile.ZipFile(self.output) as archive:
+            self.assertEqual(archive.namelist(), ['simutrans-3d.exe'])
+            self.assertEqual(archive.read('simutrans-3d.exe'), ENGINE)
+        digest = hashlib.sha256(self.output.read_bytes()).hexdigest()
+        self.assertEqual(self.output.with_suffix('.zip.sha256').read_text(), f'{digest}  game.zip\n')
+
+    def test_exe_only_requires_system_imports(self):
+        self.output.parent.mkdir()
+        self.output.write_bytes(b'previous')
+        for dll in ('SDL3.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll', ''):
+            report = f'DLL Name: kernel32.dll\nDLL Name: {dll}\n'.encode() if dll else b''
+            with self.subTest(dll=dll), patch('subprocess.check_output', return_value=report):
+                with self.assertRaises(ValueError) as error:
+                    package_windows.package(self.bin, self.output, exe_only=True)
+                self.assertIn(dll.lower() or 'Could not read', str(error.exception))
+                self.assertEqual(self.output.read_bytes(), b'previous')
 
     def test_runtime_errors_keep_last_archive(self):
         self.output.parent.mkdir()

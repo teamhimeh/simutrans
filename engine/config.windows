@@ -6,7 +6,7 @@ MSG_LEVEL := 1
 OPTIMISE := 0
 CFLAGS += -O2
 CXXFLAGS += -std=gnu++17 -Wa,-mbig-obj
-# Use the same project-local SDL3 headers and import library in every build.
+# Default to the local SDL3 SDK. --exe-only overrides MINGDIR and SDL_LDFLAGS.
 SDL3_CONFIG :=
 MINGDIR := ../build/windows/sdk
 LDFLAGS += -L$(MINGDIR)/lib

@@ -1,19 +1,26 @@
 #!/usr/bin/env bash
-# Run from an MSYS2 MINGW64 shell. The SDK is local to this checkout.
+# Run from an MSYS2 MINGW64 shell. SDL stays local to this checkout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ ${MSYSTEM:-} != MINGW64 || $(g++ -dumpmachine) != x86_64-w64-mingw32 ]]; then
     echo 'Open an MSYS2 MINGW64 shell with the x86_64 GCC toolchain.' >&2
     exit 1
 fi
-if [[ $# -gt 1 || (${1:-} != "" && ${1:-} != --bin-only) ]]; then
-    echo "Usage: $0 [--bin-only]" >&2
+mode=${1:-}
+if [[ $# -gt 1 || ($mode != "" && $mode != --bin-only && $mode != --exe-only) ]]; then
+    echo "Usage: $0 [--bin-only | --exe-only]" >&2
     exit 1
 fi
 out=build/windows
 version=3.4.16
-archive=SDL3-devel-$version-mingw.tar.gz
-checksum=c7ef65bd72eabac6e5b535411dbd8d5824d0aab24fd62ff8812666b336f18a9c
+exe=simutrans-3d.exe
+if [[ $mode == --exe-only ]]; then
+    archive=SDL3-$version.tar.gz
+    checksum=7322236cd12090c3eb40b9728be4d49c76f66ad17d04369584d4ecad5cf77c68
+else
+    archive=SDL3-devel-$version-mingw.tar.gz
+    checksum=c7ef65bd72eabac6e5b535411dbd8d5824d0aab24fd62ff8812666b336f18a9c
+fi
 mkdir -p "$out"
 if [[ ! -f $out/$archive ]]; then
     curl -fL --retry 3 -o "$out/$archive.part" \
@@ -22,13 +29,35 @@ if [[ ! -f $out/$archive ]]; then
     mv "$out/$archive.part" "$out/$archive"
 fi
 echo "$checksum  $out/$archive" | sha256sum -c -
+if [[ $mode == --exe-only ]]; then
+    # The MinGW SDK only provides an import library. Build SDL itself for updates
+    # that must run without SDL3.dll or the MinGW runtime DLLs.
+    src=$out/SDL3-$version
+    lib=$out/sdl-static-$version
+    tar -xzf "$out/$archive" -C "$out"
+    cmake -G Ninja -S "$src" -B "$lib" -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+        -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF \
+        -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_HIDAPI_LIBUSB=OFF
+    cmake --build "$lib" --target SDL3-static --parallel "${JOBS:-8}"
+
+    # Keep objects separate from the SDK build. Always relink against the
+    # current archive, which is not a make prerequisite of the executable.
+    stage=$(mktemp -d "$out/static.XXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    sdl_libs="../$lib/libSDL3.a -lm -lkernel32 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -ladvapi32 -lsetupapi -lshell32 -ldinput8"
+    make -C engine -j"${JOBS:-8}" CFG=windows STATIC=1 BUILDDIR=build/windows-static \
+        PROGDIR="../$stage" MINGDIR="../$src" SDL_LDFLAGS="$sdl_libs"
+    strip "$stage/$exe"
+    python3 tools/package_windows.py --exe-only --bin-dir "$stage"
+    exit 0
+fi
 mkdir -p "$out/sdk"
 tar -xzf "$out/$archive" -C "$out/sdk" --strip-components=2 "SDL3-$version/x86_64-w64-mingw32"
 
 make -C engine CFG=windows -j"${JOBS:-8}"
 # Stage in a fresh folder. Only ship DLLs imported by this exe or its dependencies.
 stage=$(mktemp -d "$out/bin.XXXXXX")
-exe=simutrans-3d.exe
 strip -o "$stage/$exe" "engine/build/windows/$exe"
 mkdir "$stage/licenses"
 cp -R "$out/sdk/share/licenses/SDL3" "$stage/licenses/"
@@ -63,5 +92,5 @@ if [[ -e $out/bin ]]; then
 fi
 mv "$stage" "$out/bin"
 echo "Built $out/bin/$exe"
-if [[ ${1:-} == --bin-only ]]; then exit 0; fi
+if [[ $mode == --bin-only ]]; then exit 0; fi
 python3 tools/package_windows.py

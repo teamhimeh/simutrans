@@ -10,10 +10,10 @@ The original source notices, including the credits for fonts, translations and m
 
 ## Runtime libraries
 
-- [SDL3](https://github.com/libsdl-org/SDL) uses the [zlib license](docs/third-party/SDL3-LICENSE.txt). The macOS package includes the linked SDL3 library. The Windows build uses the [SDL 3.4.16 MinGW SDK](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16).
+- [SDL3](https://github.com/libsdl-org/SDL) uses the [zlib license](docs/third-party/SDL3-LICENSE.txt). The macOS package includes the linked SDL3 library. The full Windows package uses the [SDL 3.4.16 MinGW SDK](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.16). The Windows EXE-only update statically links SDL3 built from the same release's source archive.
 - [zstd](https://github.com/facebook/zstd) is distributed under its [BSD license](docs/third-party/zstd-LICENSE.txt).
 - [libpng](https://www.libpng.org/pub/png/libpng.html) is distributed under the [PNG reference library license](docs/third-party/libpng-LICENSE.txt). macOS supplies the system zlib and bzip2 libraries.
-- The Windows build collects the imported runtime libraries and their notices. [MSYS2 package sources](https://github.com/msys2/MINGW-packages) cover the MINGW64 build.
+- The full Windows package collects the imported runtime libraries and their notices. [MSYS2 package sources](https://github.com/msys2/MINGW-packages) cover the MINGW64 build.
 
 The application includes notices in `Contents/Resources/Licenses` on macOS and `licenses/` on Windows.
 

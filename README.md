@@ -49,6 +49,17 @@ pacman -S --needed make tar curl mingw-w64-x86_64-{gcc,binutils,python,zlib,bzip
 bash tools/build_windows.sh
 ```
 
+既存の Windows 版を更新するための EXE だけを配布する場合は、上記の依存パッケージに CMake と Ninja を追加し、次のコマンドを実行します。
+
+```sh
+pacman -S --needed mingw-w64-x86_64-{cmake,ninja}
+bash tools/build_windows.sh --exe-only
+```
+
+SDL3 を静的リンクし、EXE のインポート一覧に Windows 標準以外の DLL が含まれていないことを確認してから、`dist/` に更新用 ZIP と `.sha256` を生成します。v64.2 のファイル名は `sim-Win64-3D-OTRPv64_2.exe.zip` です。
+
+ZIP 直下の `simutrans-3d.exe` を既存の Simutrans Pak 3D フォルダーに上書きします。`SDL3.dll` は不要です。モード選択用の `config/pak-startup.tab` などのゲームデータと pak セットは既存のものを使います。
+
 ### 検証と追加データ
 
 - `make test` で単体テストとパッケージの検査を実行します。外部pakセットの設置は不要です。
