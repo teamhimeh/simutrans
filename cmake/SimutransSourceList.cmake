@@ -133,7 +133,6 @@ target_sources(simutrans PRIVATE
 		gui/curiositylist_frame_t.cc
 		gui/curiositylist_stats_t.cc
 		gui/depot_frame.cc
-		gui/citycar_list_frame.cc
 		gui/depotlist_frame.cc
 		gui/display_settings.cc
 		gui/enlarge_map_frame_t.cc
