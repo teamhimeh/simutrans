@@ -6,7 +6,7 @@ clang++ -std=c++17 -O1 -g -fsanitize=address,undefined engine/tests/test_schedul
 ./build/test_schedule_median
 clang++ -std=c++17 -O1 -g -fsanitize=address,undefined tests/core_tests.cc -o build/core-tests
 ./build/core-tests
-for test_name in display_rules support_shape rail_tracks rail_motion mesh_indices passenger_doors way_fittings platforms bridge_spans shader_keywords pak_sprites pak_bridge pak_vehicle pak_building pak_mapping cab_pack pak_startup_paths pak_startup_catalog; do
+for test_name in display_rules support_shape rail_tracks rail_motion road_transitions rail_bends vehicle_motion mesh_indices passenger_doors way_fittings platforms bridge_spans shader_keywords pak_sprites pak_bridge pak_vehicle pak_building pak_mapping cab_pack pak_startup_paths pak_startup_catalog; do
     clang++ -std=c++17 -O1 -g -fsanitize=address,undefined "tests/${test_name}.cc" -o "build/${test_name}"
     "./build/${test_name}"
 done

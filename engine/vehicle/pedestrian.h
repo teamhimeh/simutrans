@@ -30,6 +30,10 @@ private:
 	uint16 ped_offset;
 	bool on_left;
 
+	// A direction change that crosses the road uses a straight 2D
+	// sprite. Keep the approach for rendering only, outside save data.
+	ribi_t::ribi render_incoming = ribi_t::none;
+
 	bool list_empty();
 
 protected:
@@ -59,6 +63,9 @@ public:
 
 	///@ returns true if pedestrian walks on the left side of the road
 	bool is_on_left() const { return on_left; }
+
+	ribi_t::ribi get_render_incoming() const { return render_incoming; }
+	float get_render_progress() const { return float(steps) / float(1 + steps_next); }
 
 	void calc_disp_lane();
 

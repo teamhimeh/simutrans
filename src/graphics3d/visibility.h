@@ -11,9 +11,25 @@ struct MeshRange {
     MeshRange(const Mesh &mesh, size_t start)
         : first(int(start)), count(int(mesh.size() - start)), low(mesh[start].p), high(low) {
         for (size_t i = start; i < mesh.size(); i++) {
-            const Vec3 p = mesh[i].p;
-            low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
-            high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+            const auto &v = mesh[i];
+            Vec3 lo = v.p, hi = v.p;
+            if (v.mat.z >= rotorSurface) {
+                // Decode the same shaft as vertexData in instance_shaders.h.
+                // Bound its entire sweep once, before instance scale and tilt.
+                const float yaw = (v.mat.z - std::floor(v.mat.z)) * 6.2831853f;
+                const float h = std::sqrt(std::max(0.f, 1 - v.tex.z*v.tex.z));
+                const Vec3 across{std::cos(yaw), 0, -std::sin(yaw)};
+                const Vec3 axis{-across.z*h, v.tex.z, across.x*h};
+                const auto pivot = across*v.tex.x + cross(axis, across)*v.tex.y;
+                const auto d = v.p - pivot;
+                // The vertex follows center + u*cos(angle) + w*sin(angle).
+                const auto u = d - axis*dot(axis, d), w = cross(axis, d);
+                const Vec3 span{std::hypot(u.x, w.x), std::hypot(u.y, w.y), std::hypot(u.z, w.z)};
+                lo = v.p - u - span;
+                hi = v.p - u + span;
+            }
+            low = {std::min(low.x, lo.x), std::min(low.y, lo.y), std::min(low.z, lo.z)};
+            high = {std::max(high.x, hi.x), std::max(high.y, hi.y), std::max(high.z, hi.z)};
         }
     }
     bool visible(const Mat4 &vp) const {

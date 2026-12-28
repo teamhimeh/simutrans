@@ -8,6 +8,7 @@ struct ModelOptions {
     float scale = 1, rotation = 0, heightScale = 1;
     bool footprint = false, placementSpecified = false, byLayout = false, stacked = false;
     Livery livery;
+    bool ownerPaint = false;
 
     bool sideways() const { return std::abs(std::cos(rotation)) < .00001f; }
     Vec3 fit(Vec3 factors, float vehicleLength, float width, float depth) const {
@@ -56,6 +57,7 @@ inline ModelOptions readMapping(std::istream &in, std::string &name, std::filesy
             o.footprint = option=="footprint";
         } else if (option=="layouts") o.byLayout = true;
         else if (option=="stacked") o.stacked = true;
+        else if (option=="owner") o.ownerPaint = true;
         else if (option=="paint") {
             std::string body, stripe;
             if (!(in >> body >> stripe))

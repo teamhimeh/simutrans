@@ -21,6 +21,9 @@ uint64_t blockSignature(int x0,int z0,int x1,int z1) {
                 // both building tiles below instead of the sprite frame.
                 if (o->get_typ()!=obj_t::gebaeude) add(o->get_image());
                 switch(o->get_typ()) {
+                case obj_t::bahndepot: case obj_t::strassendepot: case obj_t::schiffdepot:
+                case obj_t::airdepot: case obj_t::monoraildepot: case obj_t::tramdepot:
+                case obj_t::maglevdepot: case obj_t::narrowgaugedepot:
                 case obj_t::gebaeude: {
                     auto b=static_cast<gebaeude_t *>(o);
                     add(uintptr_t(b->get_tile()));

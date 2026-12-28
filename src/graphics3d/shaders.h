@@ -326,7 +326,8 @@ vec3 shadeMaterial(vec3 base, vec3 mat, vec3 p, inout vec3 n, vec3 v, float shad
             n=normalize(abs(det)*n-heightScale*sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2));
     }
     if(kind==9) {
-        vec2 q=p.xz;
+        // Water on a model and on the adjoining channel shares one wave field.
+        vec2 q=worldP.xz;
         float t=time;
         vec2 warp=vec2(valueNoise(q*1.7+.23*t),valueNoise(q*2.7-.27*t))-.5;
         q+=warp*.088;
@@ -480,6 +481,21 @@ float filteredShadow(sampler2D depths,vec3 sc,float texel) {
 }
 void main() {
     vec3 mat=fragMaterial;
+    if(mat.z<-.5) {
+        // Overlapping rounded lobes. Fade at grazing angles, break up each
+        // silhouette with noise fixed to the expanding object, and use both
+        // sides as thin layers rather than writing an opaque depth.
+        vec3 view=normalize(eye-worldPos);
+        float angle=abs(dot(normalize(fragNormal),view));
+        vec2 uv=(localPos.xy+vec2(.65,-.42)*localPos.z)*88.;
+        float mass=terrainNoise(uv)+.34*valueNoise(uv.yx*2.8);
+        float edge=smoothstep(.04,.97,angle)*smoothstep(.18,1.02,mass);
+        float coverage=1.-exp(-mat.y*edge*.85);
+        vec3 light=pow(max(fragColor,vec3(0)),vec3(2.2))*(.90+.22*mass);
+        outColor=vec4(light*mix(1.,.085,night),coverage);
+        outSurface=vec4(0.);
+        return;
+    }
     if(mat.x<0.) {
         if(any(notEqual(ivec2(gl_FragCoord.xy)&ivec2(1),ivec2(0)))) discard;
         mat.x=-1.-mat.x;

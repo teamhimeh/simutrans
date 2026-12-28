@@ -64,6 +64,7 @@
 #include "../../engine/obj/pillar.h"
 #include "../../engine/obj/tunnel.h"
 #include "../../engine/vehicle/movingobj.h"
+#include "../../engine/obj/wolke.h"
 #include <cstdlib>
 #ifdef _WIN32
 // Drop the Windows SDK's near/far macros before parsing the geometry headers.
@@ -99,10 +100,12 @@
 #include "airfield.h"
 #include "terrain_geometry.h"
 #include "traffic.h"
+#include "rail_consist.h"
 #include "visibility.h"
 #include "way_geometry.h"
 #include "platform_catalog.h"
 #include "passenger_doors.h"
+#include "rotor.h"
 #ifndef _WIN32
 #include <OpenGL/gl3.h>
 #endif
@@ -310,7 +313,7 @@ struct Geometry {
     std::shared_ptr<const Mesh> mesh, lod;
     float width = 1, depth = 1;
     float top = 0;
-    bool hasDoors = false;
+    bool hasDoors = false, hasRotors = false;
 };
 struct Asset : pak::ModelOptions {
     std::shared_ptr<const Geometry> geometry;
@@ -573,6 +576,7 @@ void bindSurfaces(GLuint p) {
 // Only nearby boarding or departing cars need history. Never dereference
 // the stored keys. Unseen entries expire at the end of the frame.
 std::unordered_map<const vehicle_t *, PassengerDoors> passengerDoors;
+std::unordered_map<const vehicle_t *, RotorMotion> rotorMotion;
 
 // F9 is a comparison, not a disk reload. Keep immutable OBJ meshes and
 // their own texture arrays alive while rebuilding the native-image view.
@@ -668,6 +672,7 @@ void resetPlacements() {
     clearScenery();
     instances.clear();
     passengerDoors.clear();
+    rotorMotion.clear();
     ++pakModelGeneration;
     cabRenderer.shellCount = 0;
     nextCache = 0;
@@ -775,6 +780,7 @@ void loadAssets() {
                     }
                     float minZ = 1e30f, maxZ = -1e30f, minX = 1e30f, maxX = -1e30f;
                     for (const auto &v : *shape->mesh) {
+                        if (v.mat.z>=rotorSurface) shape->hasRotors=true;
                         minX = std::min(minX, v.p.x);
                         maxX = std::max(maxX, v.p.x);
                         minZ = std::min(minZ, v.p.z);
@@ -840,7 +846,7 @@ void animateDoors(InstancePose &pose, const vehicle_t *v) {
 }
 bool asset(Mesh &mesh, const std::string &name, const std::string &fallback, Vec3 pos,
            Vec3 scale = {1, 1, 1}, float rotation = 0, float vehicleLength = 0, unsigned ends=0,
-           const vehicle_t *vehicle=nullptr) {
+           const vehicle_t *vehicle=nullptr, int owner=-1) {
     auto it = assets.find(name);
     // When migrating a pakset, an OBJ category must not hide all the
     // as-yet unconverted native descriptors in that category. Generic
@@ -851,6 +857,15 @@ bool asset(Mesh &mesh, const std::string &name, const std::string &fallback, Vec
         return pakSprites && pakSupport(mesh,name,fallback,pos,scale,rotation);
     const auto &a = it->second;
     scale = a.fit(scale,vehicleLength,a.geometry->width,a.geometry->depth);
+    auto livery=a.livery;
+    if (a.ownerPaint && livery.active()) {
+        if (vehicle) owner=vehicle->get_owner_nr();
+        if (owner>=0 && owner<MAX_PLAYER_COUNT && owner!=PLAYER_UNOWNED) {
+            const auto ramps=display_get_player_ramps(owner);
+            livery.body.replacement=color(get_color_rgb((ramps&255)+4));
+            livery.stripe.replacement=color(get_color_rgb((ramps>>8)+4));
+        }
+    }
     if (ends && std::cos(a.rotation)<0) ends^=4;
     const auto &shape = *a.geometry;
     const float lodDistance = vehicleLength > 0 || (vehicle && shape.hasDoors) ? 9.f
@@ -864,7 +879,7 @@ bool asset(Mesh &mesh, const std::string &name, const std::string &fallback, Vec
     if (&mesh == &staticMesh || &mesh == &dynamicMesh) {
         if (!source.empty()) {
             InstancePose pose(pos, scale, rotation + a.rotation);
-            pose.livery = a.livery;
+            pose.livery = livery;
             pose.hidden=-float(ends);
             if (vehicle && shape.hasDoors && !distant) animateDoors(pose, vehicle);
             instances.place(&mesh == &staticMesh ? blockModels : movingModels, source, pose);
@@ -875,9 +890,9 @@ bool asset(Mesh &mesh, const std::string &name, const std::string &fallback, Vec
         append(mesh, source, pos, scale, rotation + a.rotation);
         if (vehicleLength>0)
             for(size_t i=first;i<mesh.size();++i) resolveTrainLamp(mesh[i],ends);
-        if (a.livery.active())
+        if (livery.active())
             for (size_t i = first; i < mesh.size(); ++i)
-                mesh[i].c = a.livery.apply(mesh[i].c);
+                mesh[i].c = livery.apply(mesh[i].c);
     }
     return true;
 }
@@ -941,9 +956,20 @@ bool railGeometry(const weg_t *w) {
     return wt == track_wt || wt == tram_wt || wt == narrowgauge_wt || wt == monorail_wt ||
            wt == maglev_wt;
 }
+// A legacy OTRP four-way image can represent two independent curves.
+// Explicitly opt in for authored roads and waterways. An ordinary crossing,
+// two separate way objects or a native sprite still use the default path.
+bool splitWay(const weg_t *w) {
+    if (!w->is_close_diagonal()) return false;
+    if (railGeometry(w)) return true;
+    if (w->get_waytype()!=road_wt && w->get_waytype()!=water_wt) return false;
+    const auto name=w->get_desc()->get_name();
+    return (!pakSprites || form(wayForms,name).authored) && rules("way",name).has("closeLegs");
+}
 WayGeometry wayGeometry(const grund_t *g, const weg_t *w, int leg = 0) {
+    // A road cubic takes the tile centre, a channel runs along the chord.
     if (leg && w->is_close_diagonal())
-        return {closeDiagonalLeg(w->is_close_diagonal(), leg), true};
+        return {closeDiagonalLeg(w->is_close_diagonal(), leg), w->get_waytype()!=road_wt};
     return {w->get_ribi_unmasked(),
             (railGeometry(w) || w->get_waytype()==water_wt) &&
             g->get_weg_hang() == slope_t::flat && w->calc_diagonal()};
@@ -951,40 +977,105 @@ WayGeometry wayGeometry(const grund_t *g, const weg_t *w, int leg = 0) {
 int railLeg(const weg_t *way,int edge) {
     return way->is_close_diagonal() && !(closeDiagonalLeg(way->is_close_diagonal(),1)&edge) ? 2 : 1;
 }
+int railLegBits(const weg_t *way,int edge) {
+    return way->is_close_diagonal() ?
+        closeDiagonalLeg(way->is_close_diagonal(),railLeg(way,edge)) : way->get_ribi_unmasked();
+}
+bool smoothTram(const weg_t *way) {
+    return (way->get_desc()->is_tram() || way->get_desc()->get_waytype()==tram_wt) &&
+           rules("way",way->get_desc()->get_name()).has("smoothDiagonal");
+}
+bool sharedTramEdge(const grund_t *g,const weg_t *w,int edge);
+// Follow the active switch image on the far side of a corner. A four-way
+// OTRP image may instead contain two separate curves.
+bool railContinuesDiagonal(const grund_t *g,const weg_t *w,int entry,int turn) {
+    const int corner=turn==(entry+1)%4 ? entry : turn;
+    const auto edge=ribi_t::ribi(1<<turn);
+    grund_t *far=nullptr;
+    if (!g->get_neighbour(far,w->get_waytype(),edge) ||
+        far->get_weg_hang()!=slope_t::flat) return false;
+    const auto back=ribi_t::backward(edge);
+    const auto way=far->get_weg(w->get_waytype(),back);
+    if (!way) return false;
+    const int farBits=railLegBits(way,back);
+    const int routes=railRoutes(farBits,way->get_switch_image_nr(),way->get_desc()->get_name());
+    return (routes&(1<<((corner+2)%4)))!=0;
+}
 // A plain straight may share its last half-tile with the start of a
 // diagonal. Resolve the other end of that corner from either side of the
 // seam, respecting the selected switch image and the connected OTRP leg.
 int railTransitionTurn(const grund_t *g,const weg_t *w,int k,
                        const grund_t *neighbor,const weg_t *other) {
-    const auto bits=w->get_ribi_unmasked(),next=other->get_ribi_unmasked();
-    const bool straight=bits==5 || bits==10;
-    if ((!straight && next!=5 && next!=10) || w->is_close_diagonal() || other->is_close_diagonal())
-        return 0;
-    const auto bend=straight ? next : bits;
+    // An opted-in tram can approach either leg of an OTRP double curve.
+    if ((w->is_close_diagonal() || other->is_close_diagonal()) &&
+        (!smoothTram(w) || !smoothTram(other))) return 0;
+    const int bits=railLegBits(w,1<<k), next=railLegBits(other,1<<((k+2)%4));
+    // An embedded terminal contributes the same half-tile as a straight
+    // street. Keep ordinary buffers and independent railway ends fixed.
+    const int back=1<<((k+2)%4);
+    const bool end=bits==(1<<k) || next==back;
+    if (end && (!sharedTramEdge(g,w,1<<k) || !sharedTramEdge(neighbor,other,back))) return 0;
+    const bool straight=bits==5 || bits==10 || bits==(1<<k);
+    if (!straight && next!=5 && next!=10 && next!=back) return 0;
+    const auto bend=ribi_t::ribi(straight ? next : bits);
     if (!ribi_t::is_bend(bend)) return 0;
     const int entry=straight ? (k+2)%4 : k;
     const int turn=(bend&(1<<((entry+1)%4))) ? (entry+1)%4 : (entry+3)%4;
-    const int corner=turn==(entry+1)%4 ? entry : turn;
-    const auto edge=ribi_t::ribi(1<<turn);
-    grund_t *far=nullptr;
-    if (!(straight?neighbor:g)->get_neighbour(far,w->get_waytype(),edge) ||
-        far->get_weg_hang()!=slope_t::flat) return 0;
-    const auto back=ribi_t::backward(edge);
-    const auto way=far->get_weg(w->get_waytype(),back);
-    if (!way) return 0;
-    const int farBits=way->is_close_diagonal() ?
-        closeDiagonalLeg(way->is_close_diagonal(),railLeg(way,back)) : way->get_ribi_unmasked();
-    const int routes=railRoutes(farBits,way->get_switch_image_nr(),way->get_desc()->get_name());
-    return routes&(1<<((corner+2)%4)) ? turn+1 : 0;
+    return railContinuesDiagonal(straight?neighbor:g,w,entry,turn) ? turn+1 : 0;
+}
+
+// Two adjacent tram bends facing the same way share a displaced edge.
+// Derive it from the tracks, so the same shape works on a street or on
+// reserved track. Never move a switch, or the end of a non-tram track.
+float tramInset(const grund_t *g,const weg_t *w,int k,
+                const grund_t *neighbor,const weg_t *other) {
+    if (!smoothTram(w) || !smoothTram(other)) return 0;
+    const int back=(k+2)%4;
+    const int bits=railLegBits(w,1<<k), next=railLegBits(other,1<<back);
+    if (!ribi_t::is_bend(ribi_t::ribi(bits)) || !ribi_t::is_bend(ribi_t::ribi(next))) return 0;
+    const int turn=(bits&(1<<((k+1)%4))) ? (k+1)%4 : (k+3)%4;
+    if (!(next&(1<<turn))) return 0;
+    const int count=int(railContinuesDiagonal(g,w,k,turn)) +
+                    int(railContinuesDiagonal(neighbor,other,back,turn));
+    return float(count)*RoadBend::trim;
+}
+bool smoothRoad(const grund_t *g,const weg_t *w);
+bool sharedTramEdge(const grund_t *g,const weg_t *w,int edge) {
+    if (!smoothTram(w)) return false;
+    const auto street=g->get_weg(road_wt,ribi_t::ribi(edge));
+    return smoothRoad(g,street) && railLegBits(street,edge)==railLegBits(w,edge);
+}
+// Mesh, catenary and rolling stock must agree about a change of grade.
+// Only a tram following the same authored street may borrow the ramp.
+void railJoin(RailJoins &joins,const grund_t *g,const weg_t *w,int k,
+              const grund_t *neighbor,const weg_t *other) {
+    const int back=1<<((k+2)%4);
+    const bool grade=g->get_weg_hang()!=slope_t::flat || neighbor->get_weg_hang()!=slope_t::flat;
+    if (grade && (!sharedTramEdge(g,w,1<<k) || !sharedTramEdge(neighbor,other,back))) return;
+    const int turn=railTransitionTurn(g,w,k,neighbor,other);
+    if (grade && !turn) return;
+    if (grade) joins.gradeEdge=k+1;
+    joins.turn[k]=turn;
+    joins.inset[k]=grade ? 0 : tramInset(g,w,k,neighbor,other);
+    joins.neighbor[k]=railRoutes(railLegBits(other,back),other->get_switch_image_nr(),
+                                other->get_desc()->get_name());
+}
+// Two wide channels may need a narrower cross-section on a shared tile.
+// Leave the normal gauge elsewhere, tapering both sides to a common seam.
+float waterWidthScale(const grund_t *g,const weg_t *w) {
+    if (w->get_waytype()!=water_wt ||
+        !(w->is_close_diagonal() || g->has_two_same_waytype_ways())) return 1.f;
+    return std::clamp(rules("way",w->get_desc()->get_name()).num("closeWaterScale",1.f),.5f,1.f);
 }
 // Resolve both sides of a bend before laying the deck or its fittings.
 RailTile wayArms(const grund_t *g,const weg_t *w,const WayGeometry &geometry,Vec3 center,bool rail) {
     RailTile tile{};
     const bool connect=railGeometry(w) || w->get_waytype()==water_wt;
+    const float width=waterWidthScale(g,w);
     for (int k=0;k<4;k++) if (geometry.bits&(1<<k)) {
         const auto edge=WayGeometry::edge(k);
         const auto direction=geometry.outward(k);
-        const auto side=cross(direction,{0,1,0});
+        const auto side=cross(direction,{0,1,0})*width;
         const Vec3 end{float(g->get_pos().x)+edge.x,surface(g,edge.x,edge.z,true),
                        float(g->get_pos().y)+edge.z};
         tile.arm[k]={center,end,side,side};
@@ -994,19 +1085,17 @@ RailTile wayArms(const grund_t *g,const weg_t *w,const WayGeometry &geometry,Vec
         const auto other=neighbor->get_weg(w->get_waytype(),ribi_t::ribi(1<<reverse));
         if (!other) continue;
         const auto adjacent=wayGeometry(neighbor,other,railLeg(other,1<<reverse));
-        if (rail && g->get_weg_hang()==slope_t::flat && neighbor->get_weg_hang()==slope_t::flat) {
-            tile.joins.neighbor[k]=railRoutes(adjacent.bits,other->get_switch_image_nr(),
-                                               other->get_desc()->get_name());
-            tile.joins.turn[k]=railTransitionTurn(g,w,k,neighbor,other);
-        }
-        tile.arm[k].endSide=wayJoinSide(direction,adjacent.outward(reverse)*-1.f);
+        if (rail) railJoin(tile.joins,g,w,k,neighbor,other);
+        const float common=std::min(width,waterWidthScale(neighbor,other));
+        tile.arm[k].endSide=wayJoinSide(direction,adjacent.outward(reverse)*-1.f)*common;
     }
     return tile;
 }
 #include "scenery_ways.inc"
 #include "pak_bridge.inc"
 bool expressCorner(grund_t *g, const weg_t *w) {
-    if (!w || !ribi_t::is_bend(w->get_ribi_unmasked()) || g->get_weg_hang() != slope_t::flat)
+    if (!w || (!ribi_t::is_bend(w->get_ribi_unmasked()) && !splitWay(w)) ||
+        g->get_weg_hang() != slope_t::flat)
         return false;
     if (g->is_halt()) {
         auto b = g->find<gebaeude_t>();
@@ -1028,33 +1117,112 @@ bool expressCorner(grund_t *g, const weg_t *w) {
     return street && street->get_overtaking_mode_raw() <= oneway_mode &&
            roadStyle(w->get_desc()->get_name(), w->get_max_speed(), w->hat_gehweg()).highway;
 }
-RoadBend roadBend(grund_t *g, const weg_t *w) {
-    if (!expressCorner(g, w))
-        return {};
-    const auto bits = w->get_ribi_unmasked();
-    RoadBend bend{true, 0};
-    for (int k = 0; k < 4; ++k) {
-        const auto edge = static_cast<ribi_t::ribi>(1 << k);
-        grund_t *adjacent = nullptr;
-        if ((bits & edge) && g->get_neighbour(adjacent, road_wt, edge)) {
-            auto next = adjacent->get_weg(road_wt, ribi_t::backward(edge));
-            if (expressCorner(adjacent, next) &&
-                ribi_t::are_disjoint_bends(bits, next->get_ribi_unmasked()))
-                bend.diagonalEdges |= edge;
+// Authored roads may lend part of an approach to the adjoining curve.
+// The bend itself stays flat. A ramp can be its straight neighbour.
+bool smoothRoad(const grund_t *g,const weg_t *w) {
+    if (!w) return false;
+    const auto bits=w->get_ribi_unmasked();
+    if (g->get_weg_hang()!=slope_t::flat && bits!=5 && bits!=10) return false;
+    const auto name=w->get_desc()->get_name();
+    const auto &profile=form(wayForms,name);
+    if (pakSprites && !profile.authored) return false;
+    return rules("way",name).has("smoothDiagonal") && !profile.piece;
+}
+
+ribi_t::ribi roadLeg(const weg_t *w,int edge) {
+    const int state=w->is_close_diagonal();
+    return state && splitWay(w) ? ribi_t::ribi(closeDiagonalLeg(state,railLeg(w,edge))) : w->get_ribi_unmasked();
+}
+
+bool continuesDiagonal(grund_t *g,const weg_t *w,ribi_t::ribi edge) {
+    grund_t *other=nullptr;
+    if (!g->get_neighbour(other,road_wt,edge)) return false;
+    const auto back=ribi_t::backward(edge);
+    const auto next=other->get_weg(road_wt,back);
+    return expressCorner(other,next) &&
+           ribi_t::are_disjoint_bends(roadLeg(w,edge),roadLeg(next,back));
+}
+
+RoadBend roadBend(grund_t *g,const weg_t *w) {
+    if (!w) return {};
+    const auto bits=w->get_ribi_unmasked();
+    RoadBend bend{expressCorner(g,w),0};
+    const bool smooth=(bend.express || !ribi_t::is_bend(bits)) && smoothRoad(g,w);
+    if (!bend.express && !smooth) return {};
+    if (smooth && ribi_t::is_single(bits) && g->has_two_same_waytype_ways())
+        bend.stub=bits;
+    for (int k=0;k<4;++k) if (bits&(1<<k)) {
+        const auto edge=ribi_t::ribi(1<<k);
+        if (bend.express && continuesDiagonal(g,w,edge)) {
+            bend.diagonalEdges|=edge;
+            continue;
         }
+        grund_t *other=nullptr;
+        if (!smooth || !g->get_neighbour(other,road_wt,edge)) continue;
+        const auto back=ribi_t::backward(edge);
+        const auto next=other->get_weg(road_wt,back);
+        if (!smoothRoad(other,next)) continue;
+        const auto far=roadLeg(next,back);
+        if (!(far & back)) continue;
+        if (bend.express && expressCorner(other,next)) {
+            // Adjacent bends facing the same side form a U. Pull both
+            // ends of their shared cross-section inward, once for each
+            // diagonal leg. Both tiles see exactly the same offset.
+            const auto turn=ribi_t::ribi(far & ~back);
+            if (ribi_t::is_single(turn) && (roadLeg(w,edge) & turn)) {
+                const int count=int(continuesDiagonal(g,w,turn)) +
+                                int(continuesDiagonal(other,next,turn));
+                bend.inset[k]=float(count)*RoadBend::trim;
+            }
+            continue;
+        }
+        if (!bend.express && !expressCorner(other,next)) continue;
+        const auto approach=bend.express ? far : bits;
+        if (ribi_t::is_bend(approach)) continue;
+        const auto turn=ribi_t::ribi(bend.express ? roadLeg(w,edge) & ~edge : far & ~back);
+        if (!ribi_t::is_single(turn) ||
+            !continuesDiagonal(bend.express ? g:other,bend.express ? w:next,turn)) continue;
+        bend.turns[k]=turn==1 ? 1 : turn==2 ? 2 : turn==4 ? 3 : 4;
+        auto base=bend.express ? other : g;
+        const bool stub=ribi_t::is_single(approach) && base->has_two_same_waytype_ways();
+        // Reserve the crossing and the platform. Shared tram tracks
+        // already curve from the middle of the tile and use the full arc.
+        if ((approach&5 && approach&10) || stub || base->get_crossing() ||
+            base->ist_tunnel() || (base->is_halt() && !base->has_two_ways()))
+            bend.junctionEdges|=edge;
     }
     return bend;
 }
+// The road cross-section turns before the boundary, so its left and
+// right edges meet an incline at different times. Lift each vertex on the
+// actual ramp side of the seam. Both meshes evaluate the same ground plane.
+void gradeRoadJoin(Mesh &mesh,size_t first,grund_t *g,int k,Vec3 center,bool both=false) {
+    grund_t *adjacent=nullptr;
+    if (!g->get_neighbour(adjacent,road_wt,ribi_t::ribi(1<<k))) return;
+    const bool ramp=g->get_weg_hang()!=slope_t::flat;
+    const auto slope=ramp?g:adjacent;
+    if (slope->get_weg_hang()==slope_t::flat) return;
+    const auto axis=roadAxis(k);
+    const auto step=ramp?axis*-1:axis;
+    const auto border=center+axis*.5f;
+    const float level=surface(slope,.5f-step.x*.5f,.5f-step.z*.5f,true);
+    const float dy=surface(slope,.5f+step.x*.5f,.5f+step.z*.5f,true)-level;
+    gradeRoad(mesh,first,border,step,level-center.y,dy);
+    // A single tram mesh can cover two curved halves of the same ramp.
+    if (ramp && both) gradeRoad(mesh,first,border+step,step,0,-dy);
+}
+
+float seatSurface(grund_t *g, waytype_t wt, Vec3 p);
 // Render each connection from the same topology the route finder uses.
 void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
     if (pakSprites && !leg && pakBridgeWay(mesh,g,w)) return;
-    if (!leg && railGeometry(w) && w->is_close_diagonal()) {
+    if (!leg && splitWay(w)) {
         wayMesh(mesh, g, w, 1);
         wayMesh(mesh, g, w, 2);
         return;
     }
     const auto geometry = wayGeometry(g, w, leg);
-    const int bits = geometry.bits;
+    const auto bits = ribi_t::ribi(geometry.bits);
     const auto wt = w->get_desc()->get_waytype();
     const bool road = wt == road_wt, water = wt == water_wt, air = wt == air_wt;
     const bool mono = wt == monorail_wt, maglev = wt == maglev_wt;
@@ -1146,7 +1314,7 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
     const bool truss=spanStyle.kind=="truss" && !spanRule.has("framedTruss");
     auto support=[&](Vec3 p,Vec3 side) {
         if (!elevated || g->ist_karten_boden()) return;
-        deckPier(mesh,g,p,side,half,false,split && !diagonal);
+        deckPier(mesh,g,p,side,half*waterWidthScale(g,w),false,split && !diagonal);
     };
     auto structure=[&](const WaySpan &path, bool post, Vec3 normal) {
         if (elevated)
@@ -1206,14 +1374,15 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
         }
         return;
     }
+    const auto bend=road && !scenic ? roadBend(g,w) : RoadBend{};
     if (!scenic && road) {
-        const auto bend = roadBend(g, w);
         if (bend.express) {
             Vec3 in = geometry.outward((bits & 1) ? 0 : 2) * -1.f;
             Vec3 out = geometry.outward((bits & 2) ? 1 : 3);
             auto midpoint=bend.sample(center,in,out,.5f);
             const auto middleSide=cross(midpoint.forward,{0,1,0});
             support(midpoint.position,middleSide);
+            const auto first=mesh.size();
             curvedRoad(mesh,bend,center,in,out,style,detail,builtEdge,oneWay,
                        [&](const WaySpan &path, int i, int count) {
                            structure(path,i==count/2 || (detail && i==0),middleSide);
@@ -1221,21 +1390,52 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
                                pathDecoration(mesh,path,decor,detail,half,(bits&1)?0:1,geometry,
                                               wo->get_desc()->get_name(),i==count/2);
                        });
+            for (int k=0;k<4;++k) if ((bits&(1<<k)) && bend.turns[k])
+                gradeRoadJoin(mesh,first,g,k,center);
             textureRoad(style.stripe);
             asset(mesh, name, "@way-decoration", center + Vec3{0, placement.decorationLift, 0});
             return;
         }
     }
-    const auto tracks=wayArms(g,w,geometry,center,!scenic && (rail || guided));
+    if (bend.stub) {
+        // OTRP may keep a separate, one-ended road next to another
+        // way on the same tile. Stop before its kerb instead of drawing
+        // an apparent intersection or a parapet across the other way.
+        const int k=bits==1?0:bits==2?1:bits==4?2:3;
+        const auto axis=roadAxis(k);
+        const auto side=cross(axis,{0,1,0});
+        auto sample=[&](float t) {
+            return bend.approach({},axis,2*RoadBend::junctionStart*(1-t)+t);
+        };
+        roadSections(mesh,style,detail,builtEdge,oneWay,true,sample,
+                     [&](const WaySpan &part,int i,int n){structure(part,i==n/2,side);},center);
+        if (builtEdge) {
+            const auto p=sample(0).position+center;
+            WaySpan end{p-side*half,p+side*half,axis,axis};
+            if (elevated) beamFace(mesh,end,0,-deck.depth,0,beam);
+            guardSection(mesh,end,-1,0,guards.at(axis*-1),guards.tint,detail,true);
+        }
+        textureRoad(style.stripe);
+        return;
+    }
+    auto tracks=wayArms(g,w,geometry,center,!scenic && (rail || guided));
     const bool transition=tracks.joins.transition();
     const bool railDeck=yard || (rail && !scenic && builtEdge &&
                                  (transition || (hub && (bits&5) && (bits&10))));
-    if (builtEdge && hub && !railDeck && !guided)
+    const bool curvedEnd=road && ribi_t::is_single(bits) && !bend.junctionEdges &&
+        (bend.turns[0] || bend.turns[1] || bend.turns[2] || bend.turns[3]);
+    if (builtEdge && hub && !curvedEnd && !railDeck && !guided)
         deckHub(mesh,center,bits,half,guards,beam,elevated,detail);
     if (elevated && !railDeck && !guided)
         support(center,cross(geometry.outward((bits&1)?0:(bits&2)?1:(bits&4)?2:3),{0,1,0}));
     const bool junction = (bits & 5) && (bits & 10);
     const bool crossing = road && g->has_two_ways();
+    if (style.terminalEdges && crossing && ribi_t::is_single(bits)) {
+        // An aligned tram terminus has rails instead of zebra markings,
+        // but needs the same full pavement as any other street end.
+        const auto tramEnd=g->get_weg(track_wt,bits);
+        style.terminalEdges=tramEnd && tramEnd->get_ribi_unmasked()==bits && smoothTram(tramEnd);
+    }
     const bool planted =
         road && style.sidewalk && !junction && !crossing && !g->is_halt() && !g->ist_tunnel() &&
         !g->ist_bruecke() && g->get_weg_hang() == slope_t::flat &&
@@ -1246,7 +1446,7 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
         strip(mesh,g,(1-width)*.5f,.5f,(1+width)*.5f,.5f,width,roadSurface,
               color(profile.tone?profile.tone:taxi.color("pavement",0x83837f)),Concrete);
     }
-    if (!scenic && road && (junction || ribi_t::is_single(bits))) {
+    if (!scenic && road && !curvedEnd && (junction || ribi_t::is_single(bits))) {
         // A single central cap avoids coplanar overlapping arms in a T junction.
         auto rect = [&](float x, float z, float width, float depth, float y, unsigned rgb,
                         Surface mat) {
@@ -1256,14 +1456,16 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
         if (junction && !crossing)
             roadJunction(mesh,center,style,bits,street?street->get_ribi():bits,detail,oneWay);
         if (style.sidewalk && junction) {
-            const float width=(1-roadWidth)*.5f, inset=width*.5f;
+            const float extent=std::clamp(rules("profile","road").num("cornerExtent",.5f),
+                                          roadWidth*.5f,.5f);
+            const float width=extent-roadWidth*.5f, inset=.5f-extent+width*.5f;
             for (float x : {inset, 1-inset})
                 for (float z : {inset, 1-inset})
                     rect(x,z,width,width,placement.cornerY,placement.cornerTone,Concrete);
             for (int k = 0; k < 4; k++)
                 if (!(bits & (1 << k))) {
                     auto edge = WayGeometry::edge(k);
-                    rect(inset+(1-width)*edge.x,inset+(1-width)*edge.z,k%2?width:roadWidth,
+                    rect(inset+(1-2*inset)*edge.x,inset+(1-2*inset)*edge.z,k%2?width:roadWidth,
                          k%2?roadWidth:width,placement.cornerY,placement.cornerTone,Concrete);
                 }
         }
@@ -1271,6 +1473,43 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
     for (int k = 0; k < 4; k++)
         if (bits & (1 << k)) {
             const auto &path=tracks.arm[k];
+            if (road && !bend.express && bend.turns[k]) {
+                const auto in=roadAxis(k);
+                // The dead-end cap runs behind the start of the curve. In
+                // a junction leave room for the central square and zebra.
+                if (curvedEnd) {
+                    WaySpan cap{center-in*(roadWidth*.5f),center,path.side,path.side};
+                    roadSpan(mesh,cap,style,false,true,false,detail,false,oneWay,builtEdge);
+                    if (builtEdge) {
+                        cap.a=center-in*half;
+                        structure(cap,false,path.side);
+                        WaySpan wall{cap.a-path.side*half,cap.a+path.side*half,in,in};
+                        if (elevated) beamFace(mesh,wall,0,-deck.depth,0,beam);
+                        guardSection(mesh,wall,-1,0,guards.at(in*-1),guards.tint,detail,true);
+                    }
+                }
+                const auto first=mesh.size();
+                const float start=(bend.junctionEdges&(1<<k)) ? RoadBend::junctionStart : 0.f;
+                if (start>0) {
+                    WaySpan lead{center,center+in*start,path.side,path.side};
+                    roadSpan(mesh,lead,style,hub,crossing,map->get_settings().is_drive_left(),
+                             detail,false,oneWay,builtEdge,bits,k,street?street->get_ribi():bits,true);
+                    if (builtEdge && (!hub || start>half)) {
+                        if (hub) lead.a=center+in*half;
+                        structure(lead,false,path.side);
+                    }
+                }
+                auto sample=[&](float t){return bend.approach({},in,2*start*(1-t)+t);};
+                roadSections(mesh,style,detail,builtEdge,oneWay,true,sample,
+                    [&](const WaySpan &part,int i,int count) {
+                        structure(part,i==count/2,path.side);
+                        if (wo && !decor.kind.empty() && decor.kind!="edge")
+                            pathDecoration(mesh,part,decor,detail,half,k,geometry,wo->get_desc()->get_name(),
+                                           i==count/2);
+                    },center);
+                if (g->get_weg_hang()!=slope_t::flat) gradeRoadJoin(mesh,first,g,k,center);
+                continue;
+            }
             if (!scenic && spanRule.has("framedTruss"))
                 bridgeTrussPanel(mesh,path,spanStyle.piece,beam,detail,half,bridgeName?bridgeName:"");
             if (builtEdge && !railDeck && !guided) {
@@ -1375,9 +1614,20 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
     else if (railDeck)
         railDeckTile(mesh,tracks,bits,name,detail,closeUp,w->get_switch_image_nr(),guards,beam,
                      elevated,truss,support);
-    if (rail)
+    if (rail) {
+        // Build the tram on one plane, then cut it at the same grade
+        // break as the street. A diagonal's geometry centre is offset.
+        const int grade=tracks.joins.gradeEdge;
+        if (grade) for (auto &arm:tracks.arm) arm.b.y=center.y;
+        const size_t first=mesh.size();
         trackTile(mesh, tracks, bits, narrow, sharedRoad, tram, name, detail, closeUp,
                   w->get_switch_image_nr(), profile.tone);
+        if (grade) {
+            const auto p=g->get_pos();
+            const int k=grade-1;
+            gradeRoadJoin(mesh,first,g,k,{p.x+.5f,center.y,p.y+.5f},tracks.joins.turn[(k+2)%4]!=0);
+        }
+    }
     auto streetLamp=[&](const SupportStyle &lamp,Vec3 origin,float angle) {
         if (!asset(mesh,lamp.key,"@streetlight",origin,{1,1,1},angle) || !allowLod) return;
         const float x=lamp.num("lightX"),z=lamp.num("lightZ"),c=std::cos(angle),s=std::sin(angle);
@@ -1423,6 +1673,12 @@ void wayMesh(Mesh &mesh, grund_t *g, weg_t *w, int leg = 0) {
                 asset(mesh,supportKey("@street-furniture",name),"@street-furniture",pos,{1,1,1},angle);
         }
     }
+    // A round end cap fills the missing outer quadrant of a turn.
+    // Straight sections already cover it, and a horizontal instance
+    // on an incline would project out of the sloping canal bed.
+    if (water && rules("way",name).has("waterEndCap") &&
+        (diagonal || g->get_typ()==grund_t::wasser || g->get_weg_hang()!=slope_t::flat ||
+         !(ribi_t::is_single(bits) || ribi_t::is_bend(bits)))) return;
     asset(mesh,name,"@way-decoration",center+Vec3{0,placement.decorationLift,0});
 }
 void cable(Mesh &mesh, Vec3 a, Vec3 b, float width, Vec3 col) {
@@ -1499,6 +1755,22 @@ BuildingModel buildingModel(const building_tile_desc_t *tile) {
     result.whole = placement ? placement->footprint
                                : pakSprites && desc->get_type()!=building_desc_t::generic_stop;
     return result;
+}
+// When the cursor hides a whole lot, its chimney may be on a different
+// tile from the anchor. Test the same footprint for both the lot and smoke.
+bool hiddenBuilding(const grund_t *g,const gebaeude_t *b,bool whole) {
+    const auto tile=b->get_tile();
+    const auto desc=tile->get_desc();
+    if (env_t::hide_buildings && (b->is_building_of_city() ||
+        (env_t::hide_buildings==env_t::ALL_HIDDEN_BUILDING && desc->get_type()<building_desc_t::others)))
+        return true;
+    if (hideCenter==koord::invalid) return false;
+    if (!whole) return hiddenAt(g);
+    const auto size=desc->get_size(tile->get_layout());
+    const auto corner=g->get_pos().get_2d()-tile->get_offset();
+    const koord closest(sint16(std::clamp<int>(hideCenter.x,corner.x,corner.x+size.x-1)),
+                        sint16(std::clamp<int>(hideCenter.y,corner.y,corner.y+size.y-1)));
+    return shortest_distance(closest,hideCenter)<=hideRadius;
 }
 float buildingGround(const grund_t *g, const building_desc_t *desc, bool whole) {
     // A pier can be selected on either the sloped shore or a flat water tile.
@@ -1648,6 +1920,20 @@ void buildingMesh(Mesh &mesh, gebaeude_t *b, grund_t *g, bool pickable = true,
                                       .48f);
         }
     }
+    // Leave the curved end of a roadside platform clear of the
+    // traffic lanes. Keep the other end flush with adjacent stops.
+    if (type==building_desc_t::generic_stop && choice.oriented &&
+        rules("building",desc->get_name()).has("fitRoadStop")) {
+        if (auto road=g->get_weg(road_wt)) {
+            const auto bend=roadBend(g,road);
+            const int bits=road->get_ribi_unmasked();
+            if (bits==5 || bits==10) for (int k=0;k<4;k++) if (bend.turns[k]) {
+                const float trim=(bend.junctionEdges&(1<<k)) ? .15f : .265f;
+                pos=pos-roadAxis(k)*(trim*.5f);
+                (k&1 ? scale.x : scale.z)-=trim;
+            }
+        }
+    }
     // Some pak buildings use layout slots for entirely different designs.
     // A separate mesh is already oriented as drawn in that layout's sprite.
     if (choice.oriented) rotation = 0;
@@ -1665,6 +1951,20 @@ void buildingMesh(Mesh &mesh, gebaeude_t *b, grund_t *g, bool pickable = true,
                 variant != assets.end() && variant->second.package == a.package)
                 model = key;
         }
+    }
+    // Look up snow after choosing the exact orientation and storey. Never
+    // reuse a different package's snow cover for an overridden base model.
+    // See gebaeude_t::calc_image. For four-season tiles, slot 2 is
+    // also used in summer, so it needs a snowline / climate check.
+    const auto seasons=tile->get_seasons();
+    const bool snow=seasons==4 ?
+        b->get_season()==2 && (b->get_pos().z-b->get_yoff()/TILE_HEIGHT_STEP>=map->get_snowline() ||
+                               map->get_climate(b->get_pos().get_2d())==arctic_climate) :
+        b->get_season()==(seasons==5 ? 4 : 1);
+    if (choice.base && snow) {
+        const auto snowy=assets.find("@snow/"+model);
+        if (snowy!=assets.end() && snowy->second.package==choice.base->package)
+            model=snowy->first;
     }
     if (waterStop) {
         // Apply the limit to the actual layout/storey variant, including
@@ -1689,7 +1989,7 @@ void buildingMesh(Mesh &mesh, gebaeude_t *b, grund_t *g, bool pickable = true,
     if (!platform) {
         if (generated) {
             pakBuilding(mesh, tile, b, pos, room, rotation, scale.z);
-        } else if (asset(mesh, model, fallback, pos, scale, rotation)) {
+        } else if (asset(mesh, model, fallback, pos, scale, rotation,0,0,nullptr,b->get_owner_nr())) {
             if (pakSprites && &mesh==&staticMesh) pakCache.namedBuildings.insert(model);
         } else {
             const auto &style=rules("fallback","building");
@@ -1761,7 +2061,30 @@ void objectMesh(Mesh &mesh, obj_t *obj, grund_t *g, bool pickable = true) {
             p.y = surface(g,offset.x/32.f,(32-offset.y)/32.f);
             float yaw = float(h % 360)*.017453293f;
             auto d = tree->get_desc();
-            if (d && pakHasModel(d->get_name())) asset(mesh,d->get_name(),"@tree",p,{1,1,1},yaw);
+            if (d && pakHasModel(d->get_name())) {
+                // Match the image selected by the simulator, including its
+                // climate and age remapping for two- and five-season trees.
+                const auto base=assets.find(d->get_name());
+                auto model=base;
+                float scale=1;
+                if (pakHasModel((std::string("@season/0/")+d->get_name()).c_str())) {
+                    const auto image=tree->get_outline_image();
+                    const int count=std::min(5,int(d->get_seasons()));
+                    for (int s=0;s<count;++s) {
+                        for (int age=4;age>=0;--age) {
+                            if (image==IMG_EMPTY || image!=d->get_image_id(uint8(s),uint16(age))) continue;
+                            auto variant=assets.find("@season/"+std::to_string(s)+"/"+d->get_name());
+                            if (variant!=assets.end() && variant->second.package==base->second.package) {
+                                model=variant;
+                                scale=float(age+1)*.2f;
+                            }
+                            break;
+                        }
+                        if (model!=base) break;
+                    }
+                }
+                asset(mesh,model->first,"@tree",p,{scale,scale,scale},yaw);
+            }
             else pakTree(mesh,tree->get_outline_image(),p,yaw,d?d->get_name():"");
             return;
         }
@@ -1806,7 +2129,15 @@ void objectMesh(Mesh &mesh, obj_t *obj, grund_t *g, bool pickable = true) {
         auto power = static_cast<leitung_t *>(obj);
         int bits = power->get_ribi();
         const SupportStyle pole("@power",power->get_desc()?power->get_desc()->get_name():"");
-        asset(mesh,pole.key,"@power",p,{1,1,1},(bits & 5)?0:1.5707963f);
+        // Both transformers use the power line descriptor. Prefer their own
+        // object names when a pack has provided dedicated substation geometry.
+        const char *station = type==obj_t::pumpe ? "@power:PowerSource" :
+                              type==obj_t::senke ? "@power:PowerDest" : nullptr;
+        const bool dedicated = pakHasModel(station);
+        if (dedicated) asset(mesh,station,"",p);
+        else asset(mesh,pole.key,"@power",p,{1,1,1},(bits & 5)?0:1.5707963f);
+        const float reach = dedicated ? std::clamp(pole.num("terminalReach"),0.f,.5f) : 0;
+        const float drop = dedicated ? pole.num("terminalDrop") : 0;
         const float pitch=pole.num("wirePitch"), wireY=pole.num("wireY");
         const float sag=pole.num("sag"), width=pole.num("wireWidth");
         const auto tint=color(pole.tint("wireColor"));
@@ -1819,7 +2150,8 @@ void objectMesh(Mesh &mesh, obj_t *obj, grund_t *g, bool pickable = true) {
                 Vec3 end = p + Vec3{float(delta.x), endY - p.y, float(delta.y)};
                 for (float side : {-pitch, 0.f, pitch}) {
                     Vec3 offset{float(delta.y) * side, wireY, -float(delta.x) * side};
-                    cable(mesh,p+offset,(p+end)*.5f+offset-Vec3{0,sag,0},width,tint);
+                    const Vec3 terminal{delta.x*reach,-drop,delta.y*reach};
+                    cable(mesh,p+offset+terminal,(p+end)*.5f+offset-Vec3{0,sag,0},width,tint);
                 }
             }
     }
@@ -1853,12 +2185,18 @@ void objectMesh(Mesh &mesh, obj_t *obj, grund_t *g, bool pickable = true) {
                 first++;
             auto direction = geometry.outward(first);
             RailTile wires{};
-            if (current && railGeometry(current) && !split && g->get_weg_hang()==slope_t::flat &&
-                (geometry.bits==5 || geometry.bits==10 || ribi_t::is_bend(current->get_ribi_unmasked()))) {
+            // A four-way OTRP image can carry two independent tram curves.
+            // Follow each leg to the same displaced edge as its rail heads.
+            const auto legBits=ribi_t::ribi(geometry.bits);
+            if (current && railGeometry(current) && (!split || smoothTram(current)) &&
+                (g->get_weg_hang()==slope_t::flat || sharedTramEdge(g,current,1<<first)) &&
+                (geometry.bits==5 || geometry.bits==10 || ribi_t::is_bend(legBits) ||
+                 (ribi_t::is_single(legBits) && smoothTram(current)))) {
                 wires=wayArms(g,current,geometry,p,true);
                 if (wires.joins.transition()) {
                     const auto path=railFittingSpan(wires,geometry.bits,first);
                     p=path.a;
+                    if (wires.joins.gradeEdge) p.y=seatSurface(g,road_wt,p);
                     direction=cross({0,1,0},path.side);
                 }
             }
@@ -1901,6 +2239,7 @@ void objectMesh(Mesh &mesh, obj_t *obj, grund_t *g, bool pickable = true) {
                            float(g->get_pos().y) + e.z};
                     if (wires.joins.transition())
                         b=railFittingSpan(wires,geometry.bits,k).b+Vec3{0,wireHeight,0};
+                    if (wires.joins.gradeEdge) b.y=seatSurface(g,road_wt,b)+wireHeight;
                     if (type=="trolley") {
                         auto offset=cross(geometry.outward(k),{0,1,0})*line.num("trolleyOffset");
                         for (float sign:{-1.f,1.f})
@@ -1986,10 +2325,10 @@ void tunnelSurface(Mesh &mesh, grund_t *g) {
     for (int i = 0; i < 2; i++)
         if (auto w = g->get_weg_nr(i))
             bits |= w->get_ribi_unmasked();
+    Vec3 edgePoints[4];
+    int edge = -1;
     if (g->ist_karten_boden()) {
-        Vec3 edgePoints[4];
         corners(g, edgePoints);
-        int edge = 0;
         float low = 1e9f;
         for (int k = 0; k < 4; k++) {
             float h = edgePoints[k].y + edgePoints[(k + 1) % 4].y;
@@ -2024,12 +2363,12 @@ void tunnelSurface(Mesh &mesh, grund_t *g) {
         }
     }
     tunnelLining(mesh, floor, closed & ~bits, ceiling, c);
-    if (g->ist_karten_boden()) {
-        // Leave an aperture in the slope instead of drawing terrain across it.
-        bool ns = (bits & 5) != 0;
-        auto terrainStrip = [&](float lo, float hi) {
+    if (edge >= 0) {
+        const auto begin = mesh.size();
+        const bool ns = (edge & 1) == 0;
+        auto terrainStrip = [&](float lo, float hi, float from, float to) {
             Vec3 v[4];
-            const float u[4][2] = {{lo, 0}, {lo, 1}, {hi, 1}, {hi, 0}};
+            const float u[4][2] = {{lo, from}, {lo, to}, {hi, to}, {hi, from}};
             for (int i = 0; i < 4; i++) {
                 float dx = ns ? u[i][0] : u[i][1], dz = ns ? u[i][1] : u[i][0];
                 v[i] = {x + dx, surface(g, dx, dz), z + dz};
@@ -2039,8 +2378,15 @@ void tunnelSurface(Mesh &mesh, grund_t *g) {
             else
                 quad(mesh, v[3], v[2], v[1], v[0], color(0x91ac76));
         };
-        if (lining.piece!=1) terrainStrip(0, .18f);
-        if (lining.piece!=2) terrainStrip(.82f, 1);
+        portalTerrain(edgePoints[0].y, edgePoints[2].y, floor[0].y, lining.piece, ceiling, terrainStrip);
+        if (pakSprites) {
+            // The tunnel image contains the mouth, so use the same ground
+            // texture as adjoining slopes. Never texture the bore lining.
+            const auto id = g->get_hoehe() >= map->get_snowline() ?
+                ground_desc_t::get_snow_tile(0) :
+                ground_desc_t::get_climate_tile(map->get_climate(g->get_pos().get_2d()), 0);
+            mapPakTile(mesh, begin, g, id, false);
+        }
     }
 }
 void region(int &x0, int &z0, int &x1, int &z1) {
@@ -2251,9 +2597,9 @@ void buildBlock(SceneryBlock &block, int x0, int z0, int x1, int z1, bool horizo
                                                   : nullptr;
                         const bool hideTree = tree && (env_t::hide_trees || hiddenAt(g));
                         const auto tile = building ? building->get_tile() : nullptr;
-                        bool nearCursor = tile && hiddenAt(g);
-                        if (tile && tile->get_desc()->get_area() > 1 &&
-                            buildingModel(tile).whole) {
+                        const bool whole = tile && tile->get_desc()->get_area() > 1 &&
+                                           buildingModel(tile).whole;
+                        if (whole) {
                             // One owner even for sparse or cross-block lots. Previews
                             // bypass this step and can be opened from any occupied tile.
                             if (building->get_first_tile() != building)
@@ -2261,21 +2607,8 @@ void buildBlock(SceneryBlock &block, int x0, int z0, int x1, int z1, bool horizo
                             const auto size = tile->get_desc()->get_size(tile->get_layout());
                             block.buildingReach = std::max(block.buildingReach,
                                                            std::max(size.x, size.y) - 1);
-                            if (hideCenter != koord::invalid && !nearCursor) {
-                                const auto corner = g->get_pos().get_2d() - tile->get_offset();
-                                const koord closest(
-                                    std::clamp<int>(hideCenter.x, corner.x, corner.x + size.x - 1),
-                                    std::clamp<int>(hideCenter.y, corner.y, corner.y + size.y - 1));
-                                nearCursor = shortest_distance(closest, hideCenter) <= hideRadius;
-                            }
                         }
-                        const bool hideBuilding =
-                            tile && (nearCursor ||
-                             (env_t::hide_buildings &&
-                              (building->is_building_of_city() ||
-                               (env_t::hide_buildings == env_t::ALL_HIDDEN_BUILDING &&
-                                building->get_tile()->get_desc()->get_type() <
-                                    building_desc_t::others))));
+                        const bool hideBuilding = tile && hiddenBuilding(g,building,whole);
                         if (hideTree || hideBuilding) {
                             if (hideTree)
                                 ++block.treesHidden;
@@ -2464,6 +2797,48 @@ bool railVehicleType(waytype_t type) {
     return type == track_wt || type == tram_wt || type == narrowgauge_wt ||
            type == monorail_wt || type == maglev_wt;
 }
+RoadPose railCourse(grund_t *g,waytype_t wt,ribi_t::ribi dir,ribi_t::ribi exit,Vec3 pos,
+                    float length,bool *streetGrade=nullptr) {
+    const auto p=g->get_pos();
+    const auto heading=travelDirection(dir);
+    const bool bend=heading.x!=0 && heading.z!=0;
+    const Vec3 center{float(p.x)+.5f,pos.y,float(p.y)+.5f};
+    if (auto way=g->get_weg(wt==tram_wt ? track_wt : wt, exit)) {
+        RailJoins joins{};
+        int turn=0;
+        const int bits=way->get_ribi_unmasked();
+        if ((g->get_weg_hang()==slope_t::flat || smoothTram(way)) &&
+            (bend || bits==5 || bits==10 || (ribi_t::is_single(ribi_t::ribi(bits)) && smoothTram(way)))) {
+            // On a straight only the nearest half of the tile can
+            // curve. A corner needs both inbound and outbound routes.
+            const int edges=bend ?
+                exit | ribi_t::backward(ribi_t::ribi(dir & ~exit)) :
+                (dot(pos-center,heading)<0 ? ribi_t::backward(exit) : exit);
+            for (int k=0;k<4;++k) {
+                auto edge=ribi_t::ribi(1<<k);
+                grund_t *neighbor=nullptr;
+                if (!(edges&edge) || !g->get_neighbour(neighbor,way->get_waytype(),edge)) continue;
+                const auto opposite=ribi_t::backward(edge);
+                auto other=neighbor->get_weg(way->get_waytype(),opposite);
+                if (!other) continue;
+                railJoin(joins,g,way,k,neighbor,other);
+                if (!bend) {
+                    turn=joins.turn[k];
+                    break;
+                }
+            }
+        }
+        if (bend || turn) {
+            if (streetGrade) *streetGrade=joins.gradeEdge!=0;
+            return bend ?
+                railBendPose(pos,center,heading,travelDirection(exit),
+                             way->is_close_diagonal() || way->calc_diagonal(),
+                             way->get_desc()->get_name(),length,joins) :
+                railStraightPose(pos,center,heading,turn,length);
+        }
+    }
+    return {pos,heading};
+}
 Vec3 nativeVehiclePosition(vehicle_base_t *v, grund_t *g, Vec3 *forward, bool continuous = false) {
     auto p = v->get_pos();
     const auto wt = v->get_waytype();
@@ -2489,6 +2864,7 @@ Vec3 nativeVehiclePosition(vehicle_base_t *v, grund_t *g, Vec3 *forward, bool co
     if (aircraft || road || rail || continuous)
         pos = roadProgress(pos, heading, v->get_steps(), VEHICLE_STEPS_PER_TILE,
                            vehicle_base_t::get_diagonal_vehicle_steps_per_tile());
+    bool streetGrade=false;
     if (road) {
         const auto overtaker = v->get_overtaker();
         const auto pose =
@@ -2509,56 +2885,38 @@ Vec3 nativeVehiclePosition(vehicle_base_t *v, grund_t *g, Vec3 *forward, bool co
         }
         heading = pose.forward;
     } else if (rail) {
-        const auto exit=v->get_90direction();
-        const bool bend=heading.x!=0 && heading.z!=0;
-        const Vec3 center{float(p.x)+.5f,pos.y,float(p.y)+.5f};
-        if (auto way=g->get_weg(wt==tram_wt ? track_wt : wt, exit)) {
-            RailJoins joins{};
-            int turn=0;
-            const int bits=way->get_ribi_unmasked();
-            if (g->get_weg_hang()==slope_t::flat && (bend || bits==5 || bits==10)) {
-                // On a straight only the nearest half of the tile can
-                // curve. A corner needs both inbound and outbound routes.
-                const int edges=bend ?
-                    exit | ribi_t::backward(ribi_t::ribi(v->get_direction() & ~exit)) :
-                    (dot(pos-center,heading)<0 ? ribi_t::backward(exit) : exit);
-                for (int k=0;k<4;++k) {
-                    auto edge=ribi_t::ribi(1<<k);
-                    grund_t *neighbor=nullptr;
-                    if (!(edges&edge) || !g->get_neighbour(neighbor,way->get_waytype(),edge) ||
-                        neighbor->get_weg_hang()!=slope_t::flat) continue;
-                    const auto opposite=ribi_t::backward(edge);
-                    auto other=neighbor->get_weg(way->get_waytype(),opposite);
-                    if (!other) continue;
-                    turn=railTransitionTurn(g,way,k,neighbor,other);
-                    if (!bend) break;
-                    joins.turn[k]=turn;
-                    const auto leg=railLeg(other,opposite);
-                    joins.neighbor[k]=railRoutes(wayGeometry(neighbor,other,leg).bits,
-                                                other->get_switch_image_nr(),other->get_desc()->get_name());
-                }
-            }
-            if (bend || turn) {
-                const auto *train=dynamic_cast<const vehicle_t *>(v);
-                const float length=train ? float(train->get_desc()->get_length())/CARUNITS_PER_TILE : 0;
-                const auto pose=bend ?
-                    railBendPose(pos,center,heading,travelDirection(exit),
-                                 way->is_close_diagonal() || way->calc_diagonal(),
-                                 way->get_desc()->get_name(),length,joins) :
-                    railStraightPose(pos,center,heading,turn,length);
-                pos=pose.position;
-                heading=pose.forward;
-            }
-        }
+        const auto *train=dynamic_cast<const vehicle_t *>(v);
+        const float length=train ? float(train->get_desc()->get_length())/CARUNITS_PER_TILE : 0;
+        const auto pose=railCourse(g,wt,v->get_direction(),v->get_90direction(),pos,length,&streetGrade);
+        pos=pose.position;
+        heading=pose.forward;
     }
-    if (forward)
-        *forward = heading;
     bool pavement = false;
     if (auto person = dynamic_cast<pedestrian_t *>(v)) {
         const auto dir = person->get_direction();
-        // The original pedestrian sprite embeds part of its pavement offset.
-        // Retain longitudinal progress and side choice on our narrower roads.
-        if (ribi_t::is_single(dir) && g->hat_weg(road_wt)) {
+        const auto exit=person->get_90direction();
+        const auto way=g->get_weg(road_wt,exit);
+        const auto offset=way && ribi_t::is_single(exit) && smoothRoad(g,way)
+                          ? rules("way",way->get_desc()->get_name()).num("walkOffset",0.f) : 0.f;
+        if (offset>0 && offset<.5f) {
+            const auto out=travelDirection(exit);
+            const auto from=person->get_render_incoming();
+            auto in=travelDirection(from);
+            if (!ribi_t::is_single(from)) {
+                // A new pedestrian or a loaded game has no remembered
+                // approach. A diagonal direction identifies it exactly.
+                const auto entry=ribi_t::ribi(roadLeg(way,exit)&~exit);
+                in=ribi_t::is_bend(dir) && (dir&exit) ? travelDirection(dir)-out :
+                   ribi_t::is_single(entry) ? travelDirection(entry)*-1 : out;
+            }
+            const Vec3 center{float(p.x)+.5f,pos.y,float(p.y)+.5f};
+            const auto pose=walkPose(center,in,out,person->get_render_progress(),
+                person->is_on_left() ? -offset : offset,
+                ribi_t::is_single(dir) && dot(in,out)<.5f,roadBend(g,way));
+            pos=pose.position;
+            heading=pose.forward;
+            pavement=true;
+        } else if (ribi_t::is_single(dir) && g->hat_weg(road_wt)) {
             const float side = person->is_on_left() ? .265f : -.265f;
             if (dir & 5)
                 pos.x = float(p.x) + .5f + ((dir & 4) ? side : -side);
@@ -2567,11 +2925,12 @@ Vec3 nativeVehiclePosition(vehicle_base_t *v, grund_t *g, Vec3 *forward, bool co
             pavement = true;
         }
     }
-    pos.y = surface(g, std::clamp(pos.x - float(p.x), 0.f, 1.f),
-                    std::clamp(pos.z - float(p.y), 0.f, 1.f), true) +
-            (pavement ? .035f
-             : road   ? roadSurface
-                      : .02f);
+    if (forward) *forward=heading;
+    if (road || pavement || streetGrade)
+        pos.y=seatSurface(g,road_wt,pos)+(pavement ? .035f : streetGrade ? .02f : roadSurface);
+    else
+        pos.y=surface(g,std::clamp(pos.x-float(p.x),0.f,1.f),
+                       std::clamp(pos.z-float(p.y),0.f,1.f),true)+.02f;
     if (auto vehicle = dynamic_cast<vehicle_t *>(v)) {
         const auto type = vehicle->get_desc()->get_waytype();
         if (type == monorail_wt)
@@ -2597,7 +2956,6 @@ float modelLength(const vehicle_desc_t *d) {
     const bool rail = railVehicleType(d->get_waytype());
     return std::max(.1f, float(d->get_length()) / CARUNITS_PER_TILE * (rail ? 1.f : .93f));
 }
-float seatSurface(grund_t *g, waytype_t wt, Vec3 p);
 float vehicleGrade(const grund_t *g, Vec3 dir) {
     if (g->get_weg_hang() == slope_t::flat) return 0;
     return surface(g, .5f + dir.x * .5f, .5f + dir.z * .5f, true) -
@@ -2652,22 +3010,37 @@ struct RailFrame {
     struct Car {
         const vehicle_base_t *key;
         Vec3 position, heading;
+        std::optional<float> rise{};
     };
     std::vector<Car> cars;
     uint32 id = 0;
     bool reversed = false;
 } railFrame;
+#include "rail_consist.inc"
 // Rendering, picking, headlights, overlays and the debugger use the same
 // pose. Keep articulated sections together and leave the simulation untouched.
 Vec3 vehiclePosition(vehicle_base_t *v, grund_t *g, Vec3 *forward = nullptr,
-                     std::optional<float> *coupledGrade = nullptr) {
-    if (followedId && railFrame.id && railVehicleType(v->get_waytype())) {
-        auto vehicle = dynamic_cast<vehicle_t *>(v);
-        auto cnv = vehicle ? vehicle->get_convoi() : nullptr;
-        if (cnv && cnv != reinterpret_cast<convoi_t *>(1) && cnv->self.get_id() == railFrame.id &&
-            cnv->is_reversed() == railFrame.reversed) {
-            for (const auto &car : railFrame.cars) if (car.key == v) {
-                if (forward) *forward = car.heading;
+                     std::optional<float> *coupledGrade = nullptr,RailFrames *cache=nullptr) {
+    if (railVehicleType(v->get_waytype())) {
+        auto vehicle=dynamic_cast<vehicle_t *>(v);
+        auto cnv=vehicle ? vehicle->get_convoi() : nullptr;
+        if (cnv && cnv!=reinterpret_cast<convoi_t *>(1)) {
+            RailFrame scratch;
+            const RailFrame *frame=nullptr;
+            if (followedId && railFrame.id && cnv->self.get_id()==railFrame.id &&
+                cnv->is_reversed()==railFrame.reversed) {
+                frame=&railFrame;
+            } else if (pakHasModel(vehicle->get_desc()->get_name()) &&
+                       rules("vehicle",vehicle->get_desc()->get_name()).num("railFront",-1.f)>=0) {
+                if (cache) {
+                    const auto entry=cache->try_emplace(cnv);
+                    if (entry.second) coupledFrame(cnv,entry.first->second);
+                    frame=&entry.first->second;
+                } else if (coupledFrame(cnv,scratch)) frame=&scratch;
+            }
+            if (frame) for (const auto &car:frame->cars) if (car.key==v) {
+                if (forward) *forward=car.heading;
+                if (coupledGrade) *coupledGrade=car.rise;
                 return car.position;
             }
         }
@@ -2784,21 +3157,48 @@ void vehicleModel(Mesh &mesh, const vehicle_desc_t *d, Vec3 position, float angl
     const float length = (wt == air_wt || wt == water_wt) ? 0.f : modelLength(d);
     std::string key = d->get_name();
     if (pakSprites && &mesh==&dynamicMesh) pakCache.namedVehicles.insert(key);
+    if (auto load = vehicleLoad(d,v)) {
+        const auto base = assets.find(key);
+        auto variant = assets.find(std::string("@loaded/") + load->get_name() + "/" + key);
+        if (base!=assets.end()) {
+            if (variant==assets.end() || variant->second.package!=base->second.package)
+                variant = assets.find("@loaded/" + key);
+            if (variant!=assets.end() && variant->second.package==base->second.package)
+                key = variant->first;
+        }
+    }
     if (flying) {
         auto base = assets.find(key), airborne = assets.find("@airborne/" + key);
         if (base != assets.end() && airborne != assets.end() &&
             airborne->second.package == base->second.package)
             key = airborne->first;
     }
-    if (!asset(mesh, key, vehicleCategory(d), position, {1, 1, 1}, angle, length, ends, flying ? nullptr : v)) {
+    const auto first=movingModels.size();
+    if (!asset(mesh, key, vehicleCategory(d), position, {1, 1, 1}, angle, length, ends,
+               flying ? nullptr : v, v ? v->get_owner_nr() : map->get_active_player_nr())) {
         const auto &style=rules("fallback","vehicle");
         PartFrame frame;
         frame.origin=position;
         frame.depth=std::max(style.num("minLength"),length);
         drawParts(mesh,style.get("partsShape"),style,frame);
+    } else if (wt==air_wt && v && &mesh==&dynamicMesh && movingModels.size()>first) {
+        auto model=assets.find(key);
+        if (model==assets.end() || !model->second.geometry->hasRotors ||
+            model->second.geometry->hasDoors) return;
+        const auto c=v->get_convoi();
+        if (!c || c==reinterpret_cast<const convoi_t *>(1)) return;
+        const auto plane=dynamic_cast<const air_vehicle_t *>(v);
+        const bool running=flying || (plane && !plane->is_on_ground()) || c->get_akt_speed()>0;
+        // Use the same fractional field as a door. Its integer lamp flags
+        // stay intact, and the two mechanisms cannot share an aircraft.
+        auto &pose=movingModels[first].pose;
+        pose.hidden-=.5f*rotorMotion[v].sample(now(),running,map->is_paused());
     }
 }
+#include "plume.inc"
 size_t movingMesh() {
+    plumes.clear();
+    RailFrames visibleTrains;
     movingModels.clear();
     movingVertices = 0;
     dynamicMesh.clear();
@@ -2841,6 +3241,10 @@ size_t movingMesh() {
                     paintGround(plan, g, city);
                 for (unsigned k = 0; k < g->get_top(); k++) {
                     auto o = g->obj_bei(uint8(k));
+                    if (o && o->get_typ()==obj_t::sync_wolke) {
+                        emitPlume(static_cast<const wolke_t *>(o),g);
+                        continue;
+                    }
                     if (!o || o->get_typ() < 64 || o->get_typ() > obj_t::air_vehicle)
                         continue;
                     auto v = dynamic_cast<vehicle_base_t *>(o);
@@ -2850,7 +3254,7 @@ size_t movingMesh() {
                     // physical position, including road lanes and turn tangents.
                     Vec3 heading;
                     std::optional<float> coupledGrade;
-                    Vec3 pos = vehiclePosition(v, g, &heading, &coupledGrade);
+                    Vec3 pos = vehiclePosition(v, g, &heading, &coupledGrade,&visibleTrains);
                     const auto begin = dynamicMesh.size();
                     const auto firstModel = movingModels.size();
                     const auto tilt = [&](Vec3 pivot, Vec3 forward, float slope) {
@@ -2900,7 +3304,11 @@ size_t movingMesh() {
                         ((vehicle && vehicle->get_convoi() &&
                           vehicle->is_leading()) ||
                          dynamic_cast<private_car_t *>(v))) {
-                        const float nose = vehicle ? .5f * modelLength(vehicle->get_desc()) : .09f;
+                        float nose = vehicle ? .5f * modelLength(vehicle->get_desc()) : .09f;
+                        if (vehicle && coupledGrade && railVehicleType(v->get_waytype())) {
+                            const float front=rules("vehicle",vehicle->get_desc()->get_name()).num("railFront",nose);
+                            nose=modelReversal(vehicle)>0 ? 2*nose-front : front;
+                        }
                         const float lampHeight = v->get_waytype() == road_wt ? .034f : .072f;
                         const Vec3 grade = normalize(dir + Vec3{0, rise, 0});
                         headlights.push_back({pos + grade * nose + Vec3{0, lampHeight, 0},
@@ -2924,6 +3332,10 @@ size_t movingMesh() {
                 tileBorder(g, color(0xffd476), .98f, .024f);
             }
         }
+    }
+    for (auto it=rotorMotion.begin();it!=rotorMotion.end();) {
+        if (!it->second.visible) it=rotorMotion.erase(it);
+        else {it->second.visible=false; ++it;}
     }
     for (auto it = passengerDoors.begin(); it != passengerDoors.end();) {
         if (!it->second.visible) it = passengerDoors.erase(it);
@@ -3026,7 +3438,10 @@ void updateCab(convoihandle_t c, grund_t *g, Vec3 shown, Vec3 heading, float dt)
         above = d->get_freight_type()->get_index() == 0 ? .067f : .078f;
     } else {
         cabKind = CabKind::Rail;
-        ahead = .435f * modelLength(d);
+        const float length=modelLength(d);
+        const float front=pakHasModel(d->get_name()) ?
+                          rules("vehicle",name).num("railFront",.5f*length) : .5f*length;
+        ahead=(modelReversal(v)>0 ? length-front : front)-.065f*length;
         lateral = -.012f;
         above = .103f;
     }
@@ -3090,7 +3505,7 @@ void updateFollow(float dt) {
     }
     Vec3 heading;
     const uint32 aircraftId = v->get_waytype() == air_wt ? c.get_id() : 0;
-    const Vec3 raw = nativeVehiclePosition(v, g, &heading);
+    Vec3 raw = nativeVehiclePosition(v, g, &heading);
     const uint32 roadId = v->get_waytype() == road_wt ? c.get_id() : 0;
     const bool changed = followedId != selected.get_id();
     const uint32 railId = railVehicleType(v->get_waytype()) ? c.get_id() : 0;
@@ -3102,13 +3517,18 @@ void updateFollow(float dt) {
     railFrame.id = railId;
     if (railId) {
         railFrame.reversed = c->is_reversed();
-        railFrame.cars.push_back({v, raw, heading});
-        for (int i = 1; i < c->get_vehicle_count(); ++i) {
-            auto car = c->get_vehikel(i);
-            if (auto ground = map->lookup(car->get_pos())) {
-                Vec3 dir;
-                const Vec3 pos = nativeVehiclePosition(car, ground, &dir);
-                railFrame.cars.push_back({car, pos, dir});
+        if (coupledFrame(v->get_convoi(),railFrame)) {
+            raw=railFrame.cars.front().position;
+            heading=railFrame.cars.front().heading;
+        } else {
+            railFrame.cars.push_back({v, raw, heading});
+            for (uint16 i = 1; i < c->get_vehicle_count(); ++i) {
+                auto car = c->get_vehikel(i);
+                if (auto ground = map->lookup(car->get_pos())) {
+                    Vec3 dir;
+                    const Vec3 pos = nativeVehiclePosition(car, ground, &dir);
+                    railFrame.cars.push_back({car, pos, dir});
+                }
             }
         }
     }
@@ -3177,7 +3597,8 @@ void galleryBuildingPreview(Mesh &mesh, const building_desc_t *d, int layout, bo
     } else if (d->get_type()==building_desc_t::generic_stop) {
         rotation = layout&1 ? (d->get_extra()==road_wt ? -1.5707963f : 1.5707963f) : 0;
     }
-    asset(mesh,choice.key,"",{0,0,0},scale,choice.oriented ? 0.f : rotation);
+    asset(mesh,choice.key,"",{0,0,0},scale,choice.oriented ? 0.f : rotation,
+          0,0,nullptr,map->get_active_player_nr());
 }
 #include "pak_gallery.inc"
 void rotateCamera(float dx, float dy) {
@@ -3739,6 +4160,7 @@ void shutdown() {
     }
     assets.clear();
     passengerDoors.clear();
+    rotorMotion.clear();
     context = nullptr;
     window = nullptr;
     map = nullptr;
@@ -3769,6 +4191,7 @@ WorldChange::WorldChange() {
     inspectingPak = false;
     minimapPan = {};
     passengerDoors.clear();
+    rotorMotion.clear();
     map = nullptr;
     ready = false;
     looking = dragLook = false;
@@ -4028,6 +4451,7 @@ std::string camera_state() {
          << ",\"mesh_cpu_seconds\":" << counters.meshCPU
          << ",\"scenery_cpu_seconds\":" << counters.sceneryCPU
          << ",\"static_instances\":" << instanceCount << ",\"meadow_tiles\":" << meadowTiles
+         << ",\"smoke_instances\":" << plumes.size()
          << ",\"moving_instances\":" << movingModels.size()
          << ",\"moving_instance_vertices\":" << movingVertices
          << ",\"streamed_vertices\":" << dynamicMesh.size()
@@ -4323,6 +4747,7 @@ void present(const unsigned short *pixels, int width, int height, int pitch) {
             bindMesh(vbo, sceneProgram);
             glDrawArrays(GL_TRIANGLES, 0, GLsizei(worldCount));
         }
+        drawPlumes(viewProjection);
         if (cabSource && showInterior)
             cabRenderer.draw(float(w) / h);
         finishLighting(r, u, f);

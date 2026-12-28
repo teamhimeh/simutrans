@@ -8,8 +8,23 @@ struct RailJoins {
     // At a straight-to-diagonal seam both tiles store the transverse
     // edge of the corner, plus one. A straight can turn at either end.
     int turn[4] = {};
-    bool transition() const { return turn[0] || turn[1] || turn[2] || turn[3]; }
+    float inset[4] = {};
+    int gradeEdge = 0; // Shared tram approach to a ramp, edge plus one.
+    bool transition() const {
+        return turn[0] || turn[1] || turn[2] || turn[3] ||
+               inset[0]>0 || inset[1]>0 || inset[2]>0 || inset[3]>0;
+    }
+    bool trimmed(int k) const { return inset[k]>0 || inset[(k+1)%4]>0; }
+    RoadBend hairpin(int k) const {
+        RoadBend bend{true};
+        for (int edge:{k,(k+1)%4}) {
+            bend.inset[edge]=inset[edge];
+            if (diagonal(edge,k,false)) bend.diagonalEdges|=1<<edge;
+        }
+        return bend;
+    }
     bool diagonal(int edge,int corner,bool native) const {
+        if (turn[edge]) return false; // The far end of a terminal has no through route.
         if (!neighbor[edge]) return native;
         return (neighbor[edge] & (1<<((corner+2)%4)))!=0;
     }
@@ -107,33 +122,15 @@ inline float railArm(std::string_view name) {
     return std::clamp(rules("way",name).num("bendArm",.2357f),.05f,.45f);
 }
 
-struct RailBend {
-    Vec3 a,b,c,d;
-    RoadPose sample(float t) const {
-        // Evaluate in local coordinates. Return exact endpoints at seams.
-        const float u=1-t;
-        const Vec3 first=(c-a)*u+(d-c)*t, last=(d-c)*u+(b-d)*t;
-        return { t==1 ? b : a + ((c-a)*(3*u*u*t)+(d-a)*(3*u*t*t)+(b-a)*(t*t*t)),
-                 normalize(first*u+last*t) };
-    }
-};
+using RailBend = PathBend;
 
 inline Vec3 railAxis(int edge) {
     const Vec3 axis[]={{0,0,-1},{1,0,0},{0,0,1},{-1,0,0}};
     return axis[edge];
 }
 
-// A curve confined to the diagonal tile would have to overshoot 45°
-// to reach its far endpoint with a 45° tangent. Instead, start at the
-// adjacent straight's centre. Both tiles evaluate the same cubic relative
-// to their shared edge, including the exact same cross-section there.
-struct RailTransition {
-    Vec3 seam;
-    RailBend path;
-    // Half a straight tile followed by one diagonal chord.
-    static constexpr float split=.5f/(.5f+.70710678f);
-    RailTransition(Vec3 seam,Vec3 in,Vec3 turn) :
-        seam(seam), path{in*-.5f,(in+turn)*.5f,in*-.10f,(in+turn)*.20f} {}
+struct RailTransition : DiagonalCurve {
+    using DiagonalCurve::DiagonalCurve;
 
     template<class Func>
     void sections(bool straight,bool reverse,int count,Func visit) const {
@@ -155,7 +152,17 @@ struct RailTransition {
 // Fittings and overhead wires are placed from the centre of the way out
 // to each connected edge. On the corner the two arms share one midpoint.
 inline WaySpan railFittingSpan(const RailTile &tile,int bits,int edge,float start=0,float end=1) {
-    const bool straight=bits==5 || bits==10;
+    const bool straight=bits==5 || bits==10 || bits==(1<<edge);
+    const int corner=(bits&(1<<((edge+1)%4))) ? edge : (edge+3)%4;
+    if (!straight && tile.joins.trimmed(corner)) {
+        const int other=corner==edge ? (edge+1)%4 : corner;
+        const auto bend=tile.joins.hairpin(corner);
+        const auto in=railAxis(other)*-1,out=railAxis(edge);
+        const auto center=tile.arm[edge].b-out*.5f;
+        const auto a=bend.sample(center,in,out,.5f+.5f*start);
+        const auto b=bend.sample(center,in,out,.5f+.5f*end);
+        return {a.position,b.position,cross(a.forward,{0,1,0}),cross(b.forward,{0,1,0})};
+    }
     int entry=edge;
     if (!straight && !tile.joins.turn[entry])
         entry=tile.joins.turn[(edge+1)%4] ? (edge+1)%4 : (edge+3)%4;
@@ -228,6 +235,19 @@ inline void railCornerSections(const RailTile &tile,int k,float arm,int count,Fu
         curve.sections(false,edge==j,count,visit);
         return;
     }
+    if (tile.joins.trimmed(k)) {
+        const auto bend=tile.joins.hairpin(k);
+        const auto in=railAxis(k)*-1,out=railAxis(j);
+        const auto center=tile.arm[k].b+in*.5f;
+        auto previous=bend.sample(center,in,out,0);
+        for (int n=0;n<count;n++) {
+            const auto next=bend.sample(center,in,out,float(n+1)/float(count));
+            visit(WaySpan{previous.position,next.position,cross(previous.forward,{0,1,0}),
+                          cross(next.forward,{0,1,0})},n);
+            previous=next;
+        }
+        return;
+    }
     const auto bend=railCorner(tile,k,arm);
     Vec3 previous=bend.a,side=railCornerSide(tile,k,k)*-1;
     for(int n=0;n<count;n++) {
@@ -239,23 +259,28 @@ inline void railCornerSections(const RailTile &tile,int k,float arm,int count,Fu
     }
 }
 
-inline RoadPose railCarPose(const RailBend &bend,float t,float length,float distance) {
-    const RoadPose axis=bend.sample(t);
+template<class Sample>
+inline RoadPose railCarAlong(Sample sample,float t,float length,float distance) {
+    const RoadPose axis=sample(t);
     if (length<=0) return axis;
     // A rigid car rides on two bogies. Fit the body to their chord, easing
     // back to the exact common pose where a neighbouring tile takes over.
     const float half=std::min(length*.34f,.24f);
     const float dt=half/distance;
     const auto onTrack=[&](float u) {
-        if (u<0) return bend.a+normalize(bend.c-bend.a)*(u*distance);
-        if (u>1) return bend.b+normalize(bend.b-bend.d)*((u-1)*distance);
-        return bend.sample(u).position;
+        const float at=std::clamp(u,0.f,1.f);
+        const auto p=sample(at);
+        return p.position+p.forward*((u-at)*distance);
     };
     const Vec3 rear=onTrack(t-dt),front=onTrack(t+dt);
     float blend=std::min(1.f,std::min(t,1-t)/dt);
     blend=blend*blend*(3-2*blend);
     return {axis.position+((rear-axis.position)+(front-axis.position))*(.5f*blend),
             normalize(axis.forward*(1-blend)+normalize(front-rear)*blend)};
+}
+
+inline RoadPose railCarPose(const RailBend &bend,float t,float length,float distance) {
+    return railCarAlong([&](float u){return bend.sample(u);},t,length,distance);
 }
 
 inline RoadPose railTransitionPose(const RailTransition &curve,float t,float length,bool reverse) {
@@ -283,9 +308,19 @@ inline RoadPose railBendPose(Vec3 position, Vec3 center, Vec3 heading, Vec3 exit
     auto index=[](Vec3 v) {return v.z<0 ? 0 : v.x>0 ? 1 : v.z>0 ? 2 : 3;};
     const int i=index(entry*-1), j=index(exit), k=(i+1)%4==j?i:j;
     const bool start45=joins.diagonal(i,k,diagonal),end45=joins.diagonal(j,k,diagonal);
-    if (start45 && end45) return {position,normalize(heading)};
     const Vec3 a=center-entry*.5f, b=center+exit*.5f;
     const float t=std::clamp(dot(position-a,b-a)*2,0.f,1.f);
+    if (joins.trimmed(k)) {
+        const auto bend=joins.hairpin(k);
+        auto sample=[&](float u){return bend.sample({},entry,exit,u);};
+        // A fillet advances at constant speed. Estimate its length over
+        // a short chord in local coordinates for the two bogies.
+        const auto chord=sample(.55f).position-sample(.45f).position;
+        auto pose=railCarAlong(sample,t,length,10*std::sqrt(dot(chord,chord)));
+        pose.position=pose.position+center;
+        return pose;
+    }
+    if (start45 && end45) return {position,normalize(heading)};
     if (joins.turn[i] || joins.turn[j]) {
         const bool reverse=joins.turn[j]!=0;
         const RailTransition curve=reverse ? RailTransition(b,exit*-1,entry*-1) :
@@ -507,6 +542,13 @@ inline void trackTile(Mesh &m,const RailTile &tile,int bits,bool narrow,bool str
     const int routes=railRoutes(bits,switchImage,name);
     if (!routes) {
         for (int k=0;k<4;k++) if (bits&(1<<k)) {
+            if (const int turn=tile.joins.turn[k]) {
+                const RailTransition curve(tile.arm[k].b,railAxis(k),railAxis(turn-1));
+                curve.sections(true,false,closeUp?8:detail?6:3,[&](const WaySpan &part,int) {
+                    railSection(m,part,s,detail,closeUp);
+                });
+                continue;
+            }
             railSection(m,tile.arm[k],s,detail,closeUp);
             if (detail && s.bufferStop) {
                 const auto &p=tile.arm[k];
@@ -533,7 +575,7 @@ inline void trackTile(Mesh &m,const RailTile &tile,int bits,bool narrow,bool str
         const bool native=dot(a.side,b.side)<-.999f;
         const bool start45=i<4 && tile.joins.diagonal(k,k,native);
         const bool end45=i<4 && tile.joins.diagonal(j,k,native);
-        if (start45 && end45 && !junction) {
+        if (start45 && end45 && !junction && !tile.joins.trimmed(k)) {
             railSection(m,{span.a,span.b,railCornerSide(tile,k,k)*-1,railCornerSide(tile,k,j)},
                         s,detail,closeUp);
             continue;
@@ -559,7 +601,8 @@ inline void trackTile(Mesh &m,const RailTile &tile,int bits,bool narrow,bool str
             continue;
         }
         const float arm=railArm(name);
-        const int count=closeUp?12:detail?8:3;
+        // Use the same sections as the road around a tight tram turn.
+        const int count=tile.joins.trimmed(k) ? (detail?16:8) : closeUp?12:detail?8:3;
         railCornerSections(tile,k,arm,count,[&](const WaySpan &part,int n) {
             auto shared=[&](int end) {
                 const int prev=(end+3)%4,adjacent=(1<<end)|(1<<prev);

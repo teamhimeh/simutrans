@@ -53,6 +53,7 @@ wolke_t::wolke_t(koord3d pos, sint8 b_x_off, sint8 b_y_off, sint16 b_h_off, uint
 	cloud_nr = all_clouds.index_of(desc);
 	base_y_off = b_h_off;
 	set_xoff( b_x_off );
+	render_source.xoff = b_x_off;
 	set_yoff( b_y_off );
 	insta_zeit = 0;
 	lifetime = lt;
@@ -159,6 +160,11 @@ void wolke_t::rotate90()
 {
 	// most basic: rotate coordinate
 	obj_t::rotate90();
+	if(  render_source.vehicle  ) {
+		render_source.direction = ribi_t::rotate90(render_source.direction);
+		render_source.exit = ribi_t::rotate90(render_source.exit);
+		render_source.xoff = get_xoff();
+	}
 
 	if( lifetime != DEFAULT_EXHAUSTSMOKE_TIME ) {
 		// since factory smoke may come from the wrong tile, remove it on rotation

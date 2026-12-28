@@ -42,6 +42,7 @@ enum Surface {
 // Only the instanced shader needs the slide parameters. Keep the five
 // packed attributes and reconstruct the original local UVs from position.
 constexpr int slidingSurface = 32;
+constexpr int rotorSurface = 64;
 static_assert(PakSprite == 31 && PakSprite < slidingSurface);
 inline Vec3 material(Surface kind) {
     switch (kind) {
@@ -116,7 +117,10 @@ inline void append(Mesh &out, const Mesh &model, Vec3 pos, Vec3 scale, float ang
         Vec3 p{v.p.x * scale.x, v.p.y * scale.y, v.p.z * scale.z};
         Vec3 n{v.n.x / scale.x, v.n.y / scale.y, v.n.z / scale.z};
         Vec3 mat = v.mat, tex = v.tex;
-        if (mat.z >= slidingSurface) { // Static previews always show closed doors.
+        if (mat.z >= rotorSurface) {
+            mat.z=std::floor(mat.z)-rotorSurface;
+            tex=v.p;
+        } else if (mat.z >= slidingSurface) { // Static previews always show closed doors.
             mat.z -= slidingSurface;
             tex = v.p;
         }
@@ -243,7 +247,9 @@ inline Mesh loadObj(const std::filesystem::path &path, bool *hasDoors = nullptr,
     if (hasDoors) *hasDoors = false;
     float travel = 0, stop = 0, left = 0, right = 0, sill = 0, lintel = 0;
     float interior = 0;
-    bool entry = false;
+    bool entry = false, rotor=false;
+    Vec3 rotorCoords;
+    float azimuth=0;
     Mesh mesh;
     auto index = [](std::string_view s, size_t count) {
         int value;
@@ -268,7 +274,24 @@ inline Mesh loadObj(const std::filesystem::path &path, bool *hasDoors = nullptr,
             ss >> group;
             travel = 0;
             entry = group == "s3d-entry";
-            if (group == "s3d-slide") {
+            rotor = group == "s3d-rotor";
+            if (rotor) {
+                // Axis line in local model space. Store the two transverse
+                // coordinates, plus the Y component of the unit axis, in
+                // texCoord. The unused fraction of the material index holds
+                // the azimuth in turns. Preserve the finish and vertex layout.
+                Vec3 center,axis;
+                if (!(ss>>center.x>>center.y>>center.z>>axis.x>>axis.y>>axis.z) ||
+                    !(dot(center,center)<1e6f && dot(axis,axis)>1e-8f && dot(axis,axis)<1e6f))
+                    throw std::runtime_error("Invalid rotor axis");
+                axis=normalize(axis);
+                constexpr float tau=6.283185307f;
+                const float yaw=std::atan2(axis.x,axis.z);
+                azimuth=std::round(yaw*(65536.f/tau))*(1.f/65536.f);
+                azimuth-=std::floor(azimuth);
+                const Vec3 across{std::cos(yaw),0,-std::sin(yaw)};
+                rotorCoords={dot(center,across),dot(center,cross(axis,across)),axis.y};
+            } else if (group == "s3d-slide") {
                 if (!(ss >> travel >> stop) || !(std::abs(travel) > 0 && std::abs(travel) <= 1 &&
                                                   std::abs(stop) <= 2))
                     throw std::runtime_error("Invalid door travel");
@@ -346,7 +369,10 @@ inline Mesh loadObj(const std::filesystem::path &path, bool *hasDoors = nullptr,
                 for (auto v : {a, b, c}) {
                     const auto p = positions[v.p];
                     Vec3 mat = current.surface, tex = p;
-                    if (travel != 0) {
+                    if (rotor) {
+                        mat.z+=rotorSurface+azimuth;
+                        tex=rotorCoords;
+                    } else if (travel != 0) {
                         mat.z += slidingSurface;
                         tex = {travel, stop, 0};
                     } else if (entry) {

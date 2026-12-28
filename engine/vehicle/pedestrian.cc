@@ -192,6 +192,7 @@ void pedestrian_t::calc_disp_lane()
 void pedestrian_t::rotate90()
 {
 	road_user_t::rotate90();
+	render_incoming = ribi_t::rotate90(render_incoming);
 	calc_disp_lane();
 }
 
@@ -298,6 +299,7 @@ void pedestrian_t::hop(grund_t *gr)
 	if (!ribi_t::is_single(current_direction)) {
 		current_direction = ribi_type(from, get_pos());
 	}
+	render_incoming = current_direction;
 	// ribi opposite to current direction
 	ribi_t::ribi reverse_direction = ribi_t::reverse_single( current_direction );
 	// all possible directions

@@ -59,7 +59,8 @@ bool spriteBridge(const grund_t *g) {
     return b && b->get_desc() && !form(bridges,b->get_desc()->get_name()).authored;
 }
 // Shared elevated structures use the road footprint for a tram in a street.
-// Real crossings at grade, canals, runways and station halls retain a full base.
+// Real crossings at grade, runways and station halls retain a full base.
+// Canals keep it too unless the pak supplies a waterway deck.
 bool ribbonDeck(const grund_t *g) {
     if (!raisedWay(g)) return false;
     // The image supplies the entire outline, even for canals or power lines.
@@ -90,6 +91,14 @@ bool ribbonDeck(const grund_t *g) {
         kind=="passage" || kind=="parking" || kind=="garden" || kind=="plaza") return false;
     if (g->has_two_ways() && !g->has_two_same_waytype_ways() && !g->hat_weg(road_wt))
         return false;
+    // Opt in only for authored channels. Keep the full floor under a
+    // projected water sprite or a station, and never narrow another pak.
+    // wayMesh already uses waterHalf for the deck, guards and piers.
+    if (wt==water_wt) {
+        const auto name=w->get_desc()->get_name();
+        return (!pakSprites || form(wayForms,name).authored) &&
+               rules("way",name).has("waterDeck");
+    }
     return wt==road_wt || wt==track_wt || wt==tram_wt || wt==narrowgauge_wt ||
            wt==monorail_wt || wt==maglev_wt;
 }

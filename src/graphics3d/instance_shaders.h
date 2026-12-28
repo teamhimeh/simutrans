@@ -39,8 +39,23 @@ void vertexData(vec3 reference,out vec3 p,out vec3 n,out vec3 c,out vec3 mat,out
         vec4 origin=poses[i+3],tint=poses[i+4];
         mat3 r=mat3(x.xyz,y.xyz,z.xyz);
         vec3 scale=vec3(x.w,y.w,z.w);
-        vec3 local=position;
-        if(mat.z>=32.) {
+        vec3 local=position, localNormal=normal;
+        if(mat.z>=64.) {
+            // Rotate both geometry and normals before the aircraft's bank,
+            // pitch and yaw. The shadow and radiance passes share this code.
+            float yaw=fract(mat.z)*6.2831853;
+            float h=sqrt(max(0.,1.-texCoord.z*texCoord.z));
+            vec3 axis=vec3(sin(yaw)*h,texCoord.z,cos(yaw)*h);
+            vec3 across=vec3(cos(yaw),0,-sin(yaw));
+            vec3 pivot=across*texCoord.x+cross(axis,across)*texCoord.y;
+            float a=fract(-origin.w)*12.5663706;
+            float s=sin(a), c1=cos(a)-1.;
+            vec3 d=position-pivot;
+            local+=c1*(d-axis*dot(axis,d))+s*cross(axis,d);
+            localNormal+=c1*(normal-axis*dot(axis,normal))+s*cross(axis,normal);
+            mat.z=floor(mat.z)-64.;
+            uvw=position;
+        } else if(mat.z>=32.) {
             mat.z-=32.;
             uvw=position;
             int side=position.x<0. ? 8 : 16;
@@ -56,7 +71,7 @@ void vertexData(vec3 reference,out vec3 p,out vec3 n,out vec3 c,out vec3 mat,out
         }
         // Subtract the eye before adding any millimetre-scale details.
         p=(origin.xyz-reference)+r*(local*scale);
-        n=normalize(r*(normal/scale));
+        n=normalize(r*(localNormal/scale));
         c=vertexColor;
         vec4 body=poses[i+5],stripe=poses[i+6];
         if(body.w>=0. || stripe.w>=0.) {
@@ -74,7 +89,10 @@ void vertexData(vec3 reference,out vec3 p,out vec3 n,out vec3 c,out vec3 mat,out
             c=(head ? bulb : tail ? vec3(255,32,17) : vec3(54,60,62))/255.;
             mat=head||tail ? vec3(.85,0.,13.) : vec3(.12,.25,7.);
         }
-        c=mix(c,tint.xyz,tint.w);
+        if(tint.w<0.) {
+            mat=vec3(1.,-tint.w,-1.);
+            uvw=position;
+        } else c=mix(c,tint.xyz,tint.w);
         if(origin.w>.5) mat.x=-1.-mat.x;
     } else {
         p=position-reference;

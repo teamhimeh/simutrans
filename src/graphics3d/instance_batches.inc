@@ -89,7 +89,7 @@ struct InstanceRenderer {
             }
         }
     }
-    void flush(GLuint program) {
+    void flush(GLuint program,const InstanceList *ordered=nullptr) {
         const GLint mode = glGetUniformLocation(program, "drawKind");
         const GLint data = glGetUniformLocation(program, "poses[0]");
         // Reuse scratch storage across first-time uploads within this pass.
@@ -150,6 +150,21 @@ struct InstanceRenderer {
             batch.visible.clear();
         };
         glUniform1i(mode, 1);
+        if (ordered) {
+            // A transparent pass follows the opaque flush. Batch only
+            // consecutive instances to preserve the back-to-front order.
+            InstanceModel *pending=nullptr;
+            for (const auto &it:*ordered) {
+                if (pending && pending!=it.model) draw(*pending);
+                pending=it.model;
+                pending->visible.push_back(it.pose);
+                mainPass.vertices+=size_t(pending->local.count);
+            }
+            if (pending) draw(*pending);
+            glUniform1i(mode,0);
+            glBindVertexArray(vao);
+            return;
+        }
         for (auto &entry : shapes)
             draw(entry.second);
         // The meadow shaders fetch vertices solely from gl_VertexID. No

@@ -5,6 +5,7 @@ namespace s3d {
 // One vehicle clearance occupies the same world space with single or double
 // heights. Native tile z, corner deltas and flight levels all count steps.
 constexpr float crossingHeight = .45f;
+constexpr float tunnelClearance = crossingHeight - .01f;
 constexpr float stepHeight(int clearance, int pakFactor) {
     return (clearance ? clearance : pakFactor) == 2 ? crossingHeight * .5f : crossingHeight;
 }
@@ -29,7 +30,7 @@ inline bool sharedTunnelEdge(const Vec3 (&floor)[4], int edge, const Vec3 (&othe
 // Follow the way slope, including the flat track through a sloping portal.
 // Shared floor corners must also be shared by the walls and ceiling.
 inline void tunnelLining(Mesh &mesh, const Vec3 (&floor)[4], int walls, bool ceiling, Vec3 tint) {
-    const Vec3 clearance{0, crossingHeight - .01f, 0};
+    const Vec3 clearance{0, tunnelClearance, 0};
     quad(mesh, floor[0], floor[3], floor[2], floor[1], color(0x899087));
     for (int i = 0; i < 4; ++i) {
         if (walls & (1 << i)) {
@@ -40,6 +41,26 @@ inline void tunnelLining(Mesh &mesh, const Vec3 (&floor)[4], int walls, bool cei
     if (ceiling)
         quad(mesh, floor[0] + clearance, floor[1] + clearance, floor[2] + clearance,
              floor[3] + clearance, tint);
+}
+
+// Leave the bore open below the roof and join the surrounding slope above
+// it. Paired portals omit an inner bank. Cutaway views have no roof.
+template<class Strip>
+inline void portalTerrain(float a, float b, float floor, int piece, bool ceiling, Strip strip) {
+    float from = 0, to = 1;
+    const float roof = floor + tunnelClearance;
+    if (ceiling && std::min(a,b) < roof && roof < std::max(a,b)) {
+        const float cut = (roof-a)/(b-a);
+        if (a < b) {
+            strip(0, 1, cut, 1);
+            to = cut;
+        } else {
+            strip(0, 1, 0, cut);
+            from = cut;
+        }
+    }
+    if (piece != 1) strip(0, .18f, from, to);
+    if (piece != 2) strip(.82f, 1, from, to);
 }
 
 // Tile corners are clockwise NW, NE, SE, SW. The neighbouring edge runs in

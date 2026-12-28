@@ -137,14 +137,22 @@ bool pakBuilding(Mesh &mesh, const building_tile_desc_t *tile, const gebaeude_t 
     return placePak(mesh,it->second,pos,stop ? heading : 0,scale);
 }
 
+// Loaded sprites and geometry must represent the same shipment. A carrier
+// can also contain a vehicle which isn't part of the regular freight list.
+const goods_desc_t *vehicleLoad(const vehicle_desc_t *d, const vehicle_t *v) {
+    if (!v) return nullptr;
+    if (!v->get_cargo().empty()) return v->get_cargo().front().get_desc();
+    const auto *c = v->get_convoi();
+    return c && c != reinterpret_cast<const convoi_t *>(1) && c->is_shipping_vehicle_loaded(v)
+        ? d->get_freight_type() : nullptr;
+}
+
 bool pakVehicle(Mesh &mesh, const vehicle_desc_t *d, const vehicle_t *v,
                 Vec3 pos, float angle, float length, bool reversed) {
     const auto *convoy = v ? v->get_convoi() : nullptr;
     if (convoy == reinterpret_cast<const convoi_t *>(1)) convoy = nullptr;
     bool powerless = convoy && !convoy->get_use_electric();
-    const goods_desc_t *load = nullptr;
-    if (v && !v->get_cargo().empty()) load = v->get_cargo().front().get_desc();
-    else if (convoy && convoy->is_shipping_vehicle_loaded(v)) load = d->get_freight_type();
+    const auto *load = vehicleLoad(d,v);
     const int player = v ? v->get_owner_nr() : map->get_active_player_nr();
     auto [it, fresh] = pakCache.vehicles.try_emplace(
         PakCache::VehicleKey{d,load,display_get_player_ramps(player),reversed,powerless});

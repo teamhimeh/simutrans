@@ -16,6 +16,7 @@
 
 
 class karte_t;
+class vehicle_desc_t;
 
 
 #define DEFAULT_EXHAUSTSMOKE_TIME (2497)
@@ -39,6 +40,26 @@ private:
 
 public:
 	static bool register_desc(const skin_desc_t *desc);
+
+    // Presentation only. The descriptor outlives the puff; never retain the vehicle.
+    struct render_source_t {
+        const vehicle_desc_t *vehicle=nullptr;
+        sint8 xoff=0;
+        uint8 direction=0,exit=0,steps=0;
+        bool reverse=false;
+    };
+private:
+    render_source_t render_source;
+public:
+    void set_render_exhaust(const vehicle_desc_t *desc,uint8 dir,uint8 exit,uint8 steps,bool reverse) {
+        render_source={desc,get_xoff(),dir,exit,steps,reverse};
+    }
+    const render_source_t &get_render_source() const { return render_source; }
+    const char *get_render_cloud() const {
+        return cloud_nr<all_clouds.get_count() ? all_clouds[cloud_nr]->get_name() : nullptr;
+    }
+    float get_render_age() const { return lifetime ? float(insta_zeit)/lifetime : 1.f; }
+    float get_render_lift() const { return float(insta_zeit)*uplift*OBJECT_OFFSET_STEPS/65536.f; }
 
 	void * operator new(size_t s);
 	void operator delete(void *p);

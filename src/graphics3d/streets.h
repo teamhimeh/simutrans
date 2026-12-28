@@ -64,6 +64,7 @@ struct RoadStyle {
     int dashCount=0;
     int plantPeriod=5, plantCount=2;
     float plantScale=.53f;
+    bool terminalEdges=false;
 };
 
 // A default street adapts to local sidewalks and speed. A supplied design
@@ -109,6 +110,7 @@ inline RoadStyle readRoadStyle(const DisplayRule &r, int speed, bool sidewalks) 
     style.plantPeriod=std::clamp(r.integer("plantPeriod",base.integer("plantPeriod",5)),1,1024);
     style.plantCount=std::clamp(r.integer("plantCount",base.integer("plantCount",2)),0,style.plantPeriod);
     style.plantScale=std::clamp(r.num("plantScale",base.num("plantScale",.53f)),.01f,3.f);
+    style.terminalEdges=base.has("terminalEdges");
     return style;
 }
 inline RoadStyle roadStyle(std::string_view name, int speed, bool sidewalks) {
@@ -143,6 +145,58 @@ struct WaySpan {
         band(m, center - width * .5f, center + width * .5f, h, h, tone, kind, start, end);
     }
 };
+
+// A curved strip can meet a grade break diagonally. Split at the same
+// world-space line for the asphalt, paint, pavement, deck and railings.
+// Lifting only the corners would stretch the road over its markings.
+inline void gradeRoad(Mesh &mesh,size_t first,Vec3 border,Vec3 axis,float offset,float rise) {
+    const Mesh flat(mesh.begin()+Mesh::difference_type(first),mesh.end());
+    mesh.resize(first);
+    auto depth=[&](const Vertex &v){return dot(v.p-border,axis);};
+    auto emit=[&](Vertex v,bool slope) {
+        v.p.y+=offset;
+        if (slope) {
+            v.p.y+=rise*depth(v);
+            v.n=normalize(v.n-axis*(v.n.y*rise));
+        }
+        mesh.push_back(v);
+    };
+    for (size_t i=0;i<flat.size();i+=3) {
+        const auto v=flat.data()+i;
+        const float d[]={depth(v[0]),depth(v[1]),depth(v[2])};
+        const bool pos=d[0]>0 || d[1]>0 || d[2]>0;
+        const bool neg=d[0]<0 || d[1]<0 || d[2]<0;
+        if (!pos || !neg) {
+            for (int j=0;j<3;j++) emit(v[j],pos);
+            continue;
+        }
+        for (bool slope:{false,true}) {
+            Vertex part[4];
+            int count=0;
+            for (int j=0;j<3;++j) {
+                const int k=(j+1)%3;
+                if (slope ? d[j]>=0 : d[j]<=0) part[count++]=v[j];
+                if (d[j]*d[k]>=0) continue;
+                // Always interpolate from the lower half of the axis so
+                // adjacent triangles with opposite windings agree exactly.
+                const int a=d[j]<0 ? j:k, b=d[j]<0 ? k:j;
+                const float t=d[a]/(d[a]-d[b]);
+                auto cut=v[a];
+                cut.p=cut.p+(v[b].p-cut.p)*t;
+                cut.p=cut.p-axis*depth(cut);
+                cut.tex=cut.tex+(v[b].tex-cut.tex)*t;
+                cut.c=cut.c+(v[b].c-cut.c)*t;
+                cut.n=normalize(cut.n+(v[b].n-cut.n)*t);
+                part[count++]=cut;
+            }
+            for (int j=2;j<count;++j) {
+                emit(part[0],slope);
+                emit(part[j-1],slope);
+                emit(part[j],slope);
+            }
+        }
+    }
+}
 
 // A cross section consists of independent coloured edges in transverse
 // offset/height coordinates. Sweep each edge along the exact route sampled
@@ -468,8 +522,10 @@ inline void edgePosts(Mesh &mesh,const WaySpan &path,std::string_view section,bo
 
 inline void roadSpan(Mesh &mesh, const WaySpan &path, const RoadStyle &style, bool junction,
                      bool crossing, bool driveLeft, bool detail, bool planted, bool oneWay = false,
-                     bool builtEdge = false, int bits = 0, int k = 0, int exits = 0) {
-    const float start = junction ? roadWidth : 0.f;
+                     bool builtEdge = false, int bits = 0, int k = 0, int exits = 0,
+                     bool shortArm = false) {
+    const float extent = shortArm ? RoadBend::junctionStart : .5f;
+    const float start = junction ? .5f*roadWidth/extent : 0.f;
     const auto paint=style.junction;
     const bool zebra=junction && (paint==JunctionPaint::Zebra ||
                      (paint==JunctionPaint::Auto && style.sidewalk));
@@ -481,16 +537,26 @@ inline void roadSpan(Mesh &mesh, const WaySpan &path, const RoadStyle &style, bo
     const auto design = style.design;
     if (!crossing) sweepSection(mesh,path,style.joint,junction?"junction":"strips");
     const auto edge=style.sidewalk?style.sidewalkShape:style.shoulderShape;
-    sweepSection(mesh,path,edge,"strips",start);
+    // An isolated end has the same square pavement cap as a junction,
+    // but no opposing arm to complete the kerb. Extend just its edges to
+    // the far side of the cap, preserving all crossings and through paths.
+    const bool terminal=style.terminalEdges && junction && bits && !(bits&(bits-1));
+    const float edgeStart=terminal ? -.5f*roadWidth/extent : start;
+    sweepSection(mesh,path,edge,"strips",edgeStart);
     if (style.sidewalk) {
-        if (!sweepSection(mesh,path,style.verge,"walk",start))
-            sweepSection(mesh,path,edge,"walk",start);
-        sweepSection(mesh,path,edge,planted?"green":"outer",start);
+        if (!sweepSection(mesh,path,style.verge,"walk",edgeStart))
+            sweepSection(mesh,path,edge,"walk",edgeStart);
+        sweepSection(mesh,path,edge,planted?"green":"outer",edgeStart);
         if (!junction && !crossing) {
             sweepSection(mesh,path,style.verge);
             edgePosts(mesh,path,style.verge);
         }
-        if (detail) sweepSection(mesh,path,edge,junction?"junction":"near");
+        if (detail) {
+            // The junction section is authored on a half-tile arm. Keep
+            // grates and joints outside the square when the arm is shorter.
+            const float trim=shortArm && junction ? (start-roadWidth)/(1-roadWidth) : 0.f;
+            sweepSection(mesh,path,edge,junction?"junction":"near",trim);
+        }
     } else if (!junction && !crossing) {
         sweepSection(mesh,path,style.apron);
         if (detail) sweepSection(mesh,path,style.apron,"near");
@@ -502,15 +568,17 @@ inline void roadSpan(Mesh &mesh, const WaySpan &path, const RoadStyle &style, bo
     if (style.stripe && !crossing)
         for (float sign:{-1.f,1.f})
             path.flat(mesh,sign*.174f,.005f,.026f,style.shoulder,Paint,
-                      zebra?.84f:junction?.508f:0.f);
+                      zebra?(shortArm?.96f:.84f):junction?(shortArm?.73f:.508f):0.f);
     if (!style.stripe || crossing)
         return;
     if (zebra) {
         for (int i = -4; i <= 4; i++)
-            path.flat(mesh, i * .040f, .021f, .0264f, 0xd9d6ca, Paint, .54f, .73f);
+            path.flat(mesh, float(i) * .040f, .021f, .0264f, 0xd9d6ca, Paint,
+                      shortArm?.63f:.54f, shortArm?.84f:.73f);
         if (!oneWay || !(exits&(1<<k)))
             path.flat(mesh, oneWay ? 0.f : (driveLeft ? 1.f : -1.f)*.095f,
-                      oneWay ? .34f : .155f,.0264f,0xdfdccc,Paint,.795f,.818f);
+                      oneWay ? .34f : .155f,.0264f,0xdfdccc,Paint,
+                      shortArm?.902f:.795f,shortArm?.935f:.818f);
     } else if (junction && (paint==JunctionPaint::NorthSouth || paint==JunctionPaint::EastWest)) {
         const int priority=paint==JunctionPaint::NorthSouth ? 5 : 10;
         if (!(priority&(1<<k)) && (bits&priority))
@@ -535,21 +603,49 @@ inline void roadSpan(Mesh &mesh, const WaySpan &path, const RoadStyle &style, bo
     }
 }
 
+// Add the horizontal origin only after applying the full lateral offset.
+// At the limit of a large map adjacent inner vertices can still coincide.
+// Drop the zero-area triangle, keeping the other half of its quad intact.
+inline void placeRoadSurface(Mesh &m,size_t first,Vec3 origin) {
+    size_t out=first;
+    for (size_t i=first;i<m.size();i+=3) {
+        for (size_t j=i;j<i+3;j++) {
+            m[j].p=m[j].p+origin;
+            m[j].tex=m[j].tex+origin;
+        }
+        const auto area=cross(m[i+1].p-m[i].p,m[i+2].p-m[i].p);
+        if (dot(area,area)==0) continue;
+        if (out!=i) for (size_t j=0;j<3;j++) m[out+j]=m[i+j];
+        out+=3;
+    }
+    m.resize(out);
+}
+
 // Tessellate the same cubic used to place traffic. The shoulder, striping
 // and rail share cross sections, including on a run of diagonal tiles.
-template<class Structure>
-inline void curvedRoad(Mesh &m, RoadBend bend, Vec3 center, Vec3 in, Vec3 out, RoadStyle style,
-                       bool detail, bool builtEdge, bool oneWay, Structure structure) {
-    RoadPose prev = bend.sample(center, in, out, 0);
-    const int count = detail ? 16 : 8;
-    for (int i = 0; i < count; ++i) {
-        auto next = bend.sample(center, in, out, float(i + 1) / count);
+template<class Sample,class Structure>
+inline void roadSections(Mesh &m,RoadStyle style,bool detail,bool builtEdge,bool oneWay,
+                         bool half,Sample sample,Structure structure,Vec3 origin={}) {
+    // Keep the existing surface heights and longitudinal texture coordinates.
+    const float height=origin.y;
+    origin.y=0;
+    const bool local=origin.x!=0 || origin.z!=0;
+    RoadPose prev=sample(0);
+    prev.position.y+=height;
+    const int count=(detail ? 16 : 8)/(half ? 2 : 1);
+    const float phase=(half ? .5f : 1.f)/float(count);
+    for (int i=0;i<count;++i) {
+        auto next=sample(float(i+1)/float(count));
+        next.position.y+=height;
         WaySpan path{prev.position, next.position, cross(prev.forward, {0, 1, 0}),
                      cross(next.forward, {0, 1, 0})};
+        const size_t first=m.size();
         const bool custom=sweepSection(m,path,style.shape);
         if (!custom) path.flat(m, 0, roadWidth, roadSurface, style.tone, style.pavement);
-        structure(path,i,count);
-        roadLine(m,path,style,oneWay,float(i)/count,float(i+1)/count);
+        if (local) placeRoadSurface(m,first,origin);
+        structure(WaySpan{path.a+origin,path.b+origin,path.side,path.endSide},i,count);
+        const size_t edges=m.size();
+        roadLine(m,path,style,oneWay,float(i)*phase,float(i+1)*phase);
         if (!custom) {
             if (style.stripe) for (float side:{-1.f,1.f})
                 path.flat(m,side*.174f,.005f,.026f,style.shoulder,Paint);
@@ -567,8 +663,16 @@ inline void curvedRoad(Mesh &m, RoadBend bend, Vec3 center, Vec3 in, Vec3 out, R
                 }
             }
         }
+        if (local) placeRoadSurface(m,edges,origin);
         prev = next;
     }
+}
+
+template<class Structure>
+inline void curvedRoad(Mesh &m, RoadBend bend, Vec3 center, Vec3 in, Vec3 out, RoadStyle style,
+                       bool detail, bool builtEdge, bool oneWay, Structure structure) {
+    auto sample=[&](float t){return bend.localSample(in,out,t);};
+    roadSections(m,style,detail,builtEdge,oneWay,false,sample,structure,center);
 }
 
 template<class Structure>
