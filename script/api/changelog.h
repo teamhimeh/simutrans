@@ -10,6 +10,7 @@
  * @section api-trunk Current trunk
  *
  * - Added @ref gui::open_dialog_tool to open dialog tools
+ * - Added @ref gui::get_screen_coord to get the screen position of a map tile for gui::click
  * - Added @ref world::create_player to create player companies (scenario only)
  * - Added @ref world::save_game to save the game under a script-chosen, validated name
  * - Added @ref command_x::grid_lower, @ref command_x::grid_raise

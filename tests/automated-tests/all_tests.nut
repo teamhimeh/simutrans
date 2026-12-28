@@ -130,6 +130,7 @@ all_tests <- [
 	test_good_is_interchangeable,
 	test_good_speed_bonus,
 	test_gui_accessibility_windows_and_components,
+	test_gui_get_screen_coord,
 	test_groundobj_build_invalid_param,
 	test_groundobj_build_invalid_pos,
 	test_groundobj_build_random,
