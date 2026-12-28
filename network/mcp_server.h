@@ -34,6 +34,13 @@ public:
 	 */
 	static void step(karte_t *welt);
 
+	/**
+	 * Called from karte_t::step() (after the convoys stepped): runs the queued tool
+	 * calls that must not run outside the world step (see mcp_tools::runs_in_world_step())
+	 * and queues their responses.
+	 */
+	static void step_world_tasks(karte_t *welt);
+
 	/** Close all connections and the listen socket. */
 	static void shutdown();
 
@@ -60,9 +67,18 @@ private:
 		std::string       id_json;
 	};
 
+	/// A tool call waiting for the next karte_t::step() (see step_world_tasks()).
+	struct mcp_world_task_t {
+		mcp_connection_t *conn;
+		std::string       id_json;
+		std::string       name;
+		std::string       args_json;
+	};
+
 	static SOCKET listen_sock;
 	static std::vector<mcp_connection_t *> connections;
 	static std::vector<mcp_pending_t *>    pending_scripts;
+	static std::vector<mcp_world_task_t *> world_tasks;
 	static karte_t *world; ///< current world, set each step()
 
 	static void accept_new();
