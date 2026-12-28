@@ -10,7 +10,7 @@ Simutrans OTRP に PR を出す人・レビューする人のための、短い�
 - 送り先は `OTRP-KUTAv6` です。出す前にこのブランチの最新を取り込み、ルートの `Makefile` と `config.default` でビルドが通ることを確かめてください（設定と手順の例は `.github/build*.sh`）。
 - 1 つの PR の目的は 1 つにします。テスト以外で追加した行が 250 行を超える PR は、原則として分割します（分け方は [Feature Flag の利用について](https://github.com/teamhimeh/simutrans/wiki/%E9%96%8B%E7%99%BA%E8%80%85%E5%90%91%E3%81%91:-Feature-Flag%E3%81%AE%E5%88%A9%E7%94%A8%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6)）。
 - 関係のない整形、使っていない変数、コメントアウトしたコードは残さないでください。
-- コードの書き方は [coding_styles.txt](documentation/coding_styles.txt) に従い、C++11 の範囲で書いてください。
+- コードの書き方は [coding_styles.txt](../documentation/coding_styles.txt) に従い、C++11 の範囲で書いてください。
 - 本文には「何が変わるか」「確かめた手順と結果」を書きます。セーブデータやネットワークゲームの互換性に影響するなら、それも書いてください。画面が変わるなら、画像があると確かめやすくなります。
 - セーブデータの版を上げる必要がある PR には、GitHub の `save data change` ラベルを付けてください（付けられないときは、本文にそう書いてください）。
 
@@ -40,7 +40,7 @@ Simutrans OTRP に PR を出す人・レビューする人のための、短い�
 - 直した動作には、できるだけ自動テストを足してください。`tests/automated-tests/tests/` の `.nut` に書き、`tests/automated-tests/all_tests.nut` の `include` と `all_tests` の一覧に登録します。関数名は `test_` と英小文字・`_` だけにします（数字があると CI が拾えません）。
 - 不具合の直しでは、足したテストが直す前のコードで失敗することも確かめると確実です（必須ではありません）。
 - 今までの動作が変わらないことを確かめるテストの追加も歓迎します。
-- テストは関数名を指定して 1 件ずつ実行できます（[tests/README.txt](tests/README.txt)）。登録した全件は PR の CI が実行します。
+- テストは関数名を指定して 1 件ずつ実行できます（[tests/README.txt](../tests/README.txt)）。登録した全件は PR の CI が実行します。
 
 ## レビューを受けたら
 
