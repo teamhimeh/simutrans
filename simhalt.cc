@@ -1254,7 +1254,10 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 			// check for other special building (townhall, monument, tourist attraction)
 			for (int i=0; i<24; i++) {
 				grund_t *gr = welt->lookup_kartenboden( next_building[i] + k);
-				if(gr==NULL  ||  gr->get_typ()!=grund_t::fundament) {
+				if(gr==NULL) {
+					continue;
+				}
+				if(gr->get_typ()!=grund_t::fundament) {
 					// no building here
 					if (gr->get_depot()!=NULL) {
 						// we find depot, we set depot name
@@ -1267,9 +1270,7 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 						}
 						buf.clear();
 					}
-					else {
-						continue;
-					}
+					continue;
 				}
 				// since closes coordinates are tested first, we do not need to not sort this
 				const char *building_name = NULL;
