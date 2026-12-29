@@ -252,12 +252,13 @@ void groundobj_t::rdwr(loadsave_t *file)
 			desc =  desc_table.get( translator::compatibility_name( bname ) );
 		}
 		if(  desc==NULL  ) {
-			groundobjtype = simrand(groundobj_typen.get_count());
+			welt->add_missing_paks( bname, karte_t::MISSING_GROUNDOBJ );
+			// out of range: get_desc() returns NULL and objlist_t removes this object
+			groundobjtype = 0xFFFF;
 		}
 		else {
 			groundobjtype = desc->get_index();
 		}
-		// if not there, desc will be zero
 	}
 }
 
