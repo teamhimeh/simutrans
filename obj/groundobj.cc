@@ -252,6 +252,7 @@ void groundobj_t::rdwr(loadsave_t *file)
 			desc =  desc_table.get( translator::compatibility_name( bname ) );
 		}
 		if(  desc==NULL  ) {
+			dbg->warning( "groundobj_t::rdwr()", "groundobj %s not found, removed", bname );
 			welt->add_missing_paks( bname, karte_t::MISSING_GROUNDOBJ );
 			// out of range: get_desc() returns NULL and objlist_t removes this object
 			groundobjtype = 0xFFFF;
