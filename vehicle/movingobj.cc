@@ -97,7 +97,7 @@ const groundobj_desc_t *movingobj_t::random_movingobj_for_climate(climate cl)
 		FOR(vector_tpl<groundobj_desc_t const*>, const i, movingobj_typen) {
 			if (i->is_allowed_climate(cl)) {
 				weight += i->get_distribution_weight();
-				if(weight>=w) {
+				if(weight>w) {
 					return i;
 				}
 			}
