@@ -212,7 +212,6 @@ function test_transit_by_foot_between_two_vehicle_legs()
 	local pl = player_x(0)
 	local pax = good_desc_x.passenger
 	foot_test_enable()
-	debug.set_game_speed(5)
 
 	// A --vehicle--> B, B --foot--> C, C --vehicle--> D
 	foot_test_build_road(pl, coord3d(3, 1, 0), coord3d(3, 7, 0))
@@ -249,7 +248,6 @@ function test_transit_by_foot_between_two_vehicle_legs()
 	ASSERT_EQUAL(halt_c.departed[0], 10)
 	ASSERT_EQUAL(halt_d.arrived[0], 10)
 	ASSERT_EQUAL(halt_b.waiting[0], 0)
-	debug.set_game_speed(1)
 }
 
 

@@ -32,7 +32,7 @@
 
 #define OTRP_VERSION_MAJOR 64
 #define OTRP_VERSION_MINOR 3
-#define OTRP_VERSION_PATCH 0
+#define OTRP_VERSION_PATCH 1
 // NOTE: OTRP_VERSION_MAJOR follows changes of the save data structure.
 // Do not change the version numbers in a pull request; the maintainer increments them before a release.
 
