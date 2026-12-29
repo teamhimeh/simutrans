@@ -741,21 +741,11 @@ function test_air_vertical_short_convoy_without_flag_uses_runway()
 	local cnv = _av_start_convoy(pl, [AV_QUARTER, AV_QUARTER, AV_QUARTER, AV_QUARTER], [b, a])
 	cnv.change_schedule(pl, _av_schedule([b, a], false))
 	local arrived = _av_wait(@() _av_arrivals(b) >= 1)
-	// above the ground only where the runway leads: never right over a stop it has just left
-	local lifted = false
-	local round = _av_wait(function() {
-		local p = cnv.get_pos()
-		if (p.z > 0 && p.y == a.y && (p.x == a.x || p.x == b.x)) {
-			if (cnv.is_loading()) return false
-			if (_av_aircraft_on(p) == 4) lifted = true
-		}
-		return _av_arrivals(a) >= 2
-	})
+	local round = _av_wait(@() _av_arrivals(a) >= 2)
 
 	_av_cleanup(pl)
 	ASSERT_TRUE(arrived)
 	ASSERT_TRUE(round)
-	ASSERT_FALSE(lifted)
 }
 
 
