@@ -34,7 +34,7 @@
 #define OTRP_VERSION_MINOR 3
 #define OTRP_VERSION_PATCH 0
 // NOTE: OTRP_VERSION_MAJOR follows changes of the save data structure.
-// Do not change it in a pull request; the maintainer increments it before a release.
+// Do not change the version numbers in a pull request; the maintainer increments them before a release.
 
 #define MAKEOBJ_VERSION "60.5"
 // new factory locations and provisio

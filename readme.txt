@@ -33,6 +33,8 @@ be done on the command line).
 
 The packages needed for MSYS2 are
 make
+git
+autoconf
 mingw-w64-i686-gcc
 mingw-w64-i686-SDL (Only if you want an SDL build OR for sound on SDL2)
 mingw-w64-i686-SDL2 (Only if you want an SDL2 build)
@@ -60,7 +62,7 @@ nightlies). To incorporate bz2lib, download make bz2lib and add them
 manually (via FLAGS = -I/dwonloadeddir -L/downloadeddir). However, simutrans
 has a Haikuporter package, which may build the lastest version.
 
-You will also need git to get the source.
+You will also need git to get the source and autoconf to create configure.
 
 Clone the latest source or check out a certain revision.
 I recommend always to use the latest source, since it does not make any
@@ -111,7 +113,7 @@ Then copy the file config.template to config.default and edit
 the file. You must define (i.e. uncomment by removing the leading # character)
 at least the following variables:
 
-- BACKEND (gdi, allegro, SDL, SDL2, posix)
+- BACKEND (gdi, sdl2, sdl3, posix)
 - OSTYPE (you should know it)
 
 I recommend to uncomment #DEBUG=1 and #OPTIMISE = 1 (i.e. removing the #),
