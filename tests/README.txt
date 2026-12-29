@@ -7,7 +7,7 @@ This directory contains automated test scripts for Simutrans OTRP.
 1. Build the Simutrans executable (`sim` or `sim.exe`)
 2. Extract the test base environment:
    ```
-   unzip simutrans-test-base.zip -d /path/to/test-base
+   unzip tests/simutrans-test-base.zip -d /path/to/test-base
    ```
 3. Copy the current common scripts over the extracted ones, as CI does (run from
    the repository root; WORKDIR is the extracted `simutrans-test-base` folder):
@@ -40,7 +40,8 @@ to the WORKDIR scenario directory before running.
 
 ```bash
 # Extract test base to your home directory
-unzip simutrans-test-base.zip -d ~/
+unzip tests/simutrans-test-base.zip -d ~/
+cp -r simutrans/script/. ~/simutrans-test-base/script/
 
 # Run all tests
 WORKDIR=~/simutrans-test-base SIM_BINARY=./sim tests/run-automated-tests.sh
@@ -74,7 +75,7 @@ Tests are automatically run on GitHub Actions for all pull requests.
 ### How CI Tests Work
 
 1. **Build Job**: Compiles the Simutrans binary and bundles dependencies
-2. **List Tests Job**: Discovers all test functions and deals them out into batches of at most 20
+2. **List Tests Job**: Takes the test functions listed in `all_tests` and deals them out into batches of at most 20
 3. **Test Jobs**: Each batch runs in a separate parallel job
    - Within each batch, tests run sequentially but in isolated game instances
    - This reduces CI resource usage while maintaining test independence

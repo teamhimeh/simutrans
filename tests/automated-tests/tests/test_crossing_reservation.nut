@@ -131,8 +131,9 @@ function _cr_wait_at(cnv, tx, ty, max_steps)
 
 // Poll until both convoys are stopped: same position as in the last look and speed 0.
 // The position alone is not enough, a moving convoy stays on one tile for several steps.
-// For prohibited tests: one stops at the signal while the other stops at its destination —
-// the moment both are stopped simultaneously proves the prohibition is being enforced.
+// The prohibited tests expect one to stop at the signal while the other stops at its
+// destination. Where they stopped is not checked: a convoy still waiting in the depot
+// counts as stopped, too.
 function _cr_wait_both_stopped(cnva, cnvb, max_steps)
 {
     local prev_a = null, prev_b = null
