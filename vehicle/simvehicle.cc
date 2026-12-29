@@ -4485,8 +4485,10 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 	}
 	cnv->set_next_reservation_index( 0 );	// nothing to reserve
 	target_halt = halthandle_t();	// no block reserved
-	uint16 len = pass_next?0:(welt->get_settings().get_advance_to_end() ? 8888 : cnv->get_entire_convoy_length());
-	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification());
+	const sint32 convoy_length = cnv->get_entire_convoy_length();
+	// With advance_to_end, len is 8888 and only makes the route go to the end of the stop; the real convoy length decides whether the stop is too short.
+	uint16 len = pass_next?0:(welt->get_settings().get_advance_to_end() ? 8888 : convoy_length);
+	route_t::route_result_t r=route->calc_route(welt, start, ziel, this, max_speed, len, cnv->is_electrification(), convoy_length);
 	if(  r  ) {
 		cnv->set_use_electric(cnv->is_electrification());
 		if(  r == route_t::valid_route_halt_too_short  ) {
@@ -4496,7 +4498,7 @@ bool rail_vehicle_t::calc_route(koord3d start, koord3d ziel, sint32 max_speed, r
 		}
 		return true;
 	} else {
-		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification());
+		r = route->calc_route(welt, start, ziel, this, max_speed, len, cnv->needs_electrification(), convoy_length);
 		if(  r  ) {
 			cnv->set_use_electric(false);
 			if(  r == route_t::valid_route_halt_too_short  ) {
@@ -4589,7 +4591,7 @@ bool rail_vehicle_t::check_next_tile(const grund_t *bd, const bool need_electric
 				return true;
 			}
 			// two convoys may pass each other on a way with a vehicle offset
-			if(  sch->can_co_reserve_offset(approach)  ) {
+			if(  sch->can_co_reserve_offset_approach(approach)  ) {
 				return true;
 			}
 		}
@@ -5489,7 +5491,10 @@ bool rail_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, ui
 	/* this should happen only before signals ...
 	 * but if it is already reserved, we can save lots of other checks later
 	 */
-	if(  !w->can_reserve(cnv->self, ribi_t::none, ribi_type(get_pos(), gr->get_pos()))  ) {
+	// pass the corner_set too: on a switch or crossing schiene_t::can_co_reserve_offset()
+	// needs it besides the heading (route_index indexes gr, see hop())
+	const ribi_t::ribi next_corner_set = (route_index<cnv->get_route()->get_count()  &&  cnv->get_route()->at(route_index)==gr->get_pos()) ? cnv->get_route()->get_corner_set(route_index) : (ribi_t::ribi)ribi_t::none;
+	if(  !w->can_reserve(cnv->self, next_corner_set, ribi_type(get_pos(), gr->get_pos()))  ) {
 		restart_speed = 0;
 		return false;
 	}
@@ -7502,6 +7507,7 @@ bool air_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, uin
 			state = taxiing;
 			return true;
 		}
+		set_flyingheight_for_all(0);
 		restart_speed = 0;
 		return false;
 	}
@@ -7523,6 +7529,23 @@ bool air_vehicle_t::can_enter_tile(const grund_t *gr, sint32 &restart_speed, uin
 
 	return true;
 }
+
+
+void air_vehicle_t::set_flyingheight_for_all( sint16 const new_flying_height )
+{
+	if(!cnv) {
+		return;
+	}
+	convoihandle_t c = cnv->self;
+	while(c.is_bound()) {
+		for(uint8 i=0; i<c->get_vehicle_count(); i++) {
+			air_vehicle_t* v = (air_vehicle_t*)c->get_vehikel(i);
+			v->flying_height = new_flying_height;
+		}
+		c = c->get_coupling_convoi();
+	}
+}
+
 
 
 // this must also change the internal modes for the calculation
@@ -7895,7 +7918,23 @@ void air_vehicle_t::display_after(int xpos_org, int ypos_org, bool is_global) co
 		display_swap_clip_wh(CLIP_NUM_VAR);
 		// will be dirty
 		// the aircraft!!!
-		display_color( image, xpos, ypos, get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+		// use the line color like obj_t::display() does for vehicles on the ground
+		linehandle_t line;
+		if(  !obj_t::show_owner  &&  get_owner_nr() != PLAYER_UNOWNED  &&  cnv  ) {
+			line = cnv->get_line();
+		}
+		if(  line.is_bound()  ) {
+			if(  display_normal == display_img_aux  ) {
+				display_color_img_line( image, xpos, ypos, line->get_colour(), get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+			}
+			else {
+				// GUI viewport mode: use base-coord variant to match the viewport's coordinate system
+				display_base_img_line( image, xpos, ypos, line->get_colour(), get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+			}
+		}
+		else {
+			display_color( image, xpos, ypos, get_owner_nr(), true, true/*get_flag(obj_t::dirty)*/  CLIP_NUM_PAR);
+		}
 #ifndef MULTI_THREAD
 		vehicle_t::display_after( xpos_org, ypos_org - tile_raster_scale_y( current_flughohe - hoff - 2, raster_width ), is_global );
 #endif

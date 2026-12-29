@@ -628,7 +628,7 @@ DBG_MESSAGE("convoi_t::finish_rd()","next_stop_index=%d", next_stop_index );
 					// Pass the heading too: without it reserved_travel_dir stays ribi_t::none
 					// after loading and schiene_t::can_co_reserve_offset() can never allow the
 					// second convoy onto a way with a vehicle offset.
-					sch0->reserve(self,ribi_t::none,fahr[i]->get_current_travel_dir());
+					sch0->reserve(self,fahr[i]->get_current_corner_set(),fahr[i]->get_current_travel_dir());
 				}
 			}
 			fahr[0]->set_leading(true);
@@ -2564,7 +2564,7 @@ void convoi_t::ziel_erreicht()
 				}
 				// there is a suitable waiting convoy for coupling -> this is coupling point.
 				akt_speed = 0;
-				if(  halt.is_bound() &&  gr->get_weg_ribi(v->get_waytype())!=0  ) {
+				if(  halt.is_bound() &&  gr->get_weg_ribi_unmasked(v->get_waytype())!=0  ) {
 					halt->book(1, HALT_CONVOIS_ARRIVED);
 					c = self;
 					while(  c.is_bound()  ) {
@@ -2615,7 +2615,7 @@ void convoi_t::ziel_erreicht()
 		convoihandle_t cc = get_convoi_coupling_in_progress();
 		if(  cc.is_bound()  &&  can_start_coupling(cc.get_rep())  &&  cc->is_loading()  ) {
 			akt_speed = 0;
-			if(  halt.is_bound()  &&  gr->get_weg_ribi(front()->get_waytype()) != 0  ) {
+			if(  halt.is_bound()  &&  gr->get_weg_ribi_unmasked(front()->get_waytype()) != 0  ) {
 				halt->book(1, HALT_CONVOIS_ARRIVED);
 				c = self;
 				while(  c.is_bound()  ) {
@@ -2656,7 +2656,13 @@ void convoi_t::ziel_erreicht()
 	}
 
 	// no depot reached, no coupling, check for stop!
-	if(  halt.is_bound() &&  gr->get_weg_ribi(v->get_waytype())!=0 && !schedule->get_current_entry().is_pass_stop()  ) {
+	// The way test only asks whether there is a way of ours here at all, so it has to use the
+	// unmasked ribi: one-way signs, signals and a road's one-way overtaking mode mask out
+	// directions, and on a dead-end stop (a quay ramp, a terminus) they can mask out every
+	// direction. The masked ribi is then 0 and a perfectly good stop was taken for a
+	// waypoint - the schedule advanced on the spot, so e.g. a START_SHIPPED convoy never
+	// waited for its carrier.
+	if(  halt.is_bound() &&  gr->get_weg_ribi_unmasked(v->get_waytype())!=0 && !schedule->get_current_entry().is_pass_stop()  ) {
 		// seems to be a stop, so book the money for the trip
 		halt->book(1, HALT_CONVOIS_ARRIVED);
 		c = self;
@@ -3487,7 +3493,7 @@ void convoi_t::vorfahren()
 			// eventually reserve this
 			if (schiene_t* const sch0 = obj_cast<schiene_t>(welt->lookup(get_route()->at(i))->get_weg(front()->get_waytype(), get_route()->get_corner_set(i)))) {
 				// keep the heading, see convoi_t::finish_rd()
-				sch0->reserve(self,ribi_t::none,get_route()->get_travel_dir(i));
+				sch0->reserve(self,get_route()->get_corner_set(i),get_route()->get_travel_dir(i));
 			}
 			else {
 				break;
@@ -3840,12 +3846,16 @@ void convoi_t::rdwr(loadsave_t *file)
 					// tile up in it directly: the vehicle sits at route_index-1 (route_index indexes
 					// pos_next). Verify that invariant before trusting the index.
 					ribi_t::ribi corner_set = ribi_t::none;
+					ribi_t::ribi travel_dir = ribi_t::none;
 					const uint16 idx = v->get_route_index();
 					if(  idx>=1u  &&  (uint32)idx-1u < route.get_count()  &&  route.at((uint16)(idx-1u))==v->get_pos()  ) {
 						corner_set = route.get_corner_set(idx-1u);
+						travel_dir = route.get_travel_dir(idx-1u);
 					}
 					if(schiene_t* sch = dynamic_cast<schiene_t*>(gr->get_weg(v->get_waytype(), corner_set))) {
-						sch->reserve(self,ribi_t::none);
+						// with corner_set and heading a second convoy sharing this tile on a way
+						// with a vehicle offset can co-reserve it again
+						sch->reserve(self,corner_set,travel_dir);
 					}
 				}
 				// add to crossing
@@ -8808,7 +8818,12 @@ convoi_t::disembark_result_t convoi_t::disembark_convoy(convoihandle_t c, haltha
 		if(  c->get_schedule() != NULL  &&  !c->get_schedule()->empty()  ) {
 			next_stop = c->get_schedule()->get_next_entry().pos.get_2d();
 		}
-		const ribi_t::ribi way_ribi = target->get_weg_ribi( wt );
+		// prefer the directions it may actually drive off in; on a dead-end stop where signs
+		// mask out every direction, fall back to the way itself so it still faces somewhere
+		ribi_t::ribi way_ribi = target->get_weg_ribi( wt );
+		if(  way_ribi == ribi_t::none  ) {
+			way_ribi = target->get_weg_ribi_unmasked( wt );
+		}
 		uint32 best_dist = 0xFFFFFFFFu;
 		for(  uint8 r = 0;  r < 4;  r++  ) {
 			const ribi_t::ribi d = ribi_t::nesw[r];

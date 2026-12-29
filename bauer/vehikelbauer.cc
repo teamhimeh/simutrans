@@ -103,7 +103,9 @@ bool vehicle_builder_t::speedbonus_init(const std::string &objfilename)
 	 * must be increasing order!
 	 */
 	for(  int j=0;  j<8;  j++  ) {
-		vector_tpl<int> tracks = contents.get_ints(weg_t::waytype_to_string(j==3?air_wt:(waytype_t)(j+1)));
+		// weg_t::waytype_to_string(air_wt) returns "air_wt" (also a translation key), but speedbonus.tab uses "air".
+		const char *key = (j==3) ? "air" : weg_t::waytype_to_string((waytype_t)(j+1));
+		vector_tpl<int> tracks = contents.get_ints(key);
 
 		if((tracks.get_count() % 2) != 0) {
 			dbg->warning( "vehicle_builder_t::speedbonus_init()", "Ill formed line in speedbonus.tab\nFormat is year,speed[,year,speed]!" );

@@ -50,6 +50,15 @@ public:
 	const char* get_error() const { return error_msg.c_str(); }
 
 	/**
+	 * Detailed text of the last squirrel error (compile error or uncaught exception with call stack),
+	 * as collected by the error handler. Not formatted: contains help-window markup (<st>, <em>, <br>).
+	 * NULL if none occurred.
+	 * Unlike get_error() this is not replaced by the generic "Call function failed" messages.
+	 */
+	const char* get_error_detail() const { return error_detail.c_str(); }
+	void clear_error_detail() { error_detail = NULL; }
+
+	/**
 	 * The script can only act as a certain player.
 	 * @param player_nr the number of the player (PLAYER_UNOWNED for scenarios)
 	 */
@@ -231,6 +240,9 @@ private:
 	log_t* log;
 
 	plainstring error_msg;
+
+	/// detailed error text of the last error, see get_error_detail()
+	plainstring error_detail;
 
 	/// path to files to #include
 	plainstring include_path;

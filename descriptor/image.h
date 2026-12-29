@@ -35,11 +35,13 @@ public:
 	scr_coord_val y;  ///< y offset of data[] image
 	scr_coord_val w;  ///< width of data[] image
 	scr_coord_val h;  ///< height of data[] image
+	scr_coord_val orig_y; ///< y offset as stored in the pak (headless builds reset y to 0)
+	scr_coord_val orig_w; ///< width as stored in the pak (headless builds reset w to 1)
 	image_id imageid; ///< set by register_image()
 	uint8 zoomable;   ///< some images may not be zoomed i.e. icons
 	PIXVAL *data;     ///< RLE encoded image data
 
-	image_t(size_t len_=0) : data(NULL)
+	image_t(size_t len_=0) : orig_y(0), orig_w(0), data(NULL)
 	{
 		if (len_) {
 			alloc(len_);

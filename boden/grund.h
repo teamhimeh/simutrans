@@ -425,6 +425,9 @@ public:
 	// we must put the text back to their proper location after rotation ...
 	static void finish_rotate90();
 
+	/// repairs broken labels after loading (orphaned or "undef" texts, missing city names)
+	static void fix_broken_texts();
+
 	// since enlargement will require new hashes
 	static void enlarge_map( sint16 new_size_x, sint16 new_size_y );
 
@@ -437,7 +440,8 @@ public:
 	*/
 	inline const koord3d& get_pos() const { return pos; }
 
-	inline void set_pos(koord3d newpos) { pos = newpos;}
+	/// changes the position; a label (stored by position) moves along
+	void set_pos(koord3d newpos);
 
 	// slope are now maintained locally
 	slope_t::type get_grund_hang() const { return slope; }
@@ -481,7 +485,7 @@ public:
 		}
 	}
 
-	void set_hoehe(sint8 h) { pos.z = h;}
+	void set_hoehe(sint8 h) { set_pos(koord3d(pos.x, pos.y, h)); }
 
 	// Helper functions for underground modes
 	//
@@ -972,6 +976,9 @@ public:
 	 */
 	sint64 remove_trees();
 
+	/// the costs remove_trees() would return now (without removing anything)
+	sint64 get_remove_trees_cost() const;
+
 	/**
 	 * A new way is built with the given ribis. Registered and assigned to the builder.
 	 * @param weg     der neue Weg
@@ -994,6 +1001,13 @@ public:
 	 *        way as a second, independent leg via neuen_weg_bauen() instead of extending it
 	 */
 	bool weg_erweitern(waytype_t wegtyp, ribi_t::ribi ribi, const way_desc_t* new_desc = NULL, bool allow_same_waytype_dual_leg = false);
+
+	/**
+	 * The way weg_erweitern() with the same arguments would extend (after merging two
+	 * same-waytype legs, if it merges them), or NULL if it would return false.
+	 * Does not change anything (used for cost estimates).
+	 */
+	weg_t *get_weg_to_extend(waytype_t wegtyp, ribi_t::ribi ribi, const way_desc_t* new_desc = NULL, bool allow_same_waytype_dual_leg = false) const;
 
 	/**
 	 * Bauhilfsfunktion - einen Weg entfernen

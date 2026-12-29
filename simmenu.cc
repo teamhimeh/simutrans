@@ -17,6 +17,7 @@
 #include "gui/simwin.h"
 #include "player/simplay.h"
 #include "simmenu.h"
+#include "dataobj/build_cost.h"
 #include "simtool.h"
 #include "simtool-dialogs.h"
 #include "simtool-scripted.h"
@@ -130,6 +131,7 @@ const char *tool_t::id_to_string(uint16 id)
 		CASE_TO_STRING(TOOL_REMOVE_HOUSE);
 		CASE_TO_STRING(TOOL_REMOVE_PILLAR);
 		CASE_TO_STRING(TOOL_SET_SWITCH_IMAGE);
+		CASE_TO_STRING(TOOL_MOVE_CITYHALL);
 		}
 	}
 	else if (id & SIMPLE_TOOL) {
@@ -304,6 +306,7 @@ tool_t *create_general_tool(int toolnr)
 		case TOOL_REMOVE_HOUSE:                tool = new tool_remove_house_t();       break;
 		case TOOL_REMOVE_PILLAR:               tool = new tool_remove_pillar_t();      break;
 		case TOOL_SET_SWITCH_IMAGE:             tool = new tool_set_switch_image_t();   break;
+		case TOOL_MOVE_CITYHALL:               tool = new tool_move_cityhall_t();      break;
 		default:
 			dbg->error("create_general_tool()","cannot satisfy request for general_tool[%i]!",toolnr);
 			return NULL;
@@ -1766,6 +1769,25 @@ bool two_click_tool_t::is_work_here_network_safe(player_t *player, koord3d pos )
 		// set starting position only
 		return true;
 	}
+}
+
+
+bool two_click_tool_t::estimate_drag_costs( player_t *player, const koord3d &start, const koord3d &end, build_cost_t &costs )
+{
+	const char *error = NULL;
+	if(  is_valid_pos( player, start, error, koord3d::invalid )==0  ) {
+		costs.error = error ? error : "";
+		return false;
+	}
+	if(  end != koord3d::invalid  ) {
+		error = NULL;
+		const uint8 value = is_valid_pos( player, end, error, start );
+		if(  (value & 2)==0  ) {
+			costs.error = error ? error : "";
+			return false;
+		}
+	}
+	return estimate_costs( player, start, end, costs );
 }
 
 

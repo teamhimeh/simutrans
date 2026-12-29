@@ -1091,6 +1091,40 @@ void haltestelle_t::set_name(const char *new_name)
 }
 
 
+// makes sure this halt has a name that is not used by another halt (used after loading)
+void haltestelle_t::fix_name()
+{
+	grund_t *gr = welt->lookup(get_basis_pos3d());
+	if(  gr == NULL  ||  gr->find<label_t>()  ) {
+		return;
+	}
+	const char *current_name = gr->get_text();
+	if(  current_name  &&  strcmp(current_name, "undef") != 0  ) {
+		const halthandle_t other = all_names.get(current_name);
+		if(  !other.is_bound()  ||  other == self  ) {
+			all_names.set( current_name, self );
+			return;
+		}
+	}
+	// missing or duplicated name: create a new unique one
+	const char *type = "H";
+	if(  station_type & airstop  ) {
+		type = "Airport";
+	}
+	else if(  station_type & dock  ) {
+		type = "Dock";
+	}
+	else if(  station_type & (railstation|monorailstop|maglevstop|narrowgaugestop)  ) {
+		type = "BF";
+	}
+	char *new_name = create_name( get_basis_pos(), type );
+	dbg->warning( "haltestelle_t::fix_name()", "name '%s' is missing or already used -> '%s'", current_name ? current_name : "(none)", new_name );
+	gr->set_text( new_name );
+	all_names.set( gr->get_text(), self );
+	free( new_name );
+}
+
+
 // returns the number of % in a printf string ....
 static int count_printf_param( const char *str )
 {
@@ -1220,7 +1254,10 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 			// check for other special building (townhall, monument, tourist attraction)
 			for (int i=0; i<24; i++) {
 				grund_t *gr = welt->lookup_kartenboden( next_building[i] + k);
-				if(gr==NULL  ||  gr->get_typ()!=grund_t::fundament) {
+				if(gr==NULL) {
+					continue;
+				}
+				if(gr->get_typ()!=grund_t::fundament) {
 					// no building here
 					if (gr->get_depot()!=NULL) {
 						// we find depot, we set depot name
@@ -1233,9 +1270,7 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 						}
 						buf.clear();
 					}
-					else {
-						continue;
-					}
+					continue;
 				}
 				// since closes coordinates are tested first, we do not need to not sort this
 				const char *building_name = NULL;
@@ -5023,6 +5058,7 @@ void haltestelle_t::recalc_all_coverages()
 
 bool haltestelle_t::add_grund(grund_t *gr, bool relink_factories)
 {
+	planquadrat_t::bump_haltlist_revision(); // tile count changed: GUIs showing distances must refresh
 	assert(gr!=NULL);
 
 	// new halt?
@@ -5111,6 +5147,7 @@ bool haltestelle_t::add_grund(grund_t *gr, bool relink_factories)
 
 bool haltestelle_t::rem_grund(grund_t *gr)
 {
+	planquadrat_t::bump_haltlist_revision(); // tile count changed: GUIs showing distances must refresh
 	// namen merken
 	if(!gr) {
 		return false;

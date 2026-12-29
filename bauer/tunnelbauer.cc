@@ -916,9 +916,11 @@ const char *tunnel_builder_t::remove(player_t *player, koord3d start, waytype_t 
 		else {
 			ribi_t::ribi mask = gr->get_grund_hang()!=slope_t::flat ? ~ribi_type(gr->get_grund_hang()) : ~ribi_type(slope_t::opposite(gr->get_weg_hang()));
 
-			// remove the second way first in the tunnel
-			if(gr->get_weg_nr(1)) {
-				gr->remove_everything_from_way(player,gr->get_weg_nr(1)->get_waytype(),gr->get_weg_nr(1)->get_ribi_unmasked() & mask);
+			// remove the second way first in the tunnel (and before it tram tracks as third or fourth way)
+			for(  uint8 i=gr->get_way_count();  i>1;  i--  ) {
+				if(  weg_t *other = gr->get_weg_nr(i-1)  ) {
+					gr->remove_everything_from_way(player,other,other->get_ribi_unmasked() & mask);
+				}
 			}
 			// removes single signals, bridge head, pedestrians, stops, changes catenary etc
 			ribi_t::ribi ribi = gr->get_weg_ribi_unmasked(wegtyp) & mask;

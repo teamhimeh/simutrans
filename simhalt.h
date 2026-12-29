@@ -962,6 +962,9 @@ public:
 	// create an unique name: better to be called with valid handle, although it will work without
 	char* create_name(koord k, char const* typ);
 
+	/// gives the halt a unique name if its name is missing or used by another halt
+	void fix_name();
+
 	void rdwr(loadsave_t *file);
 
 	void finish_rd();
