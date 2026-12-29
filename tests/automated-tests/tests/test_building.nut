@@ -568,7 +568,7 @@ function test_building_build_house_refuses_station_and_factory()
 	local refusal = "This building cannot be built with this tool!"
 
 	local names = []
-	foreach (type in [building_desc_x.station, building_desc_x.station_extension, building_desc_x.depot, building_desc_x.harbour]) {
+	foreach (type in [building_desc_x.station, building_desc_x.station_extension, building_desc_x.depot, building_desc_x.harbour, building_desc_x.flat_harbour]) {
 		local list = building_desc_x.get_building_list(type).filter(@(idx, val) val.get_type() == type)
 		ASSERT_TRUE(list.len() > 0)
 		names.append(list[0].get_name())
