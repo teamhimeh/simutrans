@@ -559,7 +559,8 @@ function test_building_rotate_factory()
 }
 
 
-// Station buildings and factories need a halt or a factory: the house tool must refuse them
+// The house tool must refuse station buildings and factories (they need a halt or a factory),
+// and headquarters and townhalls (their company or city would not know about them)
 function test_building_build_house_refuses_station_and_factory()
 {
 	local public_pl = player_x(1)
@@ -568,7 +569,7 @@ function test_building_build_house_refuses_station_and_factory()
 	local refusal = "This building cannot be built with this tool!"
 
 	local names = []
-	foreach (type in [building_desc_x.station, building_desc_x.station_extension, building_desc_x.depot, building_desc_x.harbour, building_desc_x.flat_harbour]) {
+	foreach (type in [building_desc_x.station, building_desc_x.station_extension, building_desc_x.depot, building_desc_x.harbour, building_desc_x.flat_harbour, building_desc_x.headquarter, building_desc_x.townhall]) {
 		local list = building_desc_x.get_building_list(type).filter(@(idx, val) val.get_type() == type)
 		ASSERT_TRUE(list.len() > 0)
 		names.append(list[0].get_name())
