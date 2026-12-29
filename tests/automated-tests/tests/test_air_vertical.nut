@@ -585,6 +585,181 @@ function test_air_vertical_remove_way_and_stop_below()
 	_av_cleanup(pl)
 }
 
+// Convoys of several aircraft. The test pak set has two made for these tests, which may be
+// coupled: of length 8 and of length 4 (sources in tests/test-aircraft).
+local AV_HALF = "TestCopter-Length8"
+local AV_QUARTER = "TestCopter-Length4"
+
+
+function _av_start_convoy(pl, names, positions)
+{
+	local depot = depot_x(4, 7, 0)
+	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x(names[0]))
+	local list = depot.get_convoy_list()
+	local cnv = list[list.len() - 1]
+	for (local i = 1; i < names.len(); i++) {
+		depot.append_vehicle(pl, cnv, vehicle_desc_x(names[i]))
+	}
+	cnv.change_schedule(pl, _av_schedule(positions, true))
+	depot.start_convoy(pl, cnv)
+	return cnv
+}
+
+
+function _av_aircraft_on(pos)
+{
+	local n = 0
+	foreach (obj in tile_x(pos.x, pos.y, pos.z).get_objects()) {
+		if (obj.get_type() == mo_airplane) n++
+	}
+	return n
+}
+
+
+// Flies the convoy to A and then to B and lets it wait there for a load which never comes.
+// Returns the numbers of aircraft on the two stop tiles. It heads west at A and east at B.
+function _av_aircraft_at_stops(names)
+{
+	local pl = player_x(0)
+	local a = _av_stop_pos("a")
+	local b = _av_stop_pos("b")
+	_av_build_base(pl)
+	_av_build_isolated_stop(pl, b)
+	debug.set_game_speed(20)
+
+	local cnv = _av_start_convoy(pl, names, [b, a])
+	cnv.change_schedule(pl, _av_flagged([schedule_entry_x(b, 0, 0), schedule_entry_x(a, 100, 0)], true))
+	local at_a = _av_wait(@() cnv.is_loading() && cnv.get_pos().x == a.x)
+	local on_a = _av_aircraft_on(a)
+	cnv.change_schedule(pl, _av_flagged([schedule_entry_x(b, 100, 0), schedule_entry_x(a, 0, 0)], true))
+	local at_b = _av_wait(@() cnv.is_loading() && cnv.get_pos().x == b.x)
+	local on_b = _av_aircraft_on(b)
+
+	_av_cleanup(pl)
+	ASSERT_TRUE(at_a)
+	ASSERT_TRUE(at_b)
+	return [on_a, on_b]
+}
+
+
+function test_air_vertical_convoy_of_two()
+{
+	local n = _av_aircraft_at_stops([AV_HALF, AV_HALF])
+	ASSERT_EQUAL(n[0], 2)
+	ASSERT_EQUAL(n[1], 2)
+}
+
+
+// all of them stop on the one tile, also the last one of four heading west
+function test_air_vertical_convoy_of_four()
+{
+	local n = _av_aircraft_at_stops([AV_QUARTER, AV_QUARTER, AV_QUARTER, AV_QUARTER])
+	ASSERT_EQUAL(n[0], 4)
+	ASSERT_EQUAL(n[1], 4)
+}
+
+
+// longer than one tile: uses the runways
+function test_air_vertical_long_convoy_uses_runway()
+{
+	local pl = player_x(0)
+	local a = _av_stop_pos("a")
+	local b = _av_stop_pos("b")
+	local taxiway = way_desc_x.get_available_ways(wt_air, st_flat)[0]
+	_av_build_base(pl)
+	_av_build_runway(6)
+	_av_build_runway(10)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(10, 7, 0), b, taxiway, true), null)
+	ASSERT_EQUAL(command_x.build_station(pl, b, building_desc_x("AirStop")), null)
+	debug.set_game_speed(20)
+
+	local cnv = _av_start_convoy(pl, [AV_HALF, AV_HALF, AV_HALF], [b, a])
+	// the first leg starts at the hangar, so look at the legs between the stops
+	local arrived = _av_wait(@() _av_arrivals(b) >= 1)
+	local on_runway = _av_wait(@() _av_on_runway(cnv, 6))
+
+	_av_cleanup(pl)
+	ASSERT_TRUE(arrived)
+	ASSERT_TRUE(on_runway)
+}
+
+
+// while the stop is taken, further convoys wait in the air, one behind the other
+function test_air_vertical_convoys_wait_in_the_air()
+{
+	local pl = player_x(0)
+	local a = _av_stop_pos("a")
+	local b = _av_stop_pos("b")
+	_av_build_base(pl)
+	_av_build_isolated_stop(pl, b)
+	debug.set_game_speed(20)
+
+	local stay = [b, a]
+	local names = [AV_HALF, AV_HALF]
+	local first = _av_start_convoy(pl, names, stay)
+	local entries = [schedule_entry_x(b, 100, 0), schedule_entry_x(a, 0, 0)]
+	first.change_schedule(pl, _av_flagged(entries, true))
+	local arrived = _av_wait(@() first.is_loading() && first.get_pos().x == b.x)
+
+	local second = _av_start_convoy(pl, names, stay)
+	local second_waits = _av_wait(@() second.is_waiting() && second.get_pos().x > a.x + 1)
+	local third = _av_start_convoy(pl, names, stay)
+	local third_waits = _av_wait(@() third.is_waiting() && third.get_pos().x > a.x)
+	for (local i = 0; i < 200; i++) sleep()
+	local p = second.get_pos()
+	local q = third.get_pos()
+
+	first.change_schedule(pl, _av_schedule(stay, true))
+	local second_lands = _av_wait(@() second.get_pos().x == b.x && second.get_pos().y == b.y)
+	local third_lands = _av_wait(@() third.get_pos().x == b.x && third.get_pos().y == b.y)
+
+	_av_cleanup(pl)
+	ASSERT_TRUE(arrived)
+	ASSERT_TRUE(second_waits)
+	ASSERT_TRUE(third_waits)
+	ASSERT_TRUE(p.x != b.x)
+	ASSERT_TRUE(p.x != q.x || p.y != q.y)
+	ASSERT_TRUE(second_lands)
+	ASSERT_TRUE(third_lands)
+}
+
+
+// no aircraft of a convoy waiting in the air occupies the tiles below it
+function test_air_vertical_taxi_below_waiting_convoy()
+{
+	local pl = player_x(0)
+	local a = _av_stop_pos("a")
+	local b = _av_stop_pos("b")
+	local c = coord3d(b.x - 2, b.y, b.z)
+	_av_build_base(pl)
+	_av_build_isolated_stop(pl, b)
+	local taxiway = way_desc_x.get_available_ways(wt_air, st_flat)[0]
+	local corners = [coord3d(a.x - 1, a.y, a.z), coord3d(a.x - 1, a.y + 2, a.z), coord3d(c.x, a.y + 2, a.z), c]
+	for (local i = 1; i < corners.len(); i++) {
+		ASSERT_EQUAL(command_x.build_way(pl, corners[i - 1], corners[i], taxiway, true), null)
+	}
+	ASSERT_EQUAL(command_x.build_station(pl, c, building_desc_x("AirStop")), null)
+	debug.set_game_speed(20)
+
+	local stay = [b, a]
+	local names = [AV_QUARTER, AV_QUARTER, AV_QUARTER, AV_QUARTER]
+	local first = _av_start_convoy(pl, names, stay)
+	local entries = [schedule_entry_x(b, 100, 0), schedule_entry_x(a, 0, 0)]
+	first.change_schedule(pl, _av_flagged(entries, true))
+	local arrived = _av_wait(@() first.is_loading() && first.get_pos().x == b.x)
+	local second = _av_start_convoy(pl, names, stay)
+	local waits = _av_wait(@() second.is_waiting() && second.get_pos().x == c.x && second.get_pos().y == c.y)
+
+	local third = _av_start(pl, [c, a], false)
+	local taxied = _av_wait(@() _av_arrivals(c) >= 1)
+
+	_av_cleanup(pl)
+	ASSERT_TRUE(arrived)
+	ASSERT_TRUE(waits)
+	ASSERT_TRUE(taxied)
+}
+
+
 // hangar - taxiway - dead end stop A, and an isolated stop B behind the hangar: at A the
 // route turns back the way the aircraft came. dir is the direction from the hangar to A.
 function _av_build_dead_end(pl, dir, stop_b)
