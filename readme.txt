@@ -113,7 +113,7 @@ Then copy the file config.template to config.default and edit
 the file. You must define (i.e. uncomment by removing the leading # character)
 at least the following variables:
 
-- BACKEND (gdi, sdl2, sdl3, posix)
+- BACKEND (gdi, sdl, sdl2, sdl3, posix)
 - OSTYPE (you should know it)
 
 I recommend to uncomment #DEBUG=1 and #OPTIMISE = 1 (i.e. removing the #),
