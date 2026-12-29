@@ -3407,7 +3407,8 @@ void convoi_t::vorfahren()
 			}
 
 			if(  vtol  ) {
-				train_length = CARUNITS_PER_TILE/2;
+				// the last vehicle must not stay behind the start tile
+				train_length = max( (uint32)(CARUNITS_PER_TILE/2), (uint32)air->get_vtol_train_length() );
 			}
 
 			// now advance all convoi until it is completely on the track

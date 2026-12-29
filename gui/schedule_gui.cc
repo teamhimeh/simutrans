@@ -507,8 +507,8 @@ void schedule_gui_t::init(schedule_t* schedule_, player_t* player, convoihandle_
 		bt_single_freight_destination.pressed = schedule->is_single_freight_destination();
 		add_component(&bt_single_freight_destination,3);
 
-		bt_vertical_take_off_landing.init(button_t::square_state, "Vertical take off and landing (single vehicle only)");
-		bt_vertical_take_off_landing.set_tooltip("Aircraft land on and take off from the stops of this schedule vertically. Only for convoys of one vehicle.");
+		bt_vertical_take_off_landing.init(button_t::square_state, "Vertical take off and landing (one tile long at most)");
+		bt_vertical_take_off_landing.set_tooltip("Aircraft land on and take off from the stops of this schedule vertically. Only for convoys whose total length is at most one tile (16).");
 		bt_vertical_take_off_landing.add_listener(this);
 		add_component(&bt_vertical_take_off_landing,3);
 

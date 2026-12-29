@@ -948,6 +948,8 @@ protected:
 	bool can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed);
 	bool find_vtol_pad();
 	void restore_vtol_reservation();
+	// copies state and height of the first vehicle to the others
+	void vtol_sync_followers();
 
 public:
 	void increment_route_index(sint16 i){route_index+=i;}
@@ -978,6 +980,7 @@ public:
 	void vtol_hover_step(uint32 delta_t);
 	// steps at which a VTOL aircraft is drawn in the middle of its tile
 	uint8 get_vtol_centre() const;
+	uint8 get_vtol_train_length() const;
 	// after a new route: keep a VTOL aircraft in the middle of the tile whatever it heads to
 	void centre_on_stop_tile();
 	air_vehicle_t(loadsave_t *file, bool is_first, bool is_last);

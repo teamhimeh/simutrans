@@ -7367,8 +7367,8 @@ static const uint32 VTOL_MS_PER_LEVEL = 300;
  */
 bool air_vehicle_t::is_vtol_able() const
 {
-	// cnv is 1 while loading; only single vehicle convoys
-	return (uintptr_t)cnv>1  &&  cnv->get_vehicle_count()==1;
+	// cnv is 1 while loading; only convoys which fit on the one tile they reserve
+	return (uintptr_t)cnv>1  &&  cnv->get_length()<=CARUNITS_PER_TILE;
 }
 
 
@@ -7681,7 +7681,26 @@ bool air_vehicle_t::vtol_vertical_step(uint32 delta_t, sint32 &dist)
 
 	set_flag( obj_t::dirty );
 	mark_image_dirty( image, tile_raster_scale_y(-flying_height-get_hoff()-2, raster_width) );
+	vtol_sync_followers();
 	return true;
+}
+
+
+/* The other vehicles copy the state and the height of the first one only when they enter
+ * a tile (see hop()). While the first one climbs or sinks, nobody moves.
+ */
+void air_vehicle_t::vtol_sync_followers()
+{
+	for(  uint8 i=1;  i<cnv->get_vehicle_count();  i++  ) {
+		air_vehicle_t *const v = static_cast<air_vehicle_t *>(cnv->get_vehikel(i));
+		const int raster_width = get_current_tile_raster_width();
+		v->mark_image_dirty( v->image, tile_raster_scale_y(-v->flying_height-v->get_hoff()-2, raster_width) );
+		v->state = state;
+		v->flying_height = flying_height;
+		v->target_height = (sint16)v->get_pos().z*TILE_HEIGHT_STEP+flying_height;
+		v->set_flag( obj_t::dirty );
+		v->mark_image_dirty( v->image, tile_raster_scale_y(-v->flying_height-v->get_hoff()-2, raster_width) );
+	}
 }
 
 
@@ -7691,7 +7710,18 @@ bool air_vehicle_t::vtol_vertical_step(uint32 delta_t, sint32 &dist)
  */
 uint8 air_vehicle_t::get_vtol_centre() const
 {
-	return direction==ribi_t::south  ||  direction==ribi_t::east ? VEHICLE_STEPS_PER_TILE-1 : VEHICLE_STEPS_PER_TILE/2;
+	if(  direction==ribi_t::south  ||  direction==ribi_t::east  ) {
+		return VEHICLE_STEPS_PER_TILE-1;
+	}
+	// further ahead, if the last vehicle would else stay on the tile before
+	return max( (uint8)(VEHICLE_STEPS_PER_TILE/2), (uint8)(get_vtol_train_length()*VEHICLE_STEPS_PER_CARUNIT) );
+}
+
+
+// distance from the first to the last vehicle
+uint8 air_vehicle_t::get_vtol_train_length() const
+{
+	return (uint8)(cnv->get_length() - cnv->back()->get_desc()->get_length());
 }
 
 
@@ -7721,9 +7751,14 @@ void air_vehicle_t::release_vtol_pad_if_held()
 void air_vehicle_t::centre_on_stop_tile()
 {
 	if(  is_vtol_stop(welt->lookup(get_pos()))  &&  is_on_ground()  ) {
-		mark_image_dirty( image, 0 );
-		steps = get_vtol_centre();
-		set_flag( obj_t::dirty );
+		uint8 pos = get_vtol_centre();
+		for(  uint8 i=0;  i<cnv->get_vehicle_count();  i++  ) {
+			air_vehicle_t *const v = static_cast<air_vehicle_t *>(cnv->get_vehikel(i));
+			v->mark_image_dirty( v->image, 0 );
+			v->steps = pos;
+			v->set_flag( obj_t::dirty );
+			pos -= v->get_desc()->get_length()*VEHICLE_STEPS_PER_CARUNIT;
+		}
 	}
 }
 
@@ -8155,10 +8190,12 @@ bool air_vehicle_t::is_vtol_queued_before(const grund_t *gr, uint32 remaining) c
 		const obj_t *obj = gr->obj_bei(i);
 		if(  obj  &&  obj->get_typ()==obj_t::air_vehicle  ) {
 			const air_vehicle_t *const other = static_cast<const air_vehicle_t *>(obj);
-			// only aircraft nearer to their stop tile: so two can never wait for each other
-			if(  other->get_convoi()!=cnv  &&  other->is_vtol_hovering()  &&  other->get_vtol_leg_halt()==halt
-				&&  other->touchdown - other->route_index < remaining  ) {
-				return true;
+			if(  other->get_convoi()!=cnv  &&  other->is_vtol_hovering()  ) {
+				// only aircraft nearer to their stop tile: so two can never wait for each other
+				const air_vehicle_t *const front = static_cast<const air_vehicle_t *>(other->get_convoi()->front());
+				if(  front->get_vtol_leg_halt()==halt  &&  front->touchdown - front->route_index < remaining  ) {
+					return true;
+				}
 			}
 		}
 	}
@@ -8168,7 +8205,12 @@ bool air_vehicle_t::is_vtol_queued_before(const grund_t *gr, uint32 remaining) c
 
 bool air_vehicle_t::is_vtol_hovering() const
 {
-	return state==circling  &&  is_vtol_able()  &&  is_vtol_landing()  &&  route_index<=touchdown;
+	if(  !is_vtol_able()  ) {
+		return false;
+	}
+	// the route events are only kept by the first vehicle
+	const air_vehicle_t *const front = static_cast<const air_vehicle_t *>(cnv->front());
+	return front->state==circling  &&  front->is_vtol_landing()  &&  front->route_index<=front->touchdown;
 }
 
 
@@ -8181,6 +8223,7 @@ void air_vehicle_t::vtol_hover_step(uint32 delta_t)
 	const sint16 stop_z = max( cnv->get_route()->at(touchdown).z, get_pos().z );
 	const sint16 goal = (stop_z+get_vtol_hover_levels())*TILE_HEIGHT_STEP - ground_height;
 	if(  flying_height==goal  ) {
+		vtol_sync_followers();
 		return;
 	}
 
@@ -8198,6 +8241,7 @@ void air_vehicle_t::vtol_hover_step(uint32 delta_t)
 	target_height = ground_height+flying_height;
 	set_flag( obj_t::dirty );
 	mark_image_dirty( image, tile_raster_scale_y(-flying_height-get_hoff()-2, raster_width) );
+	vtol_sync_followers();
 }
 
 
