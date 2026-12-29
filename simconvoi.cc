@@ -3249,9 +3249,17 @@ void convoi_t::vorfahren()
 	// keep this reservation
 	clear_reserved_tile_if_not_matching_route();
 
+	// VTOL aircraft wait in the middle of the stop tile and lift off from there
+	air_vehicle_t *const air = dynamic_cast<air_vehicle_t *>(fahr[0]);
+	const bool vtol = air  &&  air->is_vtol_departure();
+	const uint32 route_count = route.get_count();
+
 	// the start position should be the last car of this convoy.
 	// add the position which vehicles on to reset the position.
-	insert_route_convoy_on();
+	// (not for VTOL: an inserted tile would shift the take off index)
+	if(  !vtol  ) {
+		insert_route_convoy_on();
+	}
 
 	// using last car's steps value? we also can use this value when coupling at this point.
 	bool using_last_car_steps = go_same_direction;
@@ -3350,11 +3358,11 @@ void convoi_t::vorfahren()
 		state = CAN_START;
 	}
 	else {
-		// VTOL aircraft wait in the middle of the stop tile and lift off from there
-		const air_vehicle_t *const air = dynamic_cast<const air_vehicle_t *>(fahr[0]);
-		const bool vtol = air  &&  air->is_vtol_departure();
 		// an inserted tile would shift the take off index of a VTOL aircraft
 		bool insert_diagonal_step = !vtol  &&  steps_driven!=0 && insert_route_to_draw_diagonal();
+		if(  air  &&  !vtol  ) {
+			air->shift_runway_indices( route.get_count()-route_count );
+		}
 		// copy route to all coupling convoys in advance.
 		convoihandle_t inspecting = coupling_convoi;
 		while(  inspecting.is_bound()  ) {

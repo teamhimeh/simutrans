@@ -1452,6 +1452,14 @@ void vehicle_t::hop(grund_t* gr)
 	enter_tile(gr);
 
 	waytype_t waytype = get_waytype();
+	// The other vehicles of a VTOL aircraft convoy also head straight onto the stop tile
+	// (see the first one below)
+	if(  !leading  &&  check_for_finish  &&  waytype==air_wt  &&  pos_prev.get_2d()!=get_pos().get_2d()
+		&&  static_cast<const air_vehicle_t *>(cnv->front())->is_vtol_stop(gr)  ) {
+		direction = calc_set_direction( pos_prev, get_pos() );
+		calc_image();
+		steps_next = VEHICLE_STEPS_PER_TILE-1;
+	}
 	// direction-aware: when two same-waytype disjoint diagonal legs coexist on gr, take the
 	// speed limit of the leg entered from pos_prev - e.g. only one of them may be electrified
 	const ribi_t::ribi entry_bit = (pos_prev!=get_pos()) ? ribi_t::backward(ribi_type(pos_prev, get_pos())) : ribi_t::none;
@@ -7732,6 +7740,23 @@ bool air_vehicle_t::is_vtol_arrival() const
 }
 
 
+void air_vehicle_t::shift_runway_indices(uint32 n)
+{
+	if(  n==0  ||  !is_vtol_able()  ||  cnv->get_vehicle_count()<2  ) {
+		return;
+	}
+	if(  takeoff>0  &&  takeoff<0x7ffffffful  ) {
+		takeoff += n;
+	}
+	if(  search_for_stop<0x7ffffffful  ) {
+		search_for_stop += n;
+	}
+	if(  touchdown<0x7ffffffful  ) {
+		touchdown += n;
+	}
+}
+
+
 // may the take off with the new route be a vertical one?
 bool air_vehicle_t::is_vtol_departure() const
 {
@@ -8095,7 +8120,9 @@ bool air_vehicle_t::can_enter_tile_vtol(const grund_t *gr, sint32 &restart_speed
 	if(  cnv->is_reversed()  ) {
 		// no pushback: the aircraft turns on the spot (the image would stay backwards while climbing)
 		cnv->set_reversed(false);
-		calc_image();
+		for(  uint8 i=0;  i<cnv->get_vehicle_count();  i++  ) {
+			cnv->get_vehikel(i)->calc_image();
+		}
 	}
 	const route_t &r = *cnv->get_route();
 

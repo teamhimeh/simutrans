@@ -962,6 +962,13 @@ public:
 	// just entered the stop tile of a vertical take off or landing?
 	bool is_vtol_turn_tile() const;
 	bool is_vtol_departure() const;
+
+	/**
+	 * vorfahren() has put @p n tiles in front of the route: move the runway positions along.
+	 * Only for several aircraft which could take off vertically: with a shifted take off index
+	 * they would lift off from a taxiway although the schedule does not ask for it.
+	 */
+	void shift_runway_indices(uint32 n);
 	bool is_vtol_landing() const;
 	// Pass stops of a vertical schedule are only flown over. ziel: is the destination of
 	// the current schedule entry such a one? start: a further segment begins at one.
