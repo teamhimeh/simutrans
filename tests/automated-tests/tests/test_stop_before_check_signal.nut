@@ -210,8 +210,6 @@ function test_stop_before_check_simple_signal_convoy_stops()
 
 	local cnv = _start_test_convoy(pl)
 
-	debug.set_game_speed(5)
-
 	local stopped_at_signal = false
 	local convoy_passed     = false
 	local max_steps = 3000
@@ -241,7 +239,6 @@ function test_stop_before_check_simple_signal_convoy_stops()
 	// ── Cleanup BEFORE assertions ──────────────────────────────────────────
 	// If an assertion below fails the world is still left clean for the next
 	// test (prevents cascade failures).
-	debug.set_game_speed(1)
 	if (cnv.is_valid()) {
 		cnv.destroy(pl)
 		sleep()
@@ -271,8 +268,6 @@ function test_stop_before_check_longblock_signal_convoy_stops()
 
 	local cnv = _start_test_convoy(pl)
 
-	debug.set_game_speed(5)
-
 	local stopped_at_signal = false
 	local convoy_passed     = false
 	local max_steps = 3000
@@ -296,7 +291,6 @@ function test_stop_before_check_longblock_signal_convoy_stops()
 	print("  stopped_at_signal: " + stopped_at_signal)
 	print("  convoy_passed:     " + convoy_passed)
 
-	debug.set_game_speed(1)
 	if (cnv.is_valid()) {
 		cnv.destroy(pl)
 		sleep()
@@ -326,8 +320,6 @@ function test_stop_before_check_choose_signal_convoy_stops()
 
 	local cnv = _start_test_convoy(pl)
 
-	debug.set_game_speed(5)
-
 	local stopped_at_signal = false
 	local convoy_passed     = false
 	local max_steps = 3000
@@ -351,7 +343,6 @@ function test_stop_before_check_choose_signal_convoy_stops()
 	print("  stopped_at_signal: " + stopped_at_signal)
 	print("  convoy_passed:     " + convoy_passed)
 
-	debug.set_game_speed(1)
 	if (cnv.is_valid()) {
 		cnv.destroy(pl)
 		sleep()
@@ -381,8 +372,6 @@ function test_stop_before_check_false_convoy_does_not_stop()
 
 	local cnv = _start_test_convoy(pl)
 
-	debug.set_game_speed(5)
-
 	local signal_pre_check = false
 	local convoy_passed = false
 	local max_steps = 3000
@@ -402,7 +391,6 @@ function test_stop_before_check_false_convoy_does_not_stop()
 	print("  signal_pre_check:" + signal_pre_check)
 	print("  convoy_passed: " + convoy_passed)
 
-	debug.set_game_speed(1)
 	if (cnv.is_valid()) {
 		cnv.destroy(pl)
 		sleep()
