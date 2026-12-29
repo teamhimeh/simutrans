@@ -586,9 +586,10 @@ function test_air_vertical_remove_way_and_stop_below()
 }
 
 // Convoys of several aircraft. The test pak set has two made for these tests, which may be
-// coupled: of length 8 and of length 4 (sources in tests/test-aircraft).
+// coupled: of length 8, 4 and 2 (sources in tests/test-aircraft).
 local AV_HALF = "TestCopter-Length8"
 local AV_QUARTER = "TestCopter-Length4"
+local AV_EIGHTH = "TestCopter-Length2"
 
 
 function _av_start_convoy(pl, names, positions)
@@ -617,22 +618,23 @@ function _av_aircraft_on(pos)
 
 
 // Flies the convoy to A and then to B and lets it wait there for a load which never comes.
-// Returns the numbers of aircraft on the two stop tiles. It heads west at A and east at B.
-function _av_aircraft_at_stops(names)
+// Returns the numbers of aircraft on the two stop tiles.
+// With B east of A it heads west at A and east at B; with B south of A north and south.
+function _av_aircraft_at_stops(names, b = null)
 {
 	local pl = player_x(0)
 	local a = _av_stop_pos("a")
-	local b = _av_stop_pos("b")
+	if (b == null) b = _av_stop_pos("b")
 	_av_build_base(pl)
 	_av_build_isolated_stop(pl, b)
 	debug.set_game_speed(20)
 
 	local cnv = _av_start_convoy(pl, names, [b, a])
 	cnv.change_schedule(pl, _av_flagged([schedule_entry_x(b, 0, 0), schedule_entry_x(a, 100, 0)], true))
-	local at_a = _av_wait(@() cnv.is_loading() && cnv.get_pos().x == a.x)
+	local at_a = _av_wait(@() cnv.is_loading() && cnv.get_pos().x == a.x && cnv.get_pos().y == a.y)
 	local on_a = _av_aircraft_on(a)
 	cnv.change_schedule(pl, _av_flagged([schedule_entry_x(b, 100, 0), schedule_entry_x(a, 0, 0)], true))
-	local at_b = _av_wait(@() cnv.is_loading() && cnv.get_pos().x == b.x)
+	local at_b = _av_wait(@() cnv.is_loading() && cnv.get_pos().x == b.x && cnv.get_pos().y == b.y)
 	local on_b = _av_aircraft_on(b)
 
 	_av_cleanup(pl)
@@ -659,6 +661,104 @@ function test_air_vertical_convoy_of_four()
 }
 
 
+// different lengths, together one tile
+function test_air_vertical_convoy_of_mixed_lengths()
+{
+	local n = _av_aircraft_at_stops([AV_HALF, AV_QUARTER, AV_QUARTER])
+	ASSERT_EQUAL(n[0], 3)
+	ASSERT_EQUAL(n[1], 3)
+}
+
+
+// four of different lengths, the longest first and the longest last, in all four directions
+function test_air_vertical_convoy_of_mixed_lengths_all_directions()
+{
+	local south = coord3d(_av_stop_pos("a").x, _av_stop_pos("a").y + 4, 0)
+	foreach (names in [[AV_HALF, AV_QUARTER, AV_EIGHTH, AV_EIGHTH], [AV_EIGHTH, AV_EIGHTH, AV_QUARTER, AV_HALF]]) {
+		foreach (b in [_av_stop_pos("b"), south]) {
+			local n = _av_aircraft_at_stops(names, b)
+			ASSERT_EQUAL(n[0], 4)
+			ASSERT_EQUAL(n[1], 4)
+		}
+	}
+}
+
+
+// the flag of a convoy of several aircraft is removed and set again while it flies
+function test_air_vertical_convoy_flag_changed_in_flight()
+{
+	local pl = player_x(0)
+	local a = _av_stop_pos("a")
+	local b = _av_stop_pos("b")
+	_av_build_base(pl)
+	_av_build_isolated_stop(pl, b)
+	debug.set_game_speed(20)
+
+	local stay = [b, a]
+	local cnv = _av_start_convoy(pl, [AV_HALF, AV_QUARTER, AV_QUARTER], stay)
+	local cruising = _av_wait(@() cnv.get_pos().x >= 8 && cnv.get_pos().x <= 9)
+	// removed: it waits at B for a load which never comes
+	local entries = [schedule_entry_x(b, 100, 0), schedule_entry_x(a, 0, 0)]
+	cnv.change_schedule(pl, _av_flagged(entries, false))
+	// the leg which is under way still ends with a vertical landing
+	local at_b = _av_wait(@() cnv.is_loading() && cnv.get_pos().x == b.x)
+	local on_b = _av_aircraft_on(b)
+
+	// set again: it takes off vertically
+	cnv.change_schedule(pl, _av_schedule(stay, true))
+	local left_b = _av_wait(@() cnv.get_pos().x < b.x - 1)
+	// removed and set again while it flies
+	cnv.change_schedule(pl, _av_schedule(stay, false))
+	sleep()
+	cnv.change_schedule(pl, _av_schedule(stay, true))
+	local at_a = _av_wait(@() _av_arrivals(a) >= 1)
+	local again = _av_wait(@() _av_arrivals(b) >= 2)
+
+	_av_cleanup(pl)
+	ASSERT_TRUE(cruising)
+	ASSERT_TRUE(at_b)
+	ASSERT_EQUAL(on_b, 3)
+	ASSERT_TRUE(left_b)
+	ASSERT_TRUE(at_a)
+	ASSERT_TRUE(again)
+}
+
+
+// short enough to lift off, but not flagged: from a stop it rolls to the runway as before
+function test_air_vertical_short_convoy_without_flag_uses_runway()
+{
+	local pl = player_x(0)
+	local b = _av_stop_pos("b")
+	local a = _av_stop_pos("a")
+	local taxiway = way_desc_x.get_available_ways(wt_air, st_flat)[0]
+	_av_build_base(pl)
+	_av_build_runway(6)
+	_av_build_runway(10)
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(10, 7, 0), b, taxiway, true), null)
+	ASSERT_EQUAL(command_x.build_station(pl, b, building_desc_x("AirStop")), null)
+	debug.set_game_speed(20)
+
+	local cnv = _av_start_convoy(pl, [AV_QUARTER, AV_QUARTER, AV_QUARTER, AV_QUARTER], [b, a])
+	cnv.change_schedule(pl, _av_schedule([b, a], false))
+	local arrived = _av_wait(@() _av_arrivals(b) >= 1)
+	// above the ground only where the runway leads: never right over a stop it has just left
+	local lifted = false
+	local round = _av_wait(function() {
+		local p = cnv.get_pos()
+		if (p.z > 0 && p.y == a.y && (p.x == a.x || p.x == b.x)) {
+			if (cnv.is_loading()) return false
+			if (_av_aircraft_on(p) == 4) lifted = true
+		}
+		return _av_arrivals(a) >= 2
+	})
+
+	_av_cleanup(pl)
+	ASSERT_TRUE(arrived)
+	ASSERT_TRUE(round)
+	ASSERT_FALSE(lifted)
+}
+
+
 // longer than one tile: uses the runways
 function test_air_vertical_long_convoy_uses_runway()
 {
@@ -673,7 +773,7 @@ function test_air_vertical_long_convoy_uses_runway()
 	ASSERT_EQUAL(command_x.build_station(pl, b, building_desc_x("AirStop")), null)
 	debug.set_game_speed(20)
 
-	local cnv = _av_start_convoy(pl, [AV_HALF, AV_HALF, AV_HALF], [b, a])
+	local cnv = _av_start_convoy(pl, [AV_HALF, AV_HALF, AV_QUARTER], [b, a])
 	// the first leg starts at the hangar, so look at the legs between the stops
 	local arrived = _av_wait(@() _av_arrivals(b) >= 1)
 	local on_runway = _av_wait(@() _av_on_runway(cnv, 6))
