@@ -1459,8 +1459,9 @@ const building_desc_t* hausbauer_t::get_special(uint32 bev, building_desc_t::bty
  * This method will never return NULL if there is at least one valid entry in the list.
  * @param start_level the minimum level of the house/station
  * @param cl allowed climates
+ * @param turnable_only if true, a non square building with only one rotation must fit unrotated
  */
-static const building_desc_t* get_city_building_from_list(const vector_tpl<const building_desc_t*>& list, int start_level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude )
+static const building_desc_t* get_city_building_from_list(const vector_tpl<const building_desc_t*>& list, int start_level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude, bool turnable_only = false )
 {
 	weighted_vector_tpl<const building_desc_t *> selections(16);
 	int level = start_level;
@@ -1484,7 +1485,7 @@ static const building_desc_t* get_city_building_from_list(const vector_tpl<const
 		     desc->is_available(time)  &&
 		     // size check: building must fit in slot (considering rotation for non-square buildings)
 			( (desc->get_x()>=minsize.x && desc->get_y()>=minsize.y && desc->get_x()<=maxsize.x && desc->get_y()<=maxsize.y)
-			||(desc->get_x()!=desc->get_y() && desc->get_y()>=minsize.x && desc->get_x()>=minsize.y && desc->get_y()<=maxsize.x && desc->get_x()<=maxsize.y) )  &&
+			||(desc->get_x()!=desc->get_y() && (!turnable_only || desc->get_all_layouts()>1) && desc->get_y()>=minsize.x && desc->get_x()>=minsize.y && desc->get_y()<=maxsize.x && desc->get_x()<=maxsize.y) )  &&
 			(!exclude  ||  !exclude->is_contained(desc)) ) {
 			desc_at_least = desc;
 			if( thislevel == level ) {
@@ -1520,21 +1521,21 @@ static const building_desc_t* get_city_building_from_list(const vector_tpl<const
 }
 
 
-const building_desc_t* hausbauer_t::get_commercial(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude )
+const building_desc_t* hausbauer_t::get_commercial(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude, bool turnable_only )
 {
-	return get_city_building_from_list(city_commercial, level, time, cl, clusters, minsize, maxsize, exclude );
+	return get_city_building_from_list(city_commercial, level, time, cl, clusters, minsize, maxsize, exclude, turnable_only );
 }
 
 
-const building_desc_t* hausbauer_t::get_industrial(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude )
+const building_desc_t* hausbauer_t::get_industrial(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude, bool turnable_only )
 {
-	return get_city_building_from_list(city_industry, level, time, cl, clusters, minsize, maxsize, exclude );
+	return get_city_building_from_list(city_industry, level, time, cl, clusters, minsize, maxsize, exclude, turnable_only );
 }
 
 
-const building_desc_t* hausbauer_t::get_residential(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude )
+const building_desc_t* hausbauer_t::get_residential(int level, uint16 time, climate cl, uint32 clusters, koord minsize, koord maxsize, vector_tpl<const building_desc_t*>* exclude, bool turnable_only )
 {
-	return get_city_building_from_list(city_residential, level, time, cl, clusters, minsize, maxsize, exclude );
+	return get_city_building_from_list(city_residential, level, time, cl, clusters, minsize, maxsize, exclude, turnable_only );
 }
 
 

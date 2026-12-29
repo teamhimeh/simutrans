@@ -3956,7 +3956,7 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 	if (sum_commercial > sum_industrial && sum_commercial > sum_residential) {
 		// we must check, if we can really update to higher level ...
 		const int try_level = (alt_typ == building_desc_t::city_com ? level + 1 : level);
-		h = hausbauer_t::get_commercial(try_level, current_month, cl, neighbor_building_clusters, minsize_koord, maxsize );
+		h = hausbauer_t::get_commercial(try_level, current_month, cl, neighbor_building_clusters, minsize_koord, maxsize, nullptr, true );
 		if(  h != NULL  &&  h->get_level() >= try_level  ) {
 			want_to_have = building_desc_t::city_com;
 			sum = sum_commercial;
@@ -3967,7 +3967,7 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 	       (sum_commercial > sum_residential  &&  want_to_have == building_desc_t::unknown)  ) {
 		// we must check, if we can really update to higher level ...
 		const int try_level = (alt_typ == building_desc_t::city_ind ? level + 1 : level);
-		h = hausbauer_t::get_industrial(try_level , current_month, cl, neighbor_building_clusters, minsize_koord, maxsize );
+		h = hausbauer_t::get_industrial(try_level , current_month, cl, neighbor_building_clusters, minsize_koord, maxsize, nullptr, true );
 		if(  h != NULL  &&  h->get_level() >= try_level  ) {
 			want_to_have = building_desc_t::city_ind;
 			sum = sum_industrial;
@@ -3978,7 +3978,7 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 	if(  want_to_have == building_desc_t::unknown  ) {
 		// we must check, if we can really update to higher level ...
 		const int try_level = (alt_typ == building_desc_t::city_res ? level + 1 : level);
-		h = hausbauer_t::get_residential(try_level, current_month, cl, neighbor_building_clusters, minsize_koord, maxsize );
+		h = hausbauer_t::get_residential(try_level, current_month, cl, neighbor_building_clusters, minsize_koord, maxsize, nullptr, true );
 		if(  h != NULL  &&  h->get_level() >= try_level  ) {
 			want_to_have = building_desc_t::city_res;
 			sum = sum_residential;
