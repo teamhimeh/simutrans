@@ -129,7 +129,8 @@ function _cr_wait_at(cnv, tx, ty, max_steps)
     return false
 }
 
-// Poll until both convoys have the same position for 2 consecutive ticks (both stopped).
+// Poll until both convoys are stopped: same position as in the last look and speed 0.
+// The position alone is not enough, a moving convoy stays on one tile for several steps.
 // For prohibited tests: one stops at the signal while the other stops at its destination —
 // the moment both are stopped simultaneously proves the prohibition is being enforced.
 function _cr_wait_both_stopped(cnva, cnvb, max_steps)
@@ -142,7 +143,8 @@ function _cr_wait_both_stopped(cnva, cnvb, max_steps)
         local pb = cnvb.get_pos()
         if (prev_a != null && prev_b != null
          && pa.x == prev_a.x && pa.y == prev_a.y
-         && pb.x == prev_b.x && pb.y == prev_b.y) {
+         && pb.x == prev_b.x && pb.y == prev_b.y
+         && cnva.get_speed() == 0 && cnvb.get_speed() == 0) {
             return true
         }
         prev_a = pa

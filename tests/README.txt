@@ -9,6 +9,11 @@ This directory contains automated test scripts for Simutrans OTRP.
    ```
    unzip simutrans-test-base.zip -d /path/to/test-base
    ```
+3. Copy the current common scripts over the extracted ones, as CI does (run from
+   the repository root; WORKDIR is the extracted `simutrans-test-base` folder):
+   ```
+   cp -r simutrans/script/. /path/to/test-base/simutrans-test-base/script/
+   ```
 
 ## Running Tests Locally
 
@@ -52,19 +57,15 @@ The test runner will:
 - Display test results (SUCCESS or FAILURE)
 - Exit with code 0 on success, 1 on failure
 
-Success output:
+Each test ends with `✓ PASSED`, or with `✗ FAILED` followed by the last 30 lines
+of the scenario log and of the game output. A run of all tests ends with a summary:
+
 ```
-✓ Tests completed successfully!
+Tests completed: <number> total, 0 failed
 Result: SUCCESS
 ```
 
-Failure output:
-```
-✗ Test execution failed (script error detected)
-Result: FAILURE
-Last 30 lines of output:
-[error details]
-```
+On failure it shows `Result: FAILURE` and the names of the failed tests.
 
 ## CI/CD Integration
 
@@ -73,18 +74,17 @@ Tests are automatically run on GitHub Actions for all pull requests.
 ### How CI Tests Work
 
 1. **Build Job**: Compiles the Simutrans binary and bundles dependencies
-2. **List Tests Job**: Discovers all test functions and groups them into batches of 10
+2. **List Tests Job**: Discovers all test functions and deals them out into batches of at most 20
 3. **Test Jobs**: Each batch runs in a separate parallel job
    - Within each batch, tests run sequentially but in isolated game instances
    - This reduces CI resource usage while maintaining test independence
 
-Example: If there are 35 tests, they are split into:
-- Batch 1: Tests 1-10
-- Batch 2: Tests 11-20
-- Batch 3: Tests 21-30
-- Batch 4: Tests 31-35
-
-This batching strategy balances parallel execution with GitHub Actions resource limits.
+The tests are dealt out in turn (round-robin), not cut into contiguous slices, so
+that the slow tests, which are next to each other in `all_tests.nut`, are spread
+over the batches. Example: If there are 45 tests, there are 3 batches:
+- Batch 1: Tests 1, 4, 7, ..., 43
+- Batch 2: Tests 2, 5, 8, ..., 44
+- Batch 3: Tests 3, 6, 9, ..., 45
 
 See `.github/workflows/otrp-automated-tests.yml` for the workflow configuration.
 

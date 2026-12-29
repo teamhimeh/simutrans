@@ -51,7 +51,7 @@ function _build_otrp_test_infra(pl, rail, sig_desc, station_desc, alt_plat_lengt
 	return tile_x(sig_pos.x, sig_pos.y, sig_pos.z).find_object(mo_signal)
 }
 
-function _start_blocker_convoy(pl)
+function _start_otrp_blocker_convoy(pl)
 {
 	local target_pos = coord3d(6,10,0)
 	local depot = depot_x(6, 14, 0)
@@ -69,7 +69,7 @@ function _start_blocker_convoy(pl)
 	return cnv
 }
 
-function _start_test_convoy(pl)
+function _start_otrp_test_convoy(pl)
 {
 	local depot = depot_x(6, 0, 0)
 	local veh_desc = get_veh_by_wt(wt_rail)
@@ -162,10 +162,10 @@ function test_choose_signal_false_behavior()
 	// Turn OFF the choose signal functionality
 	command_x.set_choose_signal(pl, coord3d(6, 7, 0), 0)
 
-	local cnv = _start_test_convoy(pl)
+	local cnv = _start_otrp_test_convoy(pl)
 	sleep() // let test convoy generate its route to x=6
 	
-	local blocker = _start_blocker_convoy(pl)
+	local blocker = _start_otrp_blocker_convoy(pl)
 	for (local i = 0; i < 4000; i++) {
 		sleep()
 		if (blocker.is_valid() && blocker.get_pos().y >= 10 && blocker.get_pos().y <= 12 && blocker.get_state() == 7) break
@@ -280,10 +280,10 @@ function test_margin_length_behavior()
 	// Set margin length = 1
 	command_x.set_margin_length(pl, coord3d(6, 7, 0), 1)
 
-	local cnv = _start_test_convoy(pl)
+	local cnv = _start_otrp_test_convoy(pl)
 	sleep()
 	
-	local blocker = _start_blocker_convoy(pl)
+	local blocker = _start_otrp_blocker_convoy(pl)
 	for (local i = 0; i < 4000; i++) {
 		sleep()
 		if (blocker.is_valid() && blocker.get_pos().y >= 10 && blocker.get_pos().y <= 12 && blocker.get_state() == 7) break
