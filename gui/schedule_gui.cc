@@ -1842,7 +1842,7 @@ dbg->message("schedule_gui_t::action_triggered()","comp=%p combo=%p",comp,&line_
 	}
 	else if(comp == &bt_vertical_take_off_landing) {
 		schedule->set_vertical_take_off_landing(!schedule->is_vertical_take_off_landing());
-		update_vertical_take_off_landing_button();
+		bt_vertical_take_off_landing.pressed = schedule->is_vertical_take_off_landing();
 	}
 	else if(comp == &bt_single_freight_destination) {
 		schedule->set_single_freight_destination(!schedule->is_single_freight_destination());
@@ -2180,20 +2180,10 @@ void schedule_gui_t::update_route_time_label()
 }
 
 
-// only a convoy of one vehicle can take off and land vertically
-void schedule_gui_t::update_vertical_take_off_landing_button()
-{
-	bt_vertical_take_off_landing.pressed = schedule->is_vertical_take_off_landing();
-	const bool single_vehicle = !cnv.is_bound()  ||  cnv->get_vehicle_count()<=1;
-	// a flag which is already set can still be removed
-	bt_vertical_take_off_landing.enable( single_vehicle  ||  bt_vertical_take_off_landing.pressed );
-}
-
-
 void schedule_gui_t::draw(scr_coord pos, scr_size size)
 {
-	// vehicles may be added in the depot while this window is open
-	update_vertical_take_off_landing_button();
+	// the schedule may be replaced (revert, line selection)
+	bt_vertical_take_off_landing.pressed = schedule->is_vertical_take_off_landing();
 	update_line_route_overlay();
 	route_overlay.poll();
 	update_route_time_label();

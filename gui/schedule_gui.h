@@ -125,7 +125,6 @@ class schedule_gui_t : public gui_frame_t, public action_listener_t
 
 	// changes the waiting/loading levels if allowed
 	void update_selection();
-	void update_vertical_take_off_landing_button();
 
 	// recalculates the packed h:m:s input fields (and the wait_load divisor field) from the
 	// current schedule entry's raw values
