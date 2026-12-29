@@ -7848,6 +7848,11 @@ const char *tool_build_house_t::work_on_ground( player_t *player, koord k )
 	if(desc==NULL) {
 		return "";
 	}
+	// hausbauer_t::build() reads its last argument as the halt of a station building
+	// and as the factory of a factory building, but this tool only has a city
+	if(  desc->is_transport_building()  ||  desc->is_factory()  ) {
+		return "This building cannot be built with this tool!";
+	}
 	int rotation;
 	if(  !default_param || default_param[1]=='#'  ) {
 		rotation = simrand(desc->get_all_layouts());

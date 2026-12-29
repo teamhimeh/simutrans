@@ -77,6 +77,8 @@ all_tests <- [
 	test_building_build_house_invalid_desc,
 	test_building_build_house_auto_rotation_attraction,
 	test_building_build_house_auto_rotation_citybuilding,
+	test_building_build_house_refuses_station_and_factory,
+	test_building_build_house_monument,
 	test_building_city_multitile_all_tiles_occupied,
 	test_building_city_multitile_removal_clears_all_tiles,
 	test_building_city_multitile_requires_city,

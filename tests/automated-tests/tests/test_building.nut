@@ -557,3 +557,75 @@ function test_building_rotate_factory()
 	ASSERT_EQUAL(remover.work(public_pl, coord3d(3, 4, 0)), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// Station buildings and factories need a halt or a factory: the house tool must refuse them
+function test_building_build_house_refuses_station_and_factory()
+{
+	local public_pl = player_x(1)
+	local pl = player_x(0)
+	local builder = command_x(tool_build_house)
+	local refusal = "This building cannot be built with this tool!"
+
+	local names = []
+	foreach (type in [building_desc_x.station, building_desc_x.station_extension, building_desc_x.depot, building_desc_x.harbour]) {
+		local list = building_desc_x.get_building_list(type).filter(@(idx, val) val.get_type() == type)
+		ASSERT_TRUE(list.len() > 0)
+		names.append(list[0].get_name())
+	}
+	names.append("TANKE") // factory
+
+	local check = function(name, pos) {
+		local cash = pl.get_cash()[0]
+		ASSERT_EQUAL(builder.work(pl, pos, "11" + name), refusal)
+		ASSERT_EQUAL(builder.work(pl, pos, "1A" + name), refusal)
+		ASSERT_TRUE(tile_x(pos.x, pos.y, pos.z).is_empty())
+		ASSERT_EQUAL(pl.get_cash()[0], cash)
+	}
+
+	// without a city
+	foreach (name in names) {
+		check(name, coord3d(2, 2, 0))
+	}
+
+	// with a city
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(12, 12, 0), "0"), null)
+	foreach (name in names) {
+		check(name, coord3d(2, 2, 0))
+	}
+
+	// next to an existing stop
+	local road = way_desc_x.get_available_ways(wt_road, st_flat)[0]
+	local stop = building_desc_x.get_available_stations(building_desc_x.station, wt_road, {})[0]
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(2, 4, 0), coord3d(4, 4, 0), road, true), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(3, 4, 0), stop.get_name()), null)
+	foreach (name in names) {
+		check(name, coord3d(3, 3, 0))
+	}
+	ASSERT_EQUAL(halt_x.get_halt(coord3d(3, 4, 0), pl).get_tile_list().len(), 1)
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(3, 4, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(2, 4, 0), coord3d(4, 4, 0), "" + wt_road), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(12, 12, 0)), null) // remove city
+	command_x(tool_remover).work(public_pl, coord3d(11, 13, 0)) // optional cleanup: city growth is non-deterministic
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+function test_building_build_house_monument()
+{
+	local public_pl = player_x(1)
+	local monument = building_desc_x.get_building_list(building_desc_x.monument)[0]
+
+	ASSERT_EQUAL(command_x(tool_add_city).work(public_pl, coord3d(12, 12, 0), "0"), null)
+
+	ASSERT_EQUAL(command_x(tool_build_house).work(public_pl, coord3d(2, 2, 0), "11" + monument.get_name()), null)
+	ASSERT_EQUAL(building_x(2, 2, 0).get_desc().get_name(), monument.get_name())
+
+	// clean up
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(2, 2, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(public_pl, coord3d(12, 12, 0)), null) // remove city
+	command_x(tool_remover).work(public_pl, coord3d(11, 13, 0)) // optional cleanup: city growth is non-deterministic
+	RESET_ALL_PLAYER_FUNDS()
+}
