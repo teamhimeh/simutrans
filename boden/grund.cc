@@ -2095,22 +2095,11 @@ void grund_t::merge_same_waytype_legs(weg_t *removed_leg)
 }
 
 
-bool grund_t::weg_erweitern(waytype_t wegtyp, ribi_t::ribi ribi, const way_desc_t* new_desc, bool allow_same_waytype_dual_leg)
+weg_t *grund_t::get_weg_to_extend(waytype_t wegtyp, ribi_t::ribi ribi, const way_desc_t* new_desc, bool allow_same_waytype_dual_leg) const
 {
-	// two same-waytype ways already coexist here as disjoint diagonal legs (see below) and
-	// the ribi now being built either spans bits from BOTH legs (e.g. a straight N-S/E-W
-	// through connection), or touches one leg only but would turn that leg into a junction
-	// (e.g. a route passing through this tile, entering on one of the leg's bits and leaving
-	// on a free one) => the player is asserting full connectivity here. Merge the two legs
-	// back into a single way (deleting the second one) before doing the ordinary extend below.
-	// The way builder refuses such routes beforehand when a leg is someone else's or a halt
-	// is here (way_builder_t::check_dual_leg_merges()); other callers may still get here.
 	if(  would_merge_same_waytype_legs( wegtyp, ribi )  ) {
-		// a halt cannot sit on a junction tile (see weg_entfernen())
-		if(  is_halt()  ) {
-			haltestelle_t::remove( NULL, get_pos() );
-		}
-		merge_same_waytype_legs( get_weg_nr(1) );
+		// weg_erweitern() merges the second leg into the first one before extending it
+		return get_weg_nr(0);
 	}
 
 	// resolve which way we're extending. When two same-waytype legs still coexist (the second
@@ -2159,9 +2148,33 @@ bool grund_t::weg_erweitern(waytype_t wegtyp, ribi_t::ribi ribi, const way_desc_
 	if(  allow_same_waytype_dual_leg  &&  !has_two_ways()  ) {
 		if(  weg  &&  new_desc
 		  &&  ribi_t::is_bend(weg->get_ribi_unmasked())  &&  (ribi & weg->get_ribi_unmasked())==0  ) {
-			return false;
+			return NULL;
 		}
 	}
+
+	return weg;
+}
+
+
+bool grund_t::weg_erweitern(waytype_t wegtyp, ribi_t::ribi ribi, const way_desc_t* new_desc, bool allow_same_waytype_dual_leg)
+{
+	// two same-waytype ways already coexist here as disjoint diagonal legs (see below) and
+	// the ribi now being built either spans bits from BOTH legs (e.g. a straight N-S/E-W
+	// through connection), or touches one leg only but would turn that leg into a junction
+	// (e.g. a route passing through this tile, entering on one of the leg's bits and leaving
+	// on a free one) => the player is asserting full connectivity here. Merge the two legs
+	// back into a single way (deleting the second one) before doing the ordinary extend below.
+	// The way builder refuses such routes beforehand when a leg is someone else's or a halt
+	// is here (way_builder_t::check_dual_leg_merges()); other callers may still get here.
+	if(  would_merge_same_waytype_legs( wegtyp, ribi )  ) {
+		// a halt cannot sit on a junction tile (see weg_entfernen())
+		if(  is_halt()  ) {
+			haltestelle_t::remove( NULL, get_pos() );
+		}
+		merge_same_waytype_legs( get_weg_nr(1) );
+	}
+
+	weg_t *weg = get_weg_to_extend( wegtyp, ribi, new_desc, allow_same_waytype_dual_leg );
 
 	if(weg) {
 		weg->ribi_add(ribi);
@@ -2196,6 +2209,23 @@ bool grund_t::weg_erweitern(waytype_t wegtyp, ribi_t::ribi ribi, const way_desc_
  * called before building way or powerline
  * @return costs
  */
+sint64 grund_t::get_remove_trees_cost() const
+{
+	// must match remove_trees()
+	sint64 cost=0;
+	for(  uint8 i=0;  i<objlist.get_top();  i++  ) {
+		const obj_t *obj = objlist.bei(i);
+		if(  obj->get_typ()==obj_t::baum  ) {
+			cost -= welt->get_settings().cst_remove_tree;
+		}
+		else if(  obj->get_typ()==obj_t::groundobj  ) {
+			cost += static_cast<const groundobj_t *>(obj)->get_desc()->get_price();
+		}
+	}
+	return cost;
+}
+
+
 sint64 grund_t::remove_trees()
 {
 	sint64 cost=0;

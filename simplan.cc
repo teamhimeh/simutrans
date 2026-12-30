@@ -712,8 +712,11 @@ void planquadrat_t::halt_list_insert_at( halthandle_t halt, uint8 pos )
 /**
  * The following functions takes at least 8 bytes of memory per tile but speed up passenger generation *
  */
+uint32 planquadrat_t::haltlist_revision = 0;
+
 void planquadrat_t::add_to_haltlist(halthandle_t halt, bool unsorted)
 {
+	haltlist_revision++;
 	if(halt.is_bound()) {
 		if (!unsorted) {
 			// quick and dirty way to our 2d koodinates ...
@@ -769,6 +772,7 @@ struct halt_dist_node {
 
 void planquadrat_t::clear_haltlist()
 {
+	haltlist_revision++;
 	delete [] halt_list;
 	halt_list = NULL;
 	halt_list_count = 0;
@@ -798,6 +802,7 @@ void planquadrat_t::sort_haltlist()
  */
 void planquadrat_t::remove_from_haltlist(halthandle_t halt)
 {
+	haltlist_revision++;
 	halt_list_remove(halt);
 
 	// We might still be connected (to a different tile on the halt, in which case reconnect.

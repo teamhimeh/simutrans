@@ -2311,6 +2311,72 @@ void settings_t::copy_city_road(settings_t const& other)
 }
 
 
+void settings_t::copy_world_settings(settings_t const& other)
+{
+	// map geometry and identity
+	size_x       = other.size_x;
+	size_y       = other.size_y;
+	map_number   = other.map_number;
+	rotation     = other.rotation;
+	origin_x     = other.origin_x;
+	origin_y     = other.origin_y;
+	filename     = other.filename;
+	heightfield  = other.heightfield;
+	world_maximum_height = other.world_maximum_height;
+	world_minimum_height = other.world_minimum_height;
+
+	// date the game started at
+	starting_year  = other.starting_year;
+	starting_month = other.starting_month;
+
+	// landscape generation parameters (the landscape already exists)
+	groundwater                 = other.groundwater;
+	max_mountain_height         = other.max_mountain_height;
+	map_roughness               = other.map_roughness;
+	climate_generator           = other.climate_generator;
+	wind_direction              = other.wind_direction;
+	patch_size_percentage       = other.patch_size_percentage;
+	moisture                    = other.moisture;
+	moisture_water              = other.moisture_water;
+	tropic_humidity             = other.tropic_humidity;
+	desert_humidity             = other.desert_humidity;
+	for(  int i=0;  i<5;  i++  ) {
+		climate_temperature_borders[i] = other.climate_temperature_borders[i];
+	}
+	lake_height                 = other.lake_height;
+	river_number                = other.river_number;
+	min_river_length            = other.min_river_length;
+	max_river_length            = other.max_river_length;
+	tree_distribution           = other.tree_distribution;
+	forest_base_size            = other.forest_base_size;
+	forest_map_size_divisor     = other.forest_map_size_divisor;
+	forest_count_divisor        = other.forest_count_divisor;
+	forest_inverse_spare_tree_density = other.forest_inverse_spare_tree_density;
+	tree_climates               = other.tree_climates;
+	no_tree_climates            = other.no_tree_climates;
+	city_count                  = other.city_count;
+	mean_citizen_count          = other.mean_citizen_count;
+	factory_count               = other.factory_count;
+	tourist_attractions         = other.tourist_attractions;
+
+	// game state
+	beginner_mode       = other.beginner_mode;
+	freeplay            = other.freeplay;
+	allow_player_change = other.allow_player_change;
+	for(  int i=0;  i<MAX_PLAYER_COUNT;  i++  ) {
+		player_type[i] = other.player_type[i];
+	}
+	tstrncpy( language_code_names, other.language_code_names, lengthof(language_code_names) );
+	with_private_paks   = other.with_private_paks;
+
+	// network synchronisation
+	random_counter      = other.random_counter;
+	frames_per_second   = other.frames_per_second;
+	frames_per_step     = other.frames_per_step;
+	server_frames_ahead = other.server_frames_ahead;
+}
+
+
 void settings_t::set_default_player_color(uint8 player_nr, uint8 color1, uint8 color2)
 {
 	if (player_nr < MAX_PLAYER_COUNT) {

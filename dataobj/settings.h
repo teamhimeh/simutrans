@@ -541,6 +541,14 @@ public:
 
 	void copy_city_road(settings_t const& other);
 
+	/**
+	 * Copy the settings that describe an already existing world (map size, seed,
+	 * rotation, sea level, start date, generation parameters, player slots,
+	 * network sync values ...) from other. Used to keep them when reloading
+	 * the settings of a running game from simuconf.tab.
+	 */
+	void copy_world_settings(settings_t const& other);
+
 	// init from this file ...
 	void parse_simuconf(tabfile_t& simuconf, sint16& disp_width, sint16& disp_height, sint16& fullscreen, std::string& objfilename);
 

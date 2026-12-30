@@ -3279,6 +3279,37 @@ bool update_city_street(koord pos)
 }
 
 
+// true if any tile along side i (0..3 of neighbors[]) of a w x w building at k has a road
+static bool has_road_along_side(const koord k, const int i, const sint16 w)
+{
+	const koord first = k + ((neighbors[i] + koord(1, 1)) / 2) * (w-1) + neighbors[i];
+	for(  sint16 n = 0;  n < w;  n++  ) {
+		grund_t *gr = world()->lookup_kartenboden(first + ((i&1) ? koord(0, n) : koord(n, 0)));
+		if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
+// true if any tile around a w x w building at k (including the corners) has a road
+// which is counted when orienting, i.e. not a bridge ramp or a tunnel entrance
+static bool has_road_around(const koord k, const sint16 w)
+{
+	for(  sint16 n = -1;  n <= w;  n++  ) {
+		const koord ring[] = { koord(n, w), koord(w, n), koord(n, -1), koord(-1, n) };
+		for(  int i = 0;  i < 4;  i++  ) {
+			grund_t *gr = world()->lookup_kartenboden(k + ring[i]);
+			if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+
 // return layout
 #define CHECK_NEIGHBOUR (128)
 static int const building_layout[] = { CHECK_NEIGHBOUR | 0, 0, 1, 4, 2, 0, 5, CHECK_NEIGHBOUR | 1, 3, 7, 1, CHECK_NEIGHBOUR | 0, 6, CHECK_NEIGHBOUR | 3, CHECK_NEIGHBOUR | 2, CHECK_NEIGHBOUR | 0 };
@@ -3321,8 +3352,13 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord
 		return -1;
 	}
 
-	// old, highly sophisticated routines for 1x1 buildings
-	if(  h->get_x()*h->get_y()==1  ) {
+	// old, highly sophisticated routines for 1x1 buildings, also used for larger square buildings
+	// with several layouts and a road around (the others are handled below as before:
+	// without any road the orientation is random, with only one layout the area must match)
+	const sint16 w = h->get_x();
+	if(  w==h->get_y()  &&  (w==1  ||  (h->get_all_layouts()>1  &&  w<=maxarea.x  &&  w<=maxarea.y  &&  has_road_around(k, w)))  ) {
+		// k is the upper left tile: look just outside of the building
+		const sint16 extra_offset = w-1;
 		if(  grund_t *gr = welt->lookup_kartenboden(k)  ) {
 			int rotation = 0;
 			int max_layout = h->get_all_layouts()-1;
@@ -3331,25 +3367,38 @@ int stadt_t::orient_city_building(const koord k, const building_desc_t *h, koord
 				int streetdir = 0;
 				for(  int i = 0;  i < 4;  i++  ) {
 					// Neighbors goes through these in 'preferred' order, orthogonal first
-					gr = welt->lookup_kartenboden(k + neighbors[i]);
-					if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ){
+					// the road may touch any tile of the side, not only the first one
+					if(  has_road_along_side(k, i, w)  ){
 						streetdir += (1 << i);
 					}
 				}
 				// not completely unique layout, see if any of the neighbouring building gives a hint
 				rotation = building_layout[streetdir] & ~CHECK_NEIGHBOUR;
+				bool unique_orientation = !(building_layout[streetdir] & CHECK_NEIGHBOUR);
+				// only streets in diagonal corners => make a house there in L direction
+				if(  !streetdir  ) {
+					int count = 0;
+					for(  int i = 4;  i < 8;  i++  ) {
+						gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
+						if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
+							// neighbors[4..7] are SE, NE, SW, NW, but the corner layouts are SE=4, NE=5, NW=6, SW=7
+							rotation = i==6 ? 7 : (i==7 ? 6 : i);
+							count ++;
+						}
+					}
+					unique_orientation = (count==1);
+				}
 				// for four rotation stop here ...
 				if(  max_layout<7  ) {
 					return rotation & max_layout;
 				}
 				// now this is an eight roation building, so we must put in more effort
-				bool unique_orientation = !(building_layout[streetdir] & CHECK_NEIGHBOUR);
 				if(  !unique_orientation  ) {
 					// no unique answer, check nearby buildings (more likely to fail)
 					int gb_dir = 0;
 					for(  int i = 0;  i < 4;  i++  ) {
 						// look for adjacent buildings
-						gr = welt->lookup_kartenboden(k + neighbors[i]);
+						gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
 						if(  gr  &&  gr->get_typ()==grund_t::fundament  ){
 							if(  gr->find<gebaeude_t>()  ) {
 								gb_dir |= (1<<i);
@@ -3993,10 +4042,12 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 			if(  h->get_x()==h->get_y()  ||  (h->get_x()<maxsize.y  &&  h->get_x()<maxsize.x)  ) {
 				// check for pavement
 				int streetdir = 0;
+				// k is the upper left tile: for a larger square building look for the roads just outside of it
+				const sint16 extra_offset = h->get_x()==h->get_y() ? h->get_x()-1 : 0;
 				for(  int i = 0;  i < 4;  i++  ) {
 					// Neighbors goes through these in 'preferred' order, orthogonal first
-					grund_t *gr = welt->lookup_kartenboden(k + neighbors[i]);
-					if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ){
+					// the road may touch any tile of the side, not only the first one (e.g. a road running diagonally)
+					if(  has_road_along_side(k, i, extra_offset+1)  ){
 						streetdir += (1 << i);
 					}
 				}
@@ -4008,9 +4059,10 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 					int count = 0;
 					for(  int i = 4;  i < 8;  i++  ) {
 						// Neighbors goes through these in 'preferred' order, orthogonal first
-						grund_t *gr = welt->lookup_kartenboden(k + neighbors[i]);
+						grund_t *gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
 						if(  gr  &&  gr->get_weg_hang() == gr->get_grund_hang()  &&  gr->hat_weg(road_wt)  ) {
-							rotation = i;
+							// neighbors[4..7] are SE, NE, SW, NW, but the corner layouts are SE=4, NE=5, NW=6, SW=7
+							rotation = i==6 ? 7 : (i==7 ? 6 : i);
 							count ++;
 						}
 					}
@@ -4020,7 +4072,7 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 					int max_layout = h->get_all_layouts()-1;
 					for(  int i = 0;  i < 4;  i++  ) {
 						// Neighbors goes through these in 'preferred' order, orthogonal first
-						grund_t *gr = welt->lookup_kartenboden(k + neighbors[i]);
+						grund_t *gr = welt->lookup_kartenboden(k + ((neighbors[i] + koord(1, 1)) / 2) * extra_offset + neighbors[i]);
 						if(  gr  &&  gr->get_typ()==grund_t::fundament  ){
 							if(  gebaeude_t *gb = gr->find<gebaeude_t>()  ) {
 								if(  gb->get_tile()->get_desc()->get_all_layouts() > max_layout  ) {

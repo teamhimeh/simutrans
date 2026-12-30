@@ -17,8 +17,22 @@ class script_vm_t;
  */
 namespace mcp_tools {
 
+/**
+ * Builds the plain-text error message for a failed script run: the detailed
+ * Squirrel error text (message, line number, call stack) collected by the error
+ * handler, or @p generic when there is none.
+ */
+std::string squirrel_error_text(const script_vm_t *vm, const char *generic);
+
 /** JSON array string suitable for the "tools" field in tools/list response. */
 std::string tools_list_json();
+
+/**
+ * True for tools that must run inside karte_t::step() (e.g. route searches),
+ * not in the main loop where mcp_server_t::step() reads the requests.
+ * The server queues these calls and runs them from mcp_server_t::step_world_tasks().
+ */
+bool runs_in_world_step(const std::string &name);
 
 /**
  * Execute a tool call.

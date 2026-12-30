@@ -1254,7 +1254,10 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 			// check for other special building (townhall, monument, tourist attraction)
 			for (int i=0; i<24; i++) {
 				grund_t *gr = welt->lookup_kartenboden( next_building[i] + k);
-				if(gr==NULL  ||  gr->get_typ()!=grund_t::fundament) {
+				if(gr==NULL) {
+					continue;
+				}
+				if(gr->get_typ()!=grund_t::fundament) {
 					// no building here
 					if (gr->get_depot()!=NULL) {
 						// we find depot, we set depot name
@@ -1267,9 +1270,7 @@ char* haltestelle_t::create_name(koord const k, char const* const typ)
 						}
 						buf.clear();
 					}
-					else {
-						continue;
-					}
+					continue;
 				}
 				// since closes coordinates are tested first, we do not need to not sort this
 				const char *building_name = NULL;
@@ -5057,6 +5058,7 @@ void haltestelle_t::recalc_all_coverages()
 
 bool haltestelle_t::add_grund(grund_t *gr, bool relink_factories)
 {
+	planquadrat_t::bump_haltlist_revision(); // tile count changed: GUIs showing distances must refresh
 	assert(gr!=NULL);
 
 	// new halt?
@@ -5145,6 +5147,7 @@ bool haltestelle_t::add_grund(grund_t *gr, bool relink_factories)
 
 bool haltestelle_t::rem_grund(grund_t *gr)
 {
+	planquadrat_t::bump_haltlist_revision(); // tile count changed: GUIs showing distances must refresh
 	// namen merken
 	if(!gr) {
 		return false;

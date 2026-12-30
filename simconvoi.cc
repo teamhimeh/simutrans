@@ -628,7 +628,7 @@ DBG_MESSAGE("convoi_t::finish_rd()","next_stop_index=%d", next_stop_index );
 					// Pass the heading too: without it reserved_travel_dir stays ribi_t::none
 					// after loading and schiene_t::can_co_reserve_offset() can never allow the
 					// second convoy onto a way with a vehicle offset.
-					sch0->reserve(self,ribi_t::none,fahr[i]->get_current_travel_dir());
+					sch0->reserve(self,fahr[i]->get_current_corner_set(),fahr[i]->get_current_travel_dir());
 				}
 			}
 			fahr[0]->set_leading(true);
@@ -3493,7 +3493,7 @@ void convoi_t::vorfahren()
 			// eventually reserve this
 			if (schiene_t* const sch0 = obj_cast<schiene_t>(welt->lookup(get_route()->at(i))->get_weg(front()->get_waytype(), get_route()->get_corner_set(i)))) {
 				// keep the heading, see convoi_t::finish_rd()
-				sch0->reserve(self,ribi_t::none,get_route()->get_travel_dir(i));
+				sch0->reserve(self,get_route()->get_corner_set(i),get_route()->get_travel_dir(i));
 			}
 			else {
 				break;
@@ -3846,12 +3846,16 @@ void convoi_t::rdwr(loadsave_t *file)
 					// tile up in it directly: the vehicle sits at route_index-1 (route_index indexes
 					// pos_next). Verify that invariant before trusting the index.
 					ribi_t::ribi corner_set = ribi_t::none;
+					ribi_t::ribi travel_dir = ribi_t::none;
 					const uint16 idx = v->get_route_index();
 					if(  idx>=1u  &&  (uint32)idx-1u < route.get_count()  &&  route.at((uint16)(idx-1u))==v->get_pos()  ) {
 						corner_set = route.get_corner_set(idx-1u);
+						travel_dir = route.get_travel_dir(idx-1u);
 					}
 					if(schiene_t* sch = dynamic_cast<schiene_t*>(gr->get_weg(v->get_waytype(), corner_set))) {
-						sch->reserve(self,ribi_t::none);
+						// with corner_set and heading a second convoy sharing this tile on a way
+						// with a vehicle offset can co-reserve it again
+						sch->reserve(self,corner_set,travel_dir);
 					}
 				}
 				// add to crossing

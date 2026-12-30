@@ -218,6 +218,12 @@ public:
 	 */
 	static void cleanup_multitile_buildings_finish_rd();
 
+	// The platform face bit (8) for a stop next to the stop with layout @p nb_layout,
+	// so that both platforms are on the same side of the track.
+	// @p dir : direction between the two stops
+	// @p own_leg : the bend of the other stop if it is on a diagonal way, otherwise ribi_t::none
+	static uint8 get_neighbour_platform_face( uint8 nb_layout, ribi_t::ribi dir, ribi_t::ribi own_leg );
+
 private:
 	// Layout of a stop on the diagonal leg @p way_connection at @p pos. Also clears the
 	// end bits of the neighbouring stops along this leg.

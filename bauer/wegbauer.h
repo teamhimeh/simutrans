@@ -8,6 +8,7 @@
 
 
 #include "../simtypes.h"
+#include "../dataobj/build_cost.h"
 #include "../dataobj/koord3d.h"
 #include "../tpl/vector_tpl.h"
 #include "../tpl/stringhashtable_tpl.h"
@@ -337,6 +338,9 @@ public:
 	/* returns the amount needed to built this way
 	*/
 	sint64 calc_costs();
+
+	/// the costs build() would book now, split into its parts (see build_cost_t)
+	void calc_cost_details(build_cost_t &costs);
 
 	bool check_crossing(const koord zv, const grund_t *bd, const way_desc_t *desc, const player_t *player) const;
 	bool check_powerline(const koord zv, const grund_t *bd) const;

@@ -85,6 +85,7 @@ void script_vm_t::errorfunc(HSQUIRRELVM vm, const SQChar *s_, ...)
 
 		if (script) {
 			script->set_error(buf);
+			script->error_detail = (const char*)buf;
 			// pause game
 			if (script->pause_on_error) {
 				script_api::pause_game();
