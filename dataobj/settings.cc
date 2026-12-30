@@ -350,6 +350,7 @@ settings_t::settings_t() :
 	citycar_route_weight_crowded = 20;
 	citycar_route_weight_vacant = 100;
 	citycar_route_weight_speed = 0;
+	use_route_for_citycars = false;
 	
 	advance_to_end = true;
 	first_come_first_serve = false;
@@ -1304,6 +1305,13 @@ void settings_t::rdwr(loadsave_t *file)
 			// not saved before v64: use the default
 			prohibit_too_new = true;
 		}
+		if(  file->get_OTRP_version() >= 65  ) {
+			file->rdwr_bool( use_route_for_citycars );
+		}
+		else if(  file->is_loading()  ) {
+			// not saved before v65: citycars walk randomly
+			use_route_for_citycars = false;
+		}
 		// v<56: values were never saved; parse_simuconf already set them from simuconf.tab
 		// otherwise the default values of the last one will be used
 	}
@@ -2111,6 +2119,7 @@ void settings_t::parse_simuconf( tabfile_t& simuconf, sint16& disp_width, sint16
 	citycar_route_weight_crowded = contents.get_int("citycar_route_weight_crowded", citycar_route_weight_crowded);
 	citycar_route_weight_vacant = contents.get_int("citycar_route_weight_vacant", citycar_route_weight_vacant);
 	citycar_route_weight_speed = contents.get_int("citycar_route_weight_speed", citycar_route_weight_speed);
+	use_route_for_citycars = contents.get_int("use_route_for_citycars", use_route_for_citycars) != 0;
 	
 	advance_to_end = contents.get_int("advance_to_end", advance_to_end);
 	first_come_first_serve = contents.get_int("first_come_first_serve", first_come_first_serve);

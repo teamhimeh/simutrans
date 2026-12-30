@@ -40,8 +40,7 @@
 /* construct automatic tunnels also as active player */
 //#define AUTOMATIC_TUNNELS
 
-/* citycars have a destination; if they could get near, they dissolve */
-//#define DESTINATION_CITYCARS
+/* citycars with a destination: replaced by settings_t::use_route_for_citycars */
 
 /* need to emulate the mouse pointer with a graphic */
 //#define USE_SOFTPOINTER

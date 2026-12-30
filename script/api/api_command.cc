@@ -301,6 +301,16 @@ struct build_way_args_t {
 		: keep_city_roads(keep_city_roads), overtaking_mode(overtaking_mode), street_flag(street_flag), height_offset(height_offset), vehicle_offset(vehicle_offset), allow_closed_diagonal(allow_closed_diagonal) {}
 };
 
+/// default street flags of a road built by scripts (unless the script gives street_flag)
+static uint8 default_street_flag(const way_desc_t* way)
+{
+	if(  way  &&  way->get_wtyp()==road_wt  &&  way->get_styp()==type_elevated  ) {
+		// citycars do not choose an elevated road as their destination
+		return strasse_t::CITYCAR_NO_TARGET;
+	}
+	return 0;
+}
+
 call_tool_work build_way(player_t* pl, koord3d start, koord3d end, const way_desc_t* way, bool straight, build_way_args_t args)
 {
 	if (way == NULL) {
@@ -326,7 +336,7 @@ SQInteger command_build_way(HSQUIRRELVM vm)
 
 	bool keep_city_roads = false;
 	sint8 overtaking_mode = 1 /*twoway_mode*/;
-	uint8 street_flag = 0;
+	uint8 street_flag = default_street_flag(way);
 	sint8 height_offset = 0;
 	sint8 vehicle_offset = 0;
 
@@ -344,7 +354,8 @@ SQInteger command_build_road(HSQUIRRELVM vm)
 
 	bool keep_city_roads = false;
 	sint8 overtaking_mode = 1 /*twoway_mode*/;
-	uint8 street_flag = 0;
+	// used unless the script gives street_flag
+	uint8 street_flag = default_street_flag(way);
 	sint8 height_offset = 0;
 	sint8 vehicle_offset = 0;
 	bool allow_closed_diagonal = true;
@@ -679,7 +690,7 @@ void export_commands(HSQUIRRELVM vm)
 	 * @param end   coordinate, where work ends
 	 * @param way type of way to be built
 	 * @param straight force building of straight ways, similar as building way with control key pressed
-	 * @param args table of arguments (keep_city_roads, overtaking_mode, street_flag, height_offset, vehicle_offset, allow_closed_diagonal (default true))
+	 * @param args table of arguments (keep_city_roads, overtaking_mode, street_flag (default: road_citycar_no_target for elevated roads, 0 otherwise), height_offset, vehicle_offset, allow_closed_diagonal (default true))
 	 */
 	STATIC register_function(vm, command_build_road, "build_road", 7, ".xt|x|yt|x|yt|x|yb.", true /* static */);
 	/**
