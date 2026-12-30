@@ -22,6 +22,7 @@
 #include "../../descriptor/building_desc.h"
 #include "../../descriptor/roadsign_desc.h"
 #include "../../descriptor/way_obj_desc.h"
+#include "../../dataobj/build_cost.h"
 
 #include <memory> // auto_ptr
 
@@ -385,6 +386,53 @@ SQInteger command_build_road(HSQUIRRELVM vm)
 	}
 	build_way_args_t args(keep_city_roads, overtaking_mode, street_flag, height_offset, vehicle_offset, allow_closed_diagonal);
 	return param<call_tool_work>::push(vm, build_way(pl, start, end, way, straight, args));
+}
+
+
+/**
+ * The cost preview of a two-click tool (the same as shown while dragging the tool):
+ * nothing is built. Returns a table, all money values are in 1/100 credits.
+ */
+SQInteger command_estimate_costs(HSQUIRRELVM vm)
+{
+	player_t* pl = param<player_t*>::get(vm, 2);
+	koord3d start = param<koord3d>::get(vm, 3);
+	koord3d end = param<koord3d>::get(vm, 4);
+	uint16 tool_id = param<uint16>::get(vm, 5);
+	const char* default_param = param<const char*>::get(vm, 6);
+	bool ctrl = param<bool>::get(vm, 7);
+
+	if (pl == NULL) {
+		return sq_raise_error(vm, "Called with player == null");
+	}
+	plainstring dp(default_param); // must outlive the tool, so declared before it
+	std::unique_ptr<tool_t> tool( ::create_tool(tool_id) );
+	two_click_tool_t *tct = dynamic_cast<two_click_tool_t*>(tool.get());
+	if (tct == NULL) {
+		return sq_raise_error(vm, "Tool cannot estimate costs");
+	}
+	tool->set_default_param(dp);
+	const uint8 flags = (ctrl ? tool_t::WFL_CTRL : 0) | tool_t::WFL_SCRIPT;
+	tool->flags = flags;
+	if (!tool->init(pl)) {
+		return sq_raise_error(vm, "Error during initializing tool");
+	}
+	tool->flags = flags; // might be reset by init()
+
+	build_cost_t costs;
+	const bool ok = tct->estimate_drag_costs(pl, start, end, costs);
+
+	sq_newtableex(vm, 9);
+	create_slot(vm, "buildable",    ok);
+	create_slot(vm, "total",        costs.total());
+	create_slot(vm, "building",     costs.building);
+	create_slot(vm, "removing",     costs.removing);
+	create_slot(vm, "terraforming", costs.terraforming);
+	create_slot(vm, "public_fee",   costs.public_fee);
+	create_slot(vm, "refund",       costs.refund);
+	create_slot(vm, "count",        costs.count);
+	create_slot(vm, "error",        costs.error);
+	return 1;
 }
 
 
@@ -867,6 +915,20 @@ void export_commands(HSQUIRRELVM vm)
 	 * @param wayobj type of wayobj to be built
 	 */
 	STATIC register_method(vm, build_wayobj, "build_wayobj", false, true);
+	/**
+	 * The cost preview of a two-click tool (as shown while dragging it): nothing is built.
+	 * The preview is made to match the costs the tool books when it is really used.
+	 * @param pl player to pay for the work
+	 * @param start coordinate, where work begins
+	 * @param end   coordinate, where work ends
+	 * @param tool_id id of the tool (e.g. tool_build_way)
+	 * @param param default parameter of the tool (as for command_x.work)
+	 * @param ctrl true, if the tool is used with ctrl pressed (e.g. straight ways)
+	 * @returns table with the entries buildable (bool), total, building, removing, terraforming,
+	 *          public_fee, refund (in 1/100 credits, positive values are expenses), count and error (string or null)
+	 * @typemask table(player_x,coord3d,coord3d,integer,string,bool)
+	 */
+	STATIC register_function(vm, command_estimate_costs, "estimate_costs", 7, ".xt|x|yt|x|yisb", true /* static */);
 	/**
 	 * Change climate of tile
 	 * @param pl player to pay for the work

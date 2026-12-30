@@ -334,15 +334,86 @@ bool way_builder_t::check_crossing(const koord zv, const grund_t *bd, const way_
 	if (!bd->hat_wege()) {
 		return true;
 	}
+	// tram tracks as third or fourth way: on a road at a crossing (or a closed diagonal)
+	const bool is_tram = wtyp==track_wt  &&  desc->get_styp()==type_tram;
+	if (is_tram  &&  bd->has_two_ways()  &&  bd->hat_weg(road_wt)) {
+		const weg_t *w0 = bd->get_weg_nr(0);
+		const weg_t *w1 = bd->get_weg_nr(1);
+		if (grund_t::is_tram_track(w1)  &&  !bd->has_more_than_two_ways()) {
+			// just a tram track on a road (handled below as before)
+		}
+		else if (w1->get_waytype()!=track_wt) {
+			// road crossing another (not track) way, or two road legs, (plus tram tracks):
+			// the tram track must stay on the road, i.e. it must not use a direction of the other way
+			if (zv==koord(0,0)) {
+				return true;
+			}
+			const ribi_t::ribi own_bit = ribi_t::backward(ribi_type(zv));
+			if (w0->get_waytype()==road_wt  &&  w1->get_waytype()==road_wt) {
+				// closed diagonal of two road legs: the tram track can follow either leg
+				return true;
+			}
+			const weg_t *other = w0->get_waytype()==road_wt ? w1 : w0;
+			if (other->get_waytype()!=water_wt  &&  other->get_waytype()!=air_wt) {
+				// a tram track can overlay other tracks (monorail, maglev, narrow gauge) like it
+				// overlays the road: any direction, also diagonally through the crossing
+				return true;
+			}
+			if ((other->get_ribi_unmasked() & own_bit)!=0) {
+				return false;
+			}
+			// no tram away from a straight crossing: the tram must follow the road
+			if (bd->get_crossing()) {
+				const weg_t *road = bd->get_weg(road_wt);
+				return ribi_t::is_straight(road->get_ribi_unmasked() | own_bit);
+			}
+			return true;
+		}
+		// else a road and a track (rail) leg, the tram track is built over the track leg or the road leg (below)
+	}
+	// a way crossing a road with a tram track on it (the tram track becomes the third way)
+	if (!is_tram  &&  wtyp!=road_wt  &&  wtyp!=track_wt  &&  bd->has_two_ways()  &&  !bd->has_more_than_two_ways()  &&  !bd->hat_weg(wtyp)) {
+		const weg_t *w0 = bd->get_weg_nr(0);
+		const weg_t *w1 = bd->get_weg_nr(1);
+		if (w0->get_waytype()==road_wt  &&  grund_t::is_tram_track(w1)) {
+			// the tram track must lie on the road only, then the crossing is checked against the road
+			if ((w1->get_ribi_unmasked() & ~w0->get_ribi_unmasked())!=0) {
+				return false;
+			}
+			if (!w0->needs_crossing(desc)) {
+				return true;
+			}
+			// closed diagonal: our way on the other leg, away from the road (and its tram track)
+			if (zv!=koord(0,0)  &&  ribi_t::is_bend(w0->get_ribi_unmasked())  &&  (w0->get_ribi_unmasked() & ribi_t::backward(ribi_type(zv)))==0) {
+				return allow_closed_diagonal;
+			}
+			if (!check_owner(w0->get_owner(),player)  ||  (bautyp & tunnel_flag)!=0  ||  bd->ist_tunnel()  ||  (bautyp & elevated_flag)!=0  ||  bd->get_typ()==grund_t::monorailboden) {
+				return false;
+			}
+			if (crossing_logic_t::get_crossing(wtyp, road_wt, 0, 0, welt->get_timeline_year_month())==NULL) {
+				return false;
+			}
+			const ribi_t::ribi w_ribi = w0->get_ribi_unmasked();
+			return  ribi_t::is_straight(w_ribi)
+				&&  !ribi_t::is_single(w_ribi)
+				&&  (ribi_t::is_straight(ribi_type(zv))||zv==koord(0,0))
+				&&  (w_ribi&ribi_type(zv))==0;
+		}
+	}
 	// no triple crossings please
 	if (bd->has_two_ways() && !bd->hat_weg(wtyp)) {
+		return false;
+	}
+	// more than two ways (tram tracks on roads): building another non-tram way is not possible,
+	// except continuing one of the ways here
+	if (bd->has_more_than_two_ways()  &&  !is_tram  &&  !bd->hat_weg(wtyp)) {
 		return false;
 	}
 	// two same-waytype disjoint diagonal legs already coexist here and we're building that
 	// same waytype again (continuing/merging one of them): there is no "other" way to check
 	// a crossing against - both existing slots are already our own waytype, and no
 	// crossing_desc is ever defined for a waytype crossing itself.
-	if (bd->has_two_ways() && bd->get_weg_nr(0)->get_waytype()==wtyp && bd->get_weg_nr(1)->get_waytype()==wtyp) {
+	if (bd->has_two_same_waytype_ways(wtyp)) {
 		return true;
 	}
 	const weg_t *w = bd->get_weg_nr(0);
@@ -535,6 +606,18 @@ sint8 way_builder_t::get_way_height_offset(const grund_t *base) const
 }
 
 
+/// true, if any way on @p gr carries vehicles (topspeed>0), including tram tracks as third or fourth way
+static bool has_way_with_traffic(const grund_t *gr)
+{
+	for(  uint8 i=0;  i<gr->get_way_count();  i++  ) {
+		if(  gr->get_weg_nr(i)->get_desc()->get_topspeed()>0  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
 bool way_builder_t::is_elevated_ground_usable(const grund_t *gr, ribi_t::ribi entry) const
 {
 	// an elevated ground always has a way, that indicates ownership
@@ -641,9 +724,7 @@ bool way_builder_t::check_fixed_height_clearance(const grund_t *gr, koord zv, si
 			return false;
 		}
 		// ways with vehicles and powerlines below need the way height clearance
-		const weg_t *w0 = g->get_weg_nr(0);
-		const weg_t *w1 = g->get_weg_nr(1);
-		const bool has_traffic = (w0  &&  w0->get_desc()->get_topspeed()>0)  ||  (w1  &&  w1->get_desc()->get_topspeed()>0);
+		const bool has_traffic = has_way_with_traffic(g);
 		const bool has_powerline = g->get_leitung()!=NULL;
 		if(  (has_traffic  ||  has_powerline)  &&  z - way_top < clearance  ) {
 			return false;
@@ -845,18 +926,18 @@ bool way_builder_t::is_allowed_step(const grund_t *from, const grund_t *to, sint
 		// cannot build if conversion factor 2, we aren't powerline and way with maximum speed > 0 or powerline 1 tile below
 		// we check 1 tile below.
 		grund_t *to2 = welt->lookup( to->get_pos() + koord3d(0, 0, -1) );
-		if(  to2 && (((bautyp&bautyp_mask)!=leitung  &&  ((to2->get_weg_nr(0)  &&  to2->get_weg_nr(0)->get_desc()->get_topspeed()>0)  ||  to2->get_weg_nr(1)  &&  (to2->get_weg_nr(1)->get_desc()->get_topspeed()>0))) || to2->get_leitung())  ) {
+		if(  to2 && (((bautyp&bautyp_mask)!=leitung  &&  has_way_with_traffic(to2)) || to2->get_leitung())  ) {
 			return false;
 		}
 		if(  height_offset==-1  ) {
 			// we need extra check for bridge tile!
 			to2 = welt->lookup( to->get_pos() + koord3d(0,0,-2) );
-			if(  to2  &&  (to2->get_bridge_slope_extra_height()==2 || (to2->get_bridge_slope_extra_height()==1 && ((to2->get_weg_nr(0)  &&  to2->get_weg_nr(0)->get_desc()->get_topspeed()>0)  ||  (to2->get_weg_nr(1)  &&  to2->get_weg_nr(1)->get_desc()->get_topspeed()>0))))  ) {
+			if(  to2  &&  (to2->get_bridge_slope_extra_height()==2 || (to2->get_bridge_slope_extra_height()==1  &&  has_way_with_traffic(to2)))  ) {
 				// we find bridge here! false
 				return false;
 			}
 			to2 = welt->lookup( to->get_pos() + koord3d(0,0,-3) );
-			if(  to2  &&  to2->get_bridge_slope_extra_height()>1  &&  ((to2->get_weg_nr(0)  &&  to2->get_weg_nr(0)->get_desc()->get_topspeed()>0)  ||  (to2->get_weg_nr(1)  &&  to2->get_weg_nr(1)->get_desc()->get_topspeed()>0))  ) {
+			if(  to2  &&  to2->get_bridge_slope_extra_height()>1  &&  has_way_with_traffic(to2)  ) {
 				// we find bridge here! false
 				return false;
 			}
@@ -1004,14 +1085,9 @@ bool way_builder_t::is_allowed_step(const grund_t *from, const grund_t *to, sint
 		case leitung:
 			ok = !to->is_water()  &&  (to->get_weg(air_wt)==NULL);
 			ok &= !(to->ist_tunnel() && to->hat_wege());
-			if(to->get_weg_nr(0)!=NULL) {
-				// only 90 deg crossings, only a single way
-				ribi_t::ribi w_ribi= to->get_weg_nr(0)->get_ribi_unmasked();
-				ok &= ribi_t::is_straight(w_ribi)  &&  !ribi_t::is_single(w_ribi)  &&  ribi_t::is_straight(ribi_type(zv))  &&  (w_ribi&ribi_type(zv))==0;
-			}
-			if(to->has_two_ways()) {
-				// only 90 deg crossings, only for trams ...
-				ribi_t::ribi w_ribi= to->get_weg_nr(1)->get_ribi_unmasked();
+			// only 90 deg crossings of every way (a second way and tram tracks as third or fourth way included)
+			for(  uint8 i=0;  i<to->get_way_count();  i++  ) {
+				ribi_t::ribi w_ribi= to->get_weg_nr(i)->get_ribi_unmasked();
 				ok &= ribi_t::is_straight(w_ribi)  &&  !ribi_t::is_single(w_ribi)  &&  ribi_t::is_straight(ribi_type(zv))  &&  (w_ribi&ribi_type(zv))==0;
 			}
 			// do not connect to other powerlines
@@ -2653,8 +2729,8 @@ void way_builder_t::check_dual_leg_merges()
 		// merging rebuilds both legs into one way: both must be ours, and no halt may be here
 		// (a halt cannot sit on the resulting junction)
 		if(  gr->is_halt()
-		  ||  !check_owner(gr->get_weg_nr(0)->get_owner(), player_builder)
-		  ||  !check_owner(gr->get_weg_nr(1)->get_owner(), player_builder)  ) {
+		  ||  !check_owner(gr->get_weg_leg(wtyp, 0)->get_owner(), player_builder)
+		  ||  !check_owner(gr->get_weg_leg(wtyp, 1)->get_owner(), player_builder)  ) {
 			route.clear();
 			terraform_index.clear();
 			return;
@@ -3029,7 +3105,7 @@ void way_builder_t::calc_cost_details(build_cost_t &c)
 							||  (keep_existing_city_roads  &&  str->hat_gehweg())
 							||  (keep_existing_faster_ways  &&  str->get_desc()->get_topspeed()>desc->get_topspeed())
 							||  str->is_deletable(player_builder)!=NULL
-							||  (gr->has_two_ways()  &&  gr->get_weg_nr(1)->is_deletable(player_builder)!=NULL) );
+							||  (gr->has_two_ways()  &&  gr->get_weg_nr(1)!=str  &&  gr->get_weg_nr(1)->is_deletable(player_builder)!=NULL) );
 					}
 					else {
 						change_desc = !(
@@ -3039,7 +3115,9 @@ void way_builder_t::calc_cost_details(build_cost_t &c)
 							||  (keep_existing_faster_ways  &&  weg->get_desc()->get_topspeed() > desc->get_topspeed())
 							||  (gr->get_typ() == grund_t::monorailboden  &&  !(bautyp & elevated_flag)  &&  gr->get_weg_nr(0)->get_waytype()==wt) );
 						// a tram track over a crossing removes the crossing (for free)
-						if(  gr->has_two_ways()  &&  (desc->get_styp() == type_tram  ||  weg->get_desc()->get_styp() == type_tram)  &&  gr->get_crossing()  ) {
+						// (only a crossing with this track; a tram track on the road of another crossing stays)
+						if(  gr->has_two_ways()  &&  (desc->get_styp() == type_tram  ||  weg->get_desc()->get_styp() == type_tram)  &&  gr->get_crossing()
+						  &&  (gr->get_weg_nr(0)==weg  ||  gr->get_weg_nr(1)==weg)  ) {
 							change_desc = true;
 						}
 					}
@@ -3318,11 +3396,12 @@ void way_builder_t::build_elevated()
  */
 static bool is_direction_already_built(const grund_t *gr, waytype_t wt, ribi_t::ribi ribi)
 {
-	if(  ribi==ribi_t::none  ||  !gr->has_two_same_waytype_ways()  ||  gr->get_weg_nr(0)->get_waytype()!=wt  ) {
+	if(  ribi==ribi_t::none  ||  !gr->has_two_same_waytype_ways(wt)  ) {
 		return false;
 	}
-	for(  uint8 i=0;  i<2;  i++  ) {
-		if(  (gr->get_weg_nr(i)->get_ribi_unmasked() & ribi)==ribi  ) {
+	const uint8 count = gr->get_weg_count(wt);
+	for(  uint8 i=0;  i<count;  i++  ) {
+		if(  (gr->get_weg_leg(wt, i)->get_ribi_unmasked() & ribi)==ribi  ) {
 			return true;
 		}
 	}
@@ -3390,7 +3469,7 @@ void way_builder_t::build_road()
 				||  (keep_existing_city_roads  &&  str->hat_gehweg())
 				||  (keep_existing_faster_ways  &&  str->get_desc()->get_topspeed()>desc->get_topspeed())
 				||  (player_builder!=NULL  &&  str->is_deletable(player_builder)!=NULL)
-				||  (gr->has_two_ways()  &&  gr->get_weg_nr(1)->is_deletable(player_builder)!=NULL) // do not replace public roads crossing rails of other players
+				||  (gr->has_two_ways()  &&  gr->get_weg_nr(1)!=str  &&  gr->get_weg_nr(1)->is_deletable(player_builder)!=NULL) // do not replace public roads crossing rails of other players
 			) {
 				str->set_way_building(false);// show ribi	
 				//nothing to be done
@@ -3490,8 +3569,10 @@ void way_builder_t::build_track()
 				}
 
 				// build tram track over crossing -> remove crossing
+				// (only a crossing with this track; a tram track on the road of another crossing stays)
 				if(  gr->has_two_ways()  &&  (desc->get_styp() == type_tram  ||  weg->get_desc()->get_styp() == type_tram)  ) {
-					if(  crossing_t *cr = gr->get_crossing()  ) {
+					crossing_t *cr = gr->get_crossing();
+					if(  cr  &&  (gr->get_weg_nr(0)==weg  ||  gr->get_weg_nr(1)==weg)  ) {
 						// change to tram track
 						cr->mark_image_dirty( cr->get_image(), 0);
 						cr->cleanup(player_builder);

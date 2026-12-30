@@ -50,6 +50,7 @@ include("tests/test_way_elevated")
 include("tests/test_way_road")
 include("tests/test_way_runway")
 include("tests/test_way_tram")
+include("tests/test_way_more_than_two")
 include("tests/test_way_tunnel")
 include("tests/test_wayobj")
 include("tests/test_schedule")
@@ -304,6 +305,8 @@ all_tests <- [
 	test_way_tram_build_flat,
 	test_way_tram_build_on_road,
 	test_way_tram_build_across_crossing,
+	test_way_more_than_two_closed_diagonal_trams_build,
+	test_way_more_than_two_closed_diagonal_trams_passing,
 	test_way_tunnel_make_public,
 	test_wayobj_build_straight,
 	test_wayobj_build_disconnected,

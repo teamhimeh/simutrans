@@ -193,10 +193,13 @@ const char *check_tile( const grund_t *gr, const player_t *player, waytype_t wt,
 
 		// now check for direction
 		ribi_t::ribi ribi = w->get_ribi_unmasked();
-		if(  weg_t *w2 = gr->get_weg_nr(1)  ) {
-			if(  w2->is_deletable(player) != NULL ) {
-				// not our way
-				return "Das Feld gehoert\neinem anderen Spieler\n";
+		if(  gr->get_weg_nr(1)  ) {
+			// the second way and tram tracks as third or fourth way
+			for(  uint8 i=1;  i<gr->get_way_count();  i++  ) {
+				if(  gr->get_weg_nr(i)->is_deletable(player) != NULL ) {
+					// not our way
+					return "Das Feld gehoert\neinem anderen Spieler\n";
+				}
 			}
 			if(  !gr->get_crossing()  ) {
 				// If road and tram, we have to check both ribis.
@@ -659,7 +662,7 @@ bool bridge_builder_t::can_place_ramp(player_t *player, const grund_t *gr, wayty
 		else {
 			// If road and tram, we have to check both ribis.
 			ribi_t::ribi ribi = ribi_t::none;
-			for(int i=0;i<2;i++) {
+			for(int i=0;i<grund_t::MAX_WAYS_PER_TILE;i++) {
 				if (const weg_t *w = gr->get_weg_nr(i)) {
 					if (w->get_waytype()!=road_wt  &&  !w->get_desc()->is_tram()) {
 						return false;
@@ -761,11 +764,9 @@ DBG_MESSAGE("bridge_builder_t::build()", "end not ok");
 		return "Tile not empty.";
 	}
 	// check way ownership
-	if(gr_end->hat_wege()) {
-		if(gr_end->get_weg_nr(0)->is_deletable(player)!=NULL) {
-			return "Tile not empty.";
-		}
-		if(gr_end->has_two_ways()  &&  gr_end->get_weg_nr(1)->is_deletable(player)!=NULL) {
+	// (all ways, tram tracks as third or fourth way included)
+	for(  uint8 i=0;  i<gr_end->get_way_count();  i++  ) {
+		if(gr_end->get_weg_nr(i)->is_deletable(player)!=NULL) {
 			return "Tile not empty.";
 		}
 	}
@@ -1287,14 +1288,16 @@ const char *bridge_builder_t::remove(player_t *player, koord3d pos_start, waytyp
 			}
 
 			// removes single signals, bridge head, pedestrians, stops, changes catenary etc
-			weg_t *weg=gr->get_weg_nr(1);
-			if(weg) {
-				gr->remove_everything_from_way(player,weg->get_waytype(),bridge_ribi);
+			// (the last one first: tram tracks as third or fourth way, then the second way)
+			for(  uint8 i=gr->get_way_count();  i>1;  i--  ) {
+				if(  weg_t *other = gr->get_weg_nr(i-1)  ) {
+					gr->remove_everything_from_way(player,other,bridge_ribi);
+				}
 			}
 			gr->remove_everything_from_way(player,wegtyp,bridge_ribi); // removes stop and signals correctly
 
 			// corrects the ways
-			weg = gr->get_weg(wegtyp);
+			weg_t *weg = gr->get_weg(wegtyp);
 			if(  weg  ) {
 				// needs checks, since this fails if it was the last tile
 				weg->set_desc( weg->get_desc() );
