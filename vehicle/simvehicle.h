@@ -957,6 +957,8 @@ public:
 	// takes off and lands vertically at the stop tiles of a vertical schedule
 	bool is_vtol_stop(const grund_t *gr) const;
 	bool is_vtol_arrival() const;
+	// just entered the stop tile of a vertical take off or landing?
+	bool is_vtol_turn_tile() const;
 	bool is_vtol_departure() const;
 	bool is_vtol_landing() const;
 	// Pass stops of a vertical schedule are only flown over. ziel: is the destination of

@@ -70,6 +70,8 @@ include("tests/test_diagonal_elevated")
 include("tests/test_pedestrian")
 
 all_tests <- [
+	test_air_vertical_take_off_back_from_dead_end,
+	test_air_vertical_land_and_taxi_back_from_dead_end,
 	test_air_vertical_between_isolated_stops,
 	test_air_vertical_runway_airport_is_vertical,
 	test_air_vertical_two_aircraft_share_a_stop,

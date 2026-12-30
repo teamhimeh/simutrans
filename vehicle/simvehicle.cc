@@ -320,6 +320,23 @@ uint32 vehicle_base_t::do_drive(uint32 distance)
 					}
 				}
 			}
+
+			// VTOL aircraft do not roll over the stop tile where their route turns back
+			if(  steps_next == 0  &&  get_typ() == obj_t::air_vehicle  &&  static_cast<const air_vehicle_t *>(this)->is_vtol_turn_tile()  ) {
+				const air_vehicle_t *const air = static_cast<const air_vehicle_t *>(this);
+				const uint32 centre = air->get_vtol_centre();
+				steps_next = VEHICLE_STEPS_PER_TILE - 1;
+				if(  air->get_convoi()->get_vehicle_count() == 1  ) {
+					// turn on the spot in the middle of the tile, without using up distance
+					steps_target = centre;
+					steps_done -= centre;
+				}
+				else {
+					// drive to the middle, so that the other aircraft follow onto the tile
+					steps_target = min( steps_target, centre );
+				}
+				break;
+			}
 		}
 
 		if(  steps_next == 0  &&  this->get_waytype() == air_wt  ) {
@@ -7445,6 +7462,19 @@ bool air_vehicle_t::is_vtol_tile(uint32 index) const
 bool air_vehicle_t::is_vtol_landing() const
 {
 	return search_for_stop+1==touchdown  &&  is_vtol_tile(touchdown);
+}
+
+
+// just entered the stop tile of a vertical take off or landing?
+bool air_vehicle_t::is_vtol_turn_tile() const
+{
+	if(  !is_vtol_able()  ) {
+		return false;
+	}
+	// the route events are only kept by the first vehicle
+	const air_vehicle_t *const front = static_cast<const air_vehicle_t *>(cnv->front());
+	const uint32 tile = route_index-1;
+	return (front->state==taxiing  &&  tile==front->takeoff  &&  front->is_vtol_tile(tile))  ||  (tile==front->touchdown  &&  front->is_vtol_landing());
 }
 
 

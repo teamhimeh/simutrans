@@ -584,3 +584,82 @@ function test_air_vertical_remove_way_and_stop_below()
 
 	_av_cleanup(pl)
 }
+
+// hangar - taxiway - dead end stop A, and an isolated stop B behind the hangar: at A the
+// route turns back the way the aircraft came. dir is the direction from the hangar to A.
+function _av_build_dead_end(pl, dir, stop_b)
+{
+	local hangar = coord3d(8, 8, 0)
+	local stop_a = coord3d(8 + 3 * dir, 8, 0)
+	local taxiway = way_desc_x.get_available_ways(wt_air, st_flat)[0]
+	ASSERT_EQUAL(command_x.build_way(pl, hangar, stop_a, taxiway, true), null)
+	ASSERT_EQUAL(command_x.build_station(pl, stop_a, building_desc_x("AirStop")), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, hangar, get_depot_by_wt(wt_air)), null)
+	_av_build_isolated_stop(pl, stop_b)
+	return stop_a
+}
+
+
+function _av_start_at(pl, hangar, positions)
+{
+	local depot = depot_x(hangar.x, hangar.y, hangar.z)
+	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x("Hadley-Page-V1500"))
+	local list = depot.get_convoy_list()
+	local cnv = list[list.len() - 1]
+	cnv.change_schedule(pl, _av_schedule(positions, true))
+	depot.start_convoy(pl, cnv)
+	return cnv
+}
+
+
+// the aircraft must take off at A and not roll over the stop tile
+function test_air_vertical_take_off_back_from_dead_end()
+{
+	local pl = player_x(0)
+	local arrived = []
+	foreach (dir in [-1, 1]) {
+		local stop_b = dir < 0 ? coord3d(12, 8, 0) : coord3d(3, 8, 0)
+		local stop_a = _av_build_dead_end(pl, dir, stop_b)
+		debug.set_game_speed(20)
+		_av_start_at(pl, coord3d(8, 8, 0), [stop_b, stop_a])
+		// a direct flight takes less than 200 steps of the script, rolling over A far more
+		local ok = false
+		for (local i = 0; i < 400 && !ok; i++) {
+			ok = _av_arrivals(stop_b) >= 1
+			sleep()
+		}
+		arrived.append(ok)
+		_av_cleanup(pl)
+	}
+	ASSERT_TRUE(arrived[0])
+	ASSERT_TRUE(arrived[1])
+}
+
+
+// the same when landing: at A the route to the hangar turns back. The aircraft must sink
+// on A, which takes much longer than rolling over the tile.
+function test_air_vertical_land_and_taxi_back_from_dead_end()
+{
+	local pl = player_x(0)
+	local samples = []
+	foreach (dir in [-1, 1]) {
+		local stop_b = dir < 0 ? coord3d(12, 8, 0) : coord3d(3, 8, 0)
+		local hangar = coord3d(8, 8, 0)
+		local stop_a = _av_build_dead_end(pl, dir, stop_b)
+		debug.set_game_speed(20)
+		// from B to the hangar over the stop tile A
+		local cnv = _av_start_at(pl, hangar, [stop_a, stop_b, hangar])
+		local on_a = 0
+		local from_b = false
+		for (local i = 0; i < 1500 && !(from_b && cnv.is_in_depot()); i++) {
+			from_b = from_b || _av_arrivals(stop_b) >= 1
+			local p = cnv.get_pos()
+			if (from_b && p.x == stop_a.x && p.y == stop_a.y) on_a++
+			sleep()
+		}
+		samples.append(on_a)
+		_av_cleanup(pl)
+	}
+	ASSERT_TRUE(samples[0] > 3)
+	ASSERT_TRUE(samples[1] > 3)
+}
