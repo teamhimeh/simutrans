@@ -16,7 +16,7 @@ PR の出し方・触らないファイル・よくある見落とし・テス�
 ルートの `Makefile` を使います。依存パッケージと設定の例は `.github/workflows/` と `.github/build*.sh` にあります。`config.default` は git の管理外です。
 
 - Linux: `config.default` が無いときだけ `autoconf && ./configure` を実行し（あると上書きされます）、`make -j$(nproc)`。実行ファイルはルートの `./sim` にできます。できた `configure` と `autom4te.cache/` はコミットしないでください。
-- Windows（MSYS2 MINGW64）: `config.default` が無ければ `.github/build64.sh` の `echo` の行を例に手で書き、`make -j$(nproc)`。実行ファイルは `build/default/sim.exe` にできます。`STATIC` を書かず `USE_FREETYPE = 0` にしてもビルドできます（bitmap フォントしか読めなくなります）。
+- Windows（MSYS2 UCRT64）: `config.default` が無ければ `.github/build64.sh` の `echo` の行を例に手で書き、`make -j$(nproc)`。実行ファイルは `build/default/sim.exe` にできます。`STATIC` を書かず `USE_FREETYPE = 0` にしてもビルドできます（bitmap フォントしか読めなくなります）。
 - `.github/build*.sh` は CI 用です。MSYS2 のライブラリのファイル名を書き換えるものがあるので、手元でそのまま実行しないでください。
 
 ## テスト
