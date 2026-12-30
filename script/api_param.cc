@@ -585,6 +585,7 @@ namespace script_api {
 		set_slot(vm, "z", v.pos.z);
 		set_slot(vm, "load", (sint32)v.minimum_loading);
 		set_slot(vm, "maximum_load", (sint32)v.maximum_loading);
+		set_slot(vm, "max_freight_weight", (sint32)v.max_freight_weight);
 		set_slot(vm, "wait", (sint32)v.waiting_time_shift);
 		set_slot(vm, "flags", v.get_stop_flags());
 		set_slot(vm, "length_coupling_done", (sint32)v.length_coupling_done);

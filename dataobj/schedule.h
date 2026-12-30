@@ -91,7 +91,8 @@ public:
 		FULL_LOAD_TIME         = 1U << 3, // Always use full load time at stop.
 		REVERSE_DEFAULT		   = 1U << 4, // reverse when next direction is opposite
 		NO_USE_ELECTRIC		   = 1U << 5, // not in service
-		SINGLE_FREIGHT_DESTINATION = 1U << 6  // Freight is loaded for only one destination at a time.
+		SINGLE_FREIGHT_DESTINATION = 1U << 6, // Freight is loaded for only one destination at a time.
+		VERTICAL_TAKE_OFF_LANDING = 1U << 7   // aircraft land on and take off from the stops vertically
 	};
 
 	/**
@@ -178,6 +179,8 @@ public:
 	void set_full_load_time(bool y) { y ? flags |= FULL_LOAD_TIME : flags &= ~FULL_LOAD_TIME; }
 	bool is_single_freight_destination() const { return (flags&SINGLE_FREIGHT_DESTINATION)>0; }
 	void set_single_freight_destination(bool y) { y ? flags |= SINGLE_FREIGHT_DESTINATION : flags &= ~SINGLE_FREIGHT_DESTINATION; }
+	bool is_vertical_take_off_landing() const { return (flags&VERTICAL_TAKE_OFF_LANDING)>0; }
+	void set_vertical_take_off_landing(bool y) { y ? flags |= VERTICAL_TAKE_OFF_LANDING : flags &= ~VERTICAL_TAKE_OFF_LANDING; }
 	uint32 get_additional_base_waiting_time() const { return additional_base_waiting_time; }
 	void set_additional_base_waiting_time(uint32 w) { additional_base_waiting_time = w; }
 	

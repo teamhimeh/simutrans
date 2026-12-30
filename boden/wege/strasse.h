@@ -29,7 +29,8 @@ public:
 		USE_GIVEN_HEIGHT = 1U << 2, // this flag is used only for construction
 		NO_BUILDING      = 1U << 3, // no building can be built adjacent to this road
 		ALLOW_BRANCH_CITYROAD = 1U << 4, // allow branch cityroad from avoid-cityroad
-		PEDESTRIAN_NO_ENTRY	  = 1U << 5  // pedestrian cannot enter this road.
+		PEDESTRIAN_NO_ENTRY	  = 1U << 5, // pedestrian cannot enter this road.
+		CITYCAR_NO_TARGET     = 1U << 6  // citycars are not generated on this road and do not choose it as their destination.
 	};
 
 private:
@@ -167,6 +168,11 @@ public:
 
 	bool get_no_building() const { return street_flags&NO_BUILDING; }
 	void set_no_building(bool s) { s ? street_flags |= NO_BUILDING : street_flags &= ~NO_BUILDING; }
+
+	bool get_citycar_no_target() const { return street_flags&CITYCAR_NO_TARGET; }
+	void set_citycar_no_target(bool s) { s ? street_flags |= CITYCAR_NO_TARGET : street_flags &= ~CITYCAR_NO_TARGET; }
+	// a road which citycars do not enter is never a citycar target, regardless of CITYCAR_NO_TARGET
+	bool is_citycar_target_allowed() const { return (street_flags&(CITYCAR_NO_TARGET|CITYCAR_NO_ENTRY))==0; }
 
 
 };

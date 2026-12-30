@@ -29,7 +29,7 @@ private:
 	uint16 timetochange;
 
 	/// type of object, index into movingobj_typen
-	uint8 movingobjtype;
+	uint16 movingobjtype;
 
 	koord3d pos_next_next;
 
@@ -78,7 +78,7 @@ public:
 
 	void cleanup(player_t *player) OVERRIDE;
 
-	const groundobj_desc_t* get_desc() const { return movingobj_typen[movingobjtype]; }
+	const groundobj_desc_t* get_desc() const { return movingobjtype < movingobj_typen.get_count() ? movingobj_typen[movingobjtype] : NULL; }
 
 	bool is_flying() const OVERRIDE { return get_desc()->get_waytype()==air_wt; }
 

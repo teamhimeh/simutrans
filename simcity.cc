@@ -1120,6 +1120,7 @@ stadt_t::stadt_t(player_t* player, koord pos, sint32 citizens) :
 	next_growth_step = 0;
 	has_low_density = false;
 	has_townhall = false;
+	prohibit_remove = false;
 
 	stadtinfo_options = 3; // citizen and growth
 
@@ -1204,9 +1205,7 @@ stadt_t::stadt_t(player_t* player, koord pos, sint32 citizens) :
 	}
 	city_history_year[0][HIST_CITIZENS]  = get_einwohner();
 	city_history_month[0][HIST_CITIZENS] = get_einwohner();
-#ifdef DESTINATION_CITYCARS
 	number_of_cars = 0;
-#endif
 }
 
 
@@ -1221,6 +1220,7 @@ stadt_t::stadt_t(loadsave_t* file) :
 	next_growth_step = 0;
 	has_low_density = false;
 	has_townhall = false;
+	prohibit_remove = false;
 
 	unsupplied_city_growth = 0;
 	stadtinfo_options = 3;
@@ -1399,6 +1399,14 @@ void stadt_t::rdwr(loadsave_t* file)
 		allow_citygrowth = true;
 	}
 
+	// cityhall is protected against removing/moving (OTRP 65)
+	if(  file->get_OTRP_version() >= 65  ) {
+		file->rdwr_bool(prohibit_remove);
+	}
+	else if(  file->is_loading()  ) {
+		prohibit_remove = false;
+	}
+
 	// save townhall road position
 	if(file->is_version_atleast(102, 3)) {
 		townhall_road.rdwr(file);
@@ -1420,6 +1428,14 @@ void stadt_t::rdwr(loadsave_t* file)
 		step_count = 0;
 		next_step = 0;
 		next_growth_step = 0;
+	}
+
+	// remaining number of citycars for passengers (settings_t::use_route_for_citycars)
+	if(  file->get_OTRP_version() >= 65  ) {
+		file->rdwr_short(number_of_cars);
+	}
+	else if(  file->is_loading()  ) {
+		number_of_cars = 0;
 	}
 
 	if(file->is_loading()) {
@@ -1804,6 +1820,8 @@ void stadt_t::new_month( bool recalc_destinations )
 		recalc_target_attractions();
 	}
 
+	// unused citycars of the last month expire
+	number_of_cars = 0;
 	if(  !private_car_t::list_empty()  &&  welt->get_settings().get_traffic_level() > 0  ) {
 		// spawn eventual citycars
 		// the more transported, the less are spawned
@@ -1835,37 +1853,40 @@ void stadt_t::new_month( bool recalc_destinations )
 		uint32 factor = (uint32)( comp_stats(pax_stat, mail_stat) ? (comp_stats(good_stat, pax_stat) ? comp_factor(good_stat) : comp_factor(pax_stat)) : comp_factor(mail_stat) );
 		factor = log10(factor);
 
-#ifndef DESTINATION_CITYCARS
-		uint16 number_of_cars = simrand( factor * welt->get_settings().get_traffic_level() ) / 16;
+		if(  welt->get_settings().get_use_route_for_citycars()  ) {
+			// citycars are spawned by passengers without (or with crowded) public route, up to this number
+			// statistics are counted when the cars are actually spawned
+			city_history_month[0][HIST_CITYCARS] = 0;
+			number_of_cars = (sint16)min( (uint32)0x7FFF, simrand( factor * welt->get_settings().get_traffic_level() ) / 16 );
+			return;
+		}
+		uint16 cars_to_spawn = simrand( factor * welt->get_settings().get_traffic_level() ) / 16;
 
-		city_history_month[0][HIST_CITYCARS] = number_of_cars;
-		city_history_year[0][HIST_CITYCARS] += number_of_cars;
+		city_history_month[0][HIST_CITYCARS] = cars_to_spawn;
+		city_history_year[0][HIST_CITYCARS] += cars_to_spawn;
 
 		koord k;
 		koord pos = get_zufallspunkt();
 		for (k.y = pos.y - 3; k.y < pos.y + 3; k.y++) {
 			for (k.x = pos.x - 3; k.x < pos.x + 3; k.x++) {
-				if(number_of_cars==0) {
+				if(cars_to_spawn==0) {
 					return;
 				}
 
 				grund_t* gr = welt->lookup_kartenboden(k);
-				if(  gr != NULL  &&  gr->get_weg(road_wt)  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL) {
-					private_car_t* vt = new private_car_t(gr, koord::invalid);
+				// not on a level crossing: the new car would block the crossing for trains or ships
+				if(  gr != NULL  &&  gr->get_weg(road_wt)  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL  &&  gr->get_crossing() == NULL) {
+					private_car_t* vt = new private_car_t(gr, koord3d::invalid);
 					gr->obj_add(vt);
 					welt->sync.add(vt);
-					number_of_cars--;
+					cars_to_spawn--;
 				}
 			}
 		}
 
 		// correct statistics for ungenerated cars
-		city_history_month[0][HIST_CITYCARS] -= number_of_cars;
-		city_history_year[0][HIST_CITYCARS] -= number_of_cars;
-#else
-		city_history_month[0][HIST_CITYCARS] = 0;
-		number_of_cars = simrand( factor * welt->get_settings().get_traffic_level() ) / 16;
-#endif
+		city_history_month[0][HIST_CITYCARS] -= cars_to_spawn;
+		city_history_year[0][HIST_CITYCARS] -= cars_to_spawn;
 	}
 }
 
@@ -2071,6 +2092,11 @@ void stadt_t::step_passagiere()
 			else if(  route_result==haltestelle_t::ROUTE_OVERCROWDED  ) {
 				// overcrowded routes cause unhappiness to be logged
 
+				if(  ispass  ) {
+					// unhappy passengers may go by private car
+					generate_private_cars( origin_pos, dest_pos, start_halt.is_bound() ? start_halt : start_halts[0] );
+				}
+
 				if(  start_halt.is_bound()  ) {
 					start_halt->add_pax_unhappy(pax_left_to_do);
 				}
@@ -2093,10 +2119,10 @@ void stadt_t::step_passagiere()
 					break;
 				}
 				merke_passagier_ziel(dest_pos, color_idx_to_rgb(COL_DARK_ORANGE));
-#ifdef DESTINATION_CITYCARS
-				//citycars with destination
-				generate_private_cars( origin_pos, dest_pos );
-#endif
+				if(  ispass  ) {
+					// passengers without public route go by private car
+					generate_private_cars( origin_pos, dest_pos, start_halts[0] );
+				}
 			}
 
 			// return passenger traffic
@@ -2271,13 +2297,21 @@ void stadt_t::step_passagiere()
 			}
 		}
 
-#ifdef DESTINATION_CITYCARS
-		//citycars with destination
-		generate_private_cars( origin_pos, ziel );
-#endif
+		if(  ispass  ) {
+			// passengers without any stop go by private car
+			generate_private_cars( origin_pos, ziel, halthandle_t() );
+		}
 		merke_passagier_ziel(ziel, color_idx_to_rgb(COL_ORANGE));
 		// we show unhappy instead no route for destination stop
 	}
+}
+
+
+koord stadt_t::get_citycar_destination() const
+{
+	// nearby and large cities are chosen more often, as for passengers
+	const stadt_t *city = target_cities.get_sum_weight()>0 ? pick_any_weighted(target_cities) : this;
+	return city->get_zufallspunkt();
 }
 
 
@@ -2588,6 +2622,10 @@ void stadt_t::check_bau_townhall(bool new_town)
 		// find<> instead of first_obj(): ground objects or ways are sorted before buildings
 		gebaeude_t* gb = gr->find<gebaeude_t>();
 		bool neugruendung = !has_townhall ||  !gb || !gb->is_townhall();
+		if(  !neugruendung  &&  prohibit_remove  ) {
+			// protected cityhall: it stays even if the city has grown
+			return;
+		}
 		bool umziehen = !neugruendung;
 		koord alte_str(koord::invalid);
 		koord best_pos(pos);
@@ -4156,37 +4194,87 @@ void stadt_t::renovate_city_building(gebaeude_t *gb)
 }
 
 
-#ifdef DESTINATION_CITYCARS
-void stadt_t::generate_private_cars(koord pos, koord target)
+// stops which spawned a citycar in the current step (see stadt_t::generate_private_cars())
+static vector_tpl<halthandle_t> citycar_spawned_halts;
+static sint32 citycar_spawned_step = -1;
+
+void stadt_t::generate_private_cars(koord pos, koord target, halthandle_t start_halt)
 {
-	if (!private_car_t::list_empty()  &&  number_of_cars>0  ) {
+	if(  !welt->get_settings().get_use_route_for_citycars()  ||  number_of_cars<=0  ||  private_car_t::list_empty()  ) {
+		return;
+	}
+
+	// at most one car per stop and step
+	if(  citycar_spawned_step!=welt->get_steps()  ) {
+		citycar_spawned_halts.clear();
+		citycar_spawned_step = welt->get_steps();
+	}
+	if(  start_halt.is_bound()  &&  citycar_spawned_halts.is_contained(start_halt)  ) {
+		return;
+	}
+
+	// not all passengers go by car: the chance depends on the traffic level (0..16)
+	if(  simrand(16) >= (uint32)welt->get_settings().get_traffic_level()  ) {
+		return;
+	}
+
+	// find a road near the origin where the car can start
+	grund_t *start_gr = NULL;
+	for(  sint16 r=0;  r<=2  &&  start_gr==NULL;  r++  ) {
 		koord k;
-		for (k.y = pos.y - 1; k.y <= pos.y + 1; k.y++) {
-			for (k.x = pos.x - 1; k.x <= pos.x + 1; k.x++) {
-				if(  grund_t* gr = welt->lookup_kartenboden(k) ) {
-					const weg_t* weg = gr->get_weg(road_wt);
-					if (weg != NULL && (
-								gr->get_weg_ribi_unmasked(road_wt) == ribi_t::northsouth ||
-								gr->get_weg_ribi_unmasked(road_wt) == ribi_t::eastwest
-							)) {
-						// already a car here => avoid congestion
-						if(gr->obj_bei(gr->get_top()-1)->is_moving()) {
-							continue;
-						}
-						private_car_t* vt = new private_car_t(gr, target);
-						gr->obj_add(vt);
-						welt->sync.add(vt);
-						city_history_month[0][HIST_CITYCARS] ++;
-						city_history_year[0][HIST_CITYCARS] ++;
-						number_of_cars --;
-						return;
-					}
+		for(  k.y=pos.y-r;  k.y<=pos.y+r  &&  start_gr==NULL;  k.y++  ) {
+			for(  k.x=pos.x-r;  k.x<=pos.x+r;  k.x++  ) {
+				if(  koord_distance(k,pos)!=(uint32)r  ) {
+					// already checked with smaller r
+					continue;
+				}
+				grund_t *gr = welt->lookup_kartenboden(k);
+				if(  gr  &&  private_car_t::is_valid_spawn_tile(gr)  ) {
+					start_gr = gr;
+					break;
 				}
 			}
 		}
 	}
+	if(  start_gr==NULL  ) {
+		// no road near the origin: the passengers cannot use a car
+		dbg->message("stadt_t::generate_private_cars()", "%s: no car: no free straight road to start near (%i,%i)", get_name(), pos.x, pos.y);
+		return;
+	}
+
+	const koord3d target_pos = private_car_t::find_target_tile(target, 3);
+	if(  target_pos==koord3d::invalid  ||  koord_distance(target_pos, start_gr->get_pos())<2  ) {
+		// no road near the destination, or the destination is just around the corner
+		if(  target_pos==koord3d::invalid  ) {
+			dbg->message("stadt_t::generate_private_cars()", "%s: no car: no valid target road near (%i,%i)", get_name(), target.x, target.y);
+		}
+		else {
+			dbg->message("stadt_t::generate_private_cars()", "%s: no car: target (%i,%i,%i) is too close to the start", get_name(), target_pos.x, target_pos.y, target_pos.z);
+		}
+		return;
+	}
+
+	// this stop made its attempt for this step (even if no route is found, as the route search is expensive)
+	if(  start_halt.is_bound()  ) {
+		citycar_spawned_halts.append(start_halt);
+	}
+
+	private_car_t* vt = new private_car_t(start_gr, target_pos);
+	const char *reason = "";
+	if(  !vt->calc_route_to_target(&reason)  ) {
+		// no route to the destination => remove this car
+		const koord3d from = start_gr->get_pos();
+		dbg->message("stadt_t::generate_private_cars()", "%s: no car: no route from (%i,%i,%i) to (%i,%i,%i): %s", get_name(), from.x, from.y, from.z, target_pos.x, target_pos.y, target_pos.z, reason);
+		private_car_t::destroy_unplaced(vt);
+		return;
+	}
+	// only a car with a valid route uses up the car production of this city
+	number_of_cars --;
+	start_gr->obj_add(vt);
+	welt->sync.add(vt);
+	city_history_month[0][HIST_CITYCARS] ++;
+	city_history_year[0][HIST_CITYCARS] ++;
 }
-#endif
 
 
 /**
@@ -4204,7 +4292,7 @@ static bool can_city_merge_road_legs(const grund_t *gr, ribi_t::ribi ribi)
 		return false;
 	}
 	for(  uint8 i=0;  i<2;  i++  ) {
-		const strasse_t* str = (const strasse_t*)gr->get_weg_nr(i);
+		const strasse_t* str = (const strasse_t*)gr->get_weg_leg(road_wt, i);
 		if(  str->get_avoid_cityroad()  &&  !str->get_allow_branch_cityroad()  ) {
 			return false;
 		}
@@ -4456,7 +4544,8 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 					}
 				}
 				if((err==NULL||*err == 0)  &&   koord_distance( k, end.get_2d())<=5  &&  welt->is_within_limits((end+zv).get_2d())) {
-					bridge_builder_t::build_bridge(NULL, bd->get_pos(), end, zv, bridge_height, bridge, welt->get_city_road());
+					// default: citycars do not choose a bridge as their destination
+					bridge_builder_t::build_bridge(NULL, bd->get_pos(), end, zv, bridge_height, bridge, welt->get_city_road(), twoway_mode, strasse_t::CITYCAR_NO_TARGET, 0);
 					// try to build one connecting piece of road
 					build_road( (end+zv).get_2d(), NULL, false);
 					// try to build a house near the bridge end

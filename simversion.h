@@ -30,9 +30,9 @@
 #define SIM_SERVER_MINOR    0
 // NOTE: increment before next release to enable save/load of new features
 
-#define OTRP_VERSION_MAJOR 64
-#define OTRP_VERSION_MINOR 3
-#define OTRP_VERSION_PATCH 1
+#define OTRP_VERSION_MAJOR 65
+#define OTRP_VERSION_MINOR 0
+#define OTRP_VERSION_PATCH 0
 // NOTE: OTRP_VERSION_MAJOR follows changes of the save data structure.
 // Do not change the version numbers in a pull request; the maintainer increments them before a release.
 

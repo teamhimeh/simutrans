@@ -497,15 +497,15 @@ static grund_t *tool_intern_koord_to_weg_grund(player_t *player, karte_t *welt, 
 		}
 	}
 
-	// tram
+	// tram (any of the track ways, a tram track can also be the third or fourth way next to a rail leg)
 	if(wt==tram_wt) {
-		weg_t *way = gr->get_weg(track_wt);
-		if (way  &&  way->get_desc()->get_styp() == type_tram &&  way->is_deletable(player)==NULL) {
-			return gr;
+		for(  uint8 n=0;  n<gr->get_weg_count(track_wt);  n++  ) {
+			weg_t *way = gr->get_weg_leg(track_wt, n);
+			if (way->get_desc()->get_styp() == type_tram &&  way->is_deletable(player)==NULL) {
+				return gr;
+			}
 		}
-		else {
-			return NULL;
-		}
+		return NULL;
 	}
 
 
@@ -513,8 +513,12 @@ static grund_t *tool_intern_koord_to_weg_grund(player_t *player, karte_t *welt, 
 	if(  !gr->hat_weg(wt)  ) {
 		return NULL;
 	}
-	// check for ownership
-	if(gr->get_weg(wt)->is_deletable(player)!=NULL){
+	// check for ownership (of any way of this waytype, e.g. a tram track on a road leg next to a rail leg)
+	bool own_way = gr->get_weg(wt)->is_deletable(player)==NULL; // also any_wt
+	for(  uint8 n=0;  n<gr->get_weg_count(wt)  &&  !own_way;  n++  ) {
+		own_way = gr->get_weg_leg(wt, n)->is_deletable(player)==NULL;
+	}
+	if(!own_way){
 		// way owner is different from activa player, but we must check wayobj if we need
 		if(  check_wayobj&&gr->get_wayobj(wt)&&gr->get_wayobj(wt)->is_deletable(player)==NULL  ) {
 			// wayobj owner is me. I can delete
@@ -836,6 +840,10 @@ DBG_MESSAGE("tool_remover()",  "removing tunnel  from %d,%d,%d",gr->get_pos().x,
 		// remove town? (when removing townhall)
 		if(gb->is_townhall()) {
 			stadt_t *stadt = gb->get_stadt();
+			if(  stadt  &&  stadt->get_prohibit_remove()  ) {
+				msg = "This cityhall is protected: removing is prohibited.";
+				return false;
+			}
 			if(!welt->remove_city( stadt )) {
 				msg = "Das Feld gehoert\neinem anderen Spieler\n";
 				return false;
@@ -920,7 +928,18 @@ DBG_MESSAGE("tool_remover()",  "took out powerline");
 DBG_MESSAGE("tool_remover()", "removing way");
 
 	waytype_t wt = ignore_wt;
-	if(gr->get_typ()!=grund_t::tunnelboden  ||  gr->has_two_ways()) {
+	if(gr->has_more_than_two_ways()) {
+		// tram tracks as third/fourth way: always remove the last one first
+		weg_t *w = gr->get_weg_nr(gr->get_way_count()-1);
+		if(  const char *err = w->is_deletable(player)  ) {
+			msg = err;
+			return false;
+		}
+		if(  !gr->remove_everything_from_way(player, w, ribi_t::none)  ) {
+			return false;
+		}
+	}
+	else if(gr->get_typ()!=grund_t::tunnelboden  ||  gr->has_two_ways()) {
 		weg_t *w = gr->get_weg_nr(1);
 		if(gr->get_typ()==grund_t::brueckenboden  &&  w==NULL) {
 			// do not delete the middle of a bridge
@@ -1765,10 +1784,7 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 			// check the resulting slope
 			ribi_t::ribi ribis = 0;
 			if( gr1->hat_wege()) {
-				ribis |= gr1->get_weg_nr(0)->get_ribi_unmasked();
-				if(  gr1->get_weg_nr(1)  ) {
-					ribis |= gr1->get_weg_nr(1)->get_ribi_unmasked();
-				}
+				ribis |= gr1->get_all_ways_ribi_unmasked();
 			}
 			if( gr1->get_leitung()) {
 				ribis |= gr1->get_leitung()->get_ribi();
@@ -1971,11 +1987,10 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 
 			// check way ownership
 			if(gr1->hat_wege()) {
-				if(gr1->get_weg_nr(0)->is_deletable(player)!=NULL) {
-					return NOTICE_TILE_FULL;
-				}
-				if(gr1->has_two_ways()  &&  gr1->get_weg_nr(1)->is_deletable(player)!=NULL) {
-					return NOTICE_TILE_FULL;
+				for(  uint8 i=0;  i<gr1->get_way_count();  i++  ) {
+					if(gr1->get_weg_nr(i)->is_deletable(player)!=NULL) {
+						return NOTICE_TILE_FULL;
+					}
 				}
 			}
 
@@ -2167,7 +2182,7 @@ const char *tool_clear_reservation_t::work( player_t *, koord3d pos )
 		}
 
 		// then unreserve the current tile
-		for(unsigned wnr=0;  wnr<2;  wnr++  ) {
+		for(unsigned wnr=0;  wnr<grund_t::MAX_WAYS_PER_TILE;  wnr++  ) {
 
 			schiene_t const* const w = obj_cast<schiene_t>(gr->get_weg_nr(wnr));
 			strasse_t* s = dynamic_cast<strasse_t*>(gr->get_weg_nr(wnr));
@@ -3284,7 +3299,12 @@ bool tool_build_way_t::init( player_t *player, bool called_from_move )
 	if(  !params_parsed  ) {
 		// local tool (default_param is only the way name): use the setting of this client
 		prohibit_one_tile_way = env_t::prohibit_one_tile_way;
+		if(  !street_flag_defaulted  &&  desc  &&  desc->get_wtyp()==road_wt  &&  desc->get_styp()==type_elevated  ) {
+			// default: citycars do not choose an elevated road as their destination (can be changed by the player)
+			street_flag |= strasse_t::CITYCAR_NO_TARGET;
+		}
 	}
+	street_flag_defaulted = true;
 
 	if (  !called_from_move  &&  is_ctrl_pressed()  &&  can_use_gui()  ) {
 		create_win(new overtaking_mode_frame_t(player, this, desc->get_styp()==0||desc->get_styp()==type_tram), w_info, (ptrdiff_t)this);
@@ -4051,7 +4071,7 @@ uint8 tool_build_bridge_t::is_valid_pos(  player_t *player, const koord3d &pos, 
 			}
 			else {
 				// way types are checked, take all ribis
-				for(int i=0;i<2;i++) {
+				for(int i=0;i<grund_t::MAX_WAYS_PER_TILE;i++) {
 					if (const weg_t *w = gr->get_weg_nr(i)) {
 						rw |= w->get_ribi_unmasked();
 					}
@@ -4711,7 +4731,7 @@ const char *tool_wayremover_t::do_work( player_t *player, const koord3d &start, 
 					if(can_delete  &&  gr->get_weg(wt)==NULL) {
 						// remove the remaining ways (tram tracks, which have no tunnel/elevated
 						// ground of their own) with their neighbours' connections
-						for(  uint8 n=0;  n<2  &&  gr->get_weg_nr(0)!=NULL;  n++  ) {
+						for(  uint8 n=0;  n<grund_t::MAX_WAYS_PER_TILE  &&  gr->get_weg_nr(0)!=NULL;  n++  ) {
 							gr->remove_everything_from_way(player,gr->get_weg_nr(0)->get_waytype(),ribi_t::none);
 						}
 						gr->obj_loesche_alle(player);
@@ -5884,17 +5904,42 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 	// the ordinary two-way case (crossing, tram-on-road) where the union of both ribis is
 	// what determines validity/orientation. If either way is straight, this is false and the
 	// existing union-based logic below applies unchanged.
-	const bool disjoint_diagonal_halt = bd->has_two_ways()
-		&&  ribi_t::are_disjoint_legs( bd->get_weg_nr(0)->get_ribi_unmasked(), bd->get_weg_nr(1)->get_ribi_unmasked() );
+	// With tram tracks as third/fourth way, the pair is the two legs of the stop's waytype, or
+	// the way of the stop's waytype and a way on the other (disjoint) leg.
+	const waytype_t halt_leg_wt = (wegtype==tram_wt) ? track_wt : wegtype;
+	const weg_t *halt_leg0 = NULL;
+	const weg_t *halt_leg1 = NULL;
+	if(  bd->has_two_same_waytype_ways(halt_leg_wt)  ) {
+		halt_leg0 = bd->get_weg_leg(halt_leg_wt, 0);
+		halt_leg1 = bd->get_weg_leg(halt_leg_wt, 1);
+	}
+	else if(  bd->has_two_ways()  ) {
+		halt_leg0 = bd->get_weg_nr(0);
+		halt_leg1 = bd->get_weg_nr(1);
+		if(  bd->has_more_than_two_ways()  ) {
+			if(  const weg_t *own = bd->get_weg(halt_leg_wt)  ) {
+				for(  uint8 i=0;  i<bd->get_way_count();  i++  ) {
+					const weg_t *other = bd->get_weg_nr(i);
+					if(  other!=own  &&  ribi_t::are_disjoint_legs( own->get_ribi_unmasked(), other->get_ribi_unmasked() )  ) {
+						halt_leg0 = own;
+						halt_leg1 = other;
+						break;
+					}
+				}
+			}
+		}
+	}
+	const bool disjoint_diagonal_halt = halt_leg0  &&  halt_leg1
+		&&  ribi_t::are_disjoint_legs( halt_leg0->get_ribi_unmasked(), halt_leg1->get_ribi_unmasked() );
 
 	// On such a tile the stop goes on a bend of its own waytype. When both legs are such bends
 	// (a closed diagonal), each leg gets its own platform image (see gebaeude_t::get_tile2()).
 	ribi_t::ribi disjoint_leg_ribi = ribi_t::none;
 	ribi_t::ribi second_leg_ribi = ribi_t::none;
 	if(  disjoint_diagonal_halt  ) {
-		const waytype_t leg_wt = (wegtype==tram_wt) ? track_wt : wegtype;
-		const weg_t *w0 = bd->get_weg_nr(0);
-		const weg_t *w1 = bd->get_weg_nr(1);
+		const waytype_t leg_wt = halt_leg_wt;
+		const weg_t *w0 = halt_leg0;
+		const weg_t *w1 = halt_leg1;
 		const bool leg0_ok = w0->get_waytype()==leg_wt  &&  ribi_t::is_bend( w0->get_ribi_unmasked() );
 		const bool leg1_ok = w1->get_waytype()==leg_wt  &&  ribi_t::is_bend( w1->get_ribi_unmasked() );
 		// unless only the second leg is suitable, keep using the first one (refused below if unsuitable)
@@ -5905,7 +5950,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		}
 		// both platforms belong to the halt owner: the builder must be allowed to use both legs
 		for(  uint8 i=0;  i<2;  i++  ) {
-			weg_t *w = bd->get_weg_nr(i);
+			weg_t *w = const_cast<weg_t *>(i==0 ? w0 : w1);
 			if(  (w==first  ||  second_leg_ribi!=ribi_t::none)  &&  w->is_deletable(player)!=NULL  ) {
 				return "Das Feld gehoert\neinem anderen Spieler\n";
 			}
@@ -5918,10 +5963,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 	// Slope tiles are not handled here: their direction always comes from the slope.
 	bool isolated_halt = false;
 	if(  desc->get_all_layouts()!=4  &&  bd->hat_wege()  &&  bd->get_weg_hang()==slope_t::flat  ) {
-		ribi_t::ribi all_ribi = bd->get_weg_nr(0)->get_ribi_unmasked();
-		if(  bd->has_two_ways()  ) {
-			all_ribi |= bd->get_weg_nr(1)->get_ribi_unmasked();
-		}
+		const ribi_t::ribi all_ribi = bd->get_all_ways_ribi_unmasked();
 		isolated_halt = (all_ribi==ribi_t::none);
 	}
 
@@ -5936,7 +5978,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		}
 		else if(  bd->has_two_ways()  ) {
 			// a crossing or maybe just a tram track on a road ...
-			ribi = bd->get_weg_nr(0)->get_ribi_unmasked()  |  bd->get_weg_nr(1)->get_ribi_unmasked();
+			ribi = bd->get_all_ways_ribi_unmasked();
 		}
 		else if(  bd->hat_wege()  ) {
 			ribi = bd->get_weg_nr(0)->get_ribi_unmasked();
@@ -5958,7 +6000,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		}
 		else if(  bd->has_two_ways()  ) {
 			// a crossing or maybe just a tram track on a road ...
-			ribi = bd->get_weg_nr(0)->get_ribi_unmasked()  |  bd->get_weg_nr(1)->get_ribi_unmasked();
+			ribi = bd->get_all_ways_ribi_unmasked();
 		}
 		else if(  bd->hat_wege()  ) {
 			ribi = bd->get_weg_nr(0)->get_ribi_unmasked();
@@ -5980,7 +6022,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		}
 		else if(  bd->has_two_ways()  ) {
 			// a crossing or maybe just a tram track on a road ...
-			ribi = bd->get_weg_nr(0)->get_ribi_unmasked()  |  bd->get_weg_nr(1)->get_ribi_unmasked();
+			ribi = bd->get_all_ways_ribi_unmasked();
 		}
 		else if(  bd->hat_wege()  ) {
 			ribi = bd->get_weg_nr(0)->get_ribi_unmasked();
@@ -5999,7 +6041,7 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 		// through station
 		if(  bd->has_two_ways()  ) {
 			// a crossing or maybe just a tram track on a road ...
-			ribi = bd->get_weg_nr(0)->get_ribi_unmasked()  |  bd->get_weg_nr(1)->get_ribi_unmasked();
+			ribi = bd->get_all_ways_ribi_unmasked();
 		}
 		else if(  bd->hat_wege()  ) {
 			ribi = bd->get_weg_nr(0)->get_ribi_unmasked();
@@ -6066,7 +6108,8 @@ DBG_MESSAGE("tool_station_aux()", "building %s on square %d,%d for waytype %x", 
 			}
 			if(  !gr  ||  !gr->get_halt().is_bound()  ) {
 				// joined over a slope: the neighbour is on another height, so follow our ways
-				for(  int w = 0;  w < 2;  w++  ) {
+				// (also tram tracks as third or fourth way)
+				for(  uint8 w = 0;  w < bd->get_way_count();  w++  ) {
 					const weg_t *weg = bd->get_weg_nr(w);
 					grund_t *to;
 					if(  weg  &&  bd->get_neighbour( to, weg->get_waytype(), ribi_t::nesw[i] )  &&  to->get_halt().is_bound()  ) {
@@ -6872,10 +6915,7 @@ const char *tool_rotate_building_t::rotate_building_at( player_t *player, koord3
 
 		if(  gr->hat_wege()  ) {
 			// this is almost certainly a station ...
-			ribi_t::ribi all_ribi = gr->get_weg_nr(0)->get_ribi_unmasked();
-			if(  gr->has_two_ways()  ) {
-				all_ribi |= gr->get_weg_nr(1)->get_ribi_unmasked();
-			}
+			const ribi_t::ribi all_ribi = gr->get_all_ways_ribi_unmasked();
 			if(  gr->get_halt().is_bound()  &&  !gb->get_tile2()  &&  desc->get_all_layouts()!=4
 			     &&  gr->get_weg_hang()==slope_t::flat  &&  all_ribi==ribi_t::none  ) {
 				// stop on an isolated way: it may be turned to any direction
@@ -8584,11 +8624,25 @@ const char *tool_add_citycar_t::work( player_t *player, koord3d pos )
 	}
 	grund_t *gr = tool_intern_koord_to_weg_grund( player, welt, pos, road_wt );
 
-	if(  gr != NULL  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL) {
+	// not on a level crossing: the new car would block the crossing for trains or ships
+	if(  gr != NULL  &&  ribi_t::is_twoway(gr->get_weg_ribi_unmasked(road_wt))  &&  gr->find<private_car_t>() == NULL  &&  gr->get_crossing() == NULL) {
 		// add citycar
 		// for debugging purpose, with shift pressed, add 100 cars!
 		for(uint8 i=0; i<(is_shift_pressed()?100:1); i++) {
-			private_car_t* vt = new private_car_t(gr, koord::invalid, default_param);
+			private_car_t* vt = new private_car_t(gr, koord3d::invalid, default_param);
+			if(  welt->get_settings().get_use_route_for_citycars()  &&  !welt->get_cities().empty()  ) {
+				// for debugging: the car drives to a random place in a random city.
+				// The CITYCAR_NO_TARGET flag of the start tile is ignored, but the destination must allow it.
+				const weighted_vector_tpl<stadt_t*> &cities = welt->get_cities();
+				for(  uint8 attempt=0;  attempt<8;  attempt++  ) {
+					const stadt_t *city = cities.get_sum_weight()>0 ? pick_any_weighted(cities) : pick_any(cities);
+					const koord3d target = private_car_t::find_target_tile(city->get_zufallspunkt(), 3);
+					if(  target!=koord3d::invalid  &&  target!=gr->get_pos()  &&  vt->set_target(target)  ) {
+						break;
+					}
+				}
+				// no reachable destination: the car drives randomly
+			}
 			gr->obj_add(vt);
 			welt->sync.add(vt);
 		}
@@ -8674,8 +8728,12 @@ void tool_stop_mover_t::read_start_position(player_t *player, const koord3d &pos
 	}
 	else {
 		waytype[0] = bd->get_weg_nr(0)->get_waytype();
-		if(bd->get_weg_nr(1)) {
-			waytype[1] = bd->get_weg_nr(1)->get_waytype();
+		// the second waytype: two legs of the same waytype may come first, and a tram track can be the third or fourth way
+		for(  uint8 i=1;  i<bd->get_way_count();  i++  ) {
+			if(  bd->get_weg_nr(i)->get_waytype()!=waytype[0]  ) {
+				waytype[1] = bd->get_weg_nr(i)->get_waytype();
+				break;
+			}
 		}
 	}
 	// .. and halt
@@ -9134,7 +9192,7 @@ const char *tool_make_stop_public_t::work( player_t *player, koord3d p )
 				return NOTICE_UNSUITABLE_GROUND;
 			}
 
-			for (int j = 0; j < 2; j++) {
+			for (int j = 0; j < grund_t::MAX_WAYS_PER_TILE; j++) {
 				if (weg_t* w = gr->get_weg_nr(j)) {
 					// no public way with private signs
 					if(  w->has_sign()  ) {
@@ -9147,7 +9205,7 @@ const char *tool_make_stop_public_t::work( player_t *player, koord3d p )
 			}
 
 			bool has_been_announced = false;
-			for (int j = 0; j < 2; j++) {
+			for (int j = 0; j < grund_t::MAX_WAYS_PER_TILE; j++) {
 				if (weg_t* w = gr->get_weg_nr(j)) {
 					// change ownership of way...
 					player_t* wplayer = w->get_owner();
@@ -9240,7 +9298,7 @@ const char *tool_make_stop_public_t::work( player_t *player, koord3d p )
 				sint64 workcost = -welt->scale_with_month_length(halt->calc_maintenance() * welt->get_settings().cst_make_public_months);
 				// the ways of the previous owner are taken over as well
 				FOR(slist_tpl<haltestelle_t::tile_t>, const& i, halt->get_tiles()) {
-					for(  int j=0;  j<2;  j++  ) {
+					for(  int j=0;  j<grund_t::MAX_WAYS_PER_TILE;  j++  ) {
 						if(  weg_t *w=i.grund->get_weg_nr(j)  ) {
 							if(  w->get_owner()==prev_owner  ) {
 								sint64 cost = w->get_desc()->get_maintenance();
@@ -9275,7 +9333,7 @@ const char *tool_make_stop_public_t::work( player_t *player, koord3d p )
 	if(!is_ctrl_pressed()) {
 		FOR(slist_tpl<haltestelle_t::tile_t>, const& i, halt->get_tiles()) {
 			// make way public if any suitable
-			for(  int j=0;  j<2;  j++  ) {
+			for(  int j=0;  j<grund_t::MAX_WAYS_PER_TILE;  j++  ) {
 				if(  weg_t *w=i.grund->get_weg_nr(j)  ) {
 					if(  player_t::check_owner( player, w->get_owner() )  &&  w->get_owner()  ) {
 						// no public ways?
@@ -10426,6 +10484,13 @@ bool tool_undo_t::init( player_t *player )
 bool tool_increase_industry_t::init( player_t * )
 {
 	factory_builder_t::increase_industry_density( false );
+	return false;
+}
+
+
+bool tool_remove_all_citycars_t::init( player_t * )
+{
+	private_car_t::remove_all();
 	return false;
 }
 
@@ -12085,6 +12150,7 @@ bool tool_change_roadsign_t::init( player_t *player )
 /**
  * change city:
  * g[x],[y],[allow_city_growth]
+ * p[x],[y],[prohibit_remove]
  */
 bool tool_change_city_t::init( player_t *player )
 {
@@ -12092,8 +12158,9 @@ bool tool_change_city_t::init( player_t *player )
 		return false;
 	}
 	koord k;
-	sint16 allow_growth;
-	if(  3!=sscanf( default_param, "g%hi,%hi,%hi", &k.x, &k.y, &allow_growth )  ) {
+	sint16 value;
+	const char command = default_param ? default_param[0] : 0;
+	if(  (command != 'g'  &&  command != 'p')  ||  3!=sscanf( default_param+1, "%hi,%hi,%hi", &k.x, &k.y, &value )  ) {
 		return false;
 	}
 	grund_t *gr = welt->lookup_kartenboden(k);
@@ -12102,7 +12169,12 @@ bool tool_change_city_t::init( player_t *player )
 		if (gb) {
 			stadt_t *st = gb->get_stadt();
 			if (st) {
-				st->set_citygrowth_yesno(allow_growth);
+				if(  command == 'p'  ) {
+					st->set_prohibit_remove(value != 0);
+				}
+				else {
+					st->set_citygrowth_yesno(value);
+				}
 				city_info_t *stinfo = dynamic_cast<city_info_t*>(win_get_magic((ptrdiff_t)st));
 				if (stinfo) {
 					stinfo->update_data();
@@ -12807,7 +12879,7 @@ uint8 tool_change_way_offset_t::is_valid_pos(player_t *player, const koord3d &po
 		waytype_t preferred_wt = default_param ? (waytype_t)atoi(default_param) : invalid_wt;
 		waytype_t wt = invalid_wt;
 		if(  is_shift_pressed()  ) {
-			for(  int i = 0;  i < 2;  i++  ) {
+			for(  int i = 0;  i < grund_t::MAX_WAYS_PER_TILE;  i++  ) {
 				weg_t *w = gr->get_weg_nr(i);
 				if(  w  &&  w->get_waytype() != preferred_wt  ) {
 					wt = w->get_waytype();

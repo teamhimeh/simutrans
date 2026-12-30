@@ -97,7 +97,7 @@ const groundobj_desc_t *movingobj_t::random_movingobj_for_climate(climate cl)
 		FOR(vector_tpl<groundobj_desc_t const*>, const i, movingobj_typen) {
 			if (i->is_allowed_climate(cl)) {
 				weight += i->get_distribution_weight();
-				if(weight>=w) {
+				if(weight>w) {
 					return i;
 				}
 			}
@@ -220,14 +220,19 @@ void movingobj_t::rdwr(loadsave_t *file)
 	else {
 		char bname[128];
 		file->rdwr_str(bname, lengthof(bname));
-		groundobj_desc_t *desc = desc_table.get(bname);
-		if(  desc_table.empty()  ||  desc==NULL  ) {
-			movingobjtype = simrand(movingobj_typen.get_count());
+		groundobj_desc_t *desc = desc_table.get( bname );
+		if(  desc==NULL  ) {
+			desc =  desc_table.get( translator::compatibility_name( bname ) );
+		}
+		if(  desc==NULL  ) {
+			dbg->warning( "movingobj_t::rdwr()", "movingobj %s not found, removed", bname );
+			welt->add_missing_paks( bname, karte_t::MISSING_GROUNDOBJ );
+			// out of range: get_desc() returns NULL and objlist_t removes this object
+			movingobjtype = 0xFFFF;
 		}
 		else {
-			movingobjtype = (uint8)desc->get_index();
+			movingobjtype = desc->get_index();
 		}
-		// if not there, desc will be zero
 
 		use_calc_height = true;
 	}

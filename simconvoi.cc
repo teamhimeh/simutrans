@@ -1374,6 +1374,11 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 	// still have to wait before next action?
 	wait_lock -= delta_t;
 	if(wait_lock > 0) {
+		if(  (state==WAITING_FOR_CLEARANCE  ||  state==WAITING_FOR_CLEARANCE_ONE_MONTH  ||  state==WAITING_FOR_CLEARANCE_TWO_MONTHS)
+			&&  anz_vehikel>0  &&  fahr[0]->get_waytype()==air_wt  ) {
+			// an aircraft waiting in the air for its stop sinks meanwhile
+			static_cast<air_vehicle_t *>(fahr[0])->vtol_hover_step(delta_t);
+		}
 		return SYNC_OK;
 	}
 	wait_lock = 0;
@@ -1468,6 +1473,12 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 
 				// now actually move the units
 				sp_soll += (akt_speed*delta_t*speed_magnification/100);
+				if(  fahr[0]->get_waytype()==air_wt  &&  static_cast<air_vehicle_t *>(fahr[0])->vtol_vertical_step(delta_t, sp_soll)  ) {
+					// taking off or landing vertically: stands still
+					akt_speed = 0;
+					sp_soll = 0;
+					break;
+				}
 				uint32 sp_hat = fahr[0]->do_drive(sp_soll);
 				// stop when depot reached ...
 				if(state==INITIAL) {
@@ -1513,6 +1524,10 @@ sync_result convoi_t::sync_step(uint32 delta_t)
 		case WAITING_FOR_CLEARANCE_ONE_MONTH:
 		case WAITING_FOR_CLEARANCE_TWO_MONTHS:
 			// waiting is asynchronous => fixed waiting order and route search
+			// (an aircraft waiting in the air for its stop sinks meanwhile)
+			if(  fahr[0]->get_waytype()==air_wt  ) {
+				static_cast<air_vehicle_t *>(fahr[0])->vtol_hover_step(delta_t);
+			}
 			break;
 
 		case SELF_DESTRUCT:
@@ -1743,7 +1758,7 @@ bool convoi_t::drive_to()
 							 // check if the route circles back on itself (only check the first tile, should be enough)
 							looped = route.is_contained(next_segment.at(1));
 							const grund_t *gr_next = looped ? welt->lookup(next_segment.at(1)) : NULL;
-							if(  gr_next  &&  gr_next->has_two_same_waytype_ways()  ) {
+							if(  gr_next  &&  gr_next->has_two_same_waytype_ways(fahr[0]->get_waytype())  ) {
 								// only the same leg closes a circle: two same-waytype disjoint diagonal
 								// legs are passed one after the other on a circular route over them
 								const weg_t *leg_next = gr_next->get_weg(fahr[0]->get_waytype(), next_segment.get_corner_set(1));
@@ -1902,7 +1917,9 @@ void convoi_t::step()
 						if (route.get_count() > 0) {
 							koord3d const& pos = route.back();
 							if (h == haltestelle_t::get_stoppable_halt(pos, get_owner(),front()->get_waytype())) {
-								state = get_pos() == pos ? LOADING : DRIVING;
+								const air_vehicle_t *const air = dynamic_cast<const air_vehicle_t *>(front());
+								const bool sinking = air  &&  air->is_vtol_landing()  &&  !air->is_on_ground();
+								state = get_pos() == pos  &&  !sinking ? LOADING : DRIVING;
 								break;
 							}
 						}
@@ -2163,8 +2180,9 @@ void convoi_t::new_month()
 	if(  state==NO_ROUTE  ) {
 		get_owner()->report_vehicle_problem( self, get_pos() );
 	}
-	// check for traffic jam
-	if(state==WAITING_FOR_CLEARANCE) {
+	// check for traffic jam (an aircraft waiting in the air for its stop is like a circling one)
+	const air_vehicle_t *const air = anz_vehikel>0 ? dynamic_cast<const air_vehicle_t *>(fahr[0]) : NULL;
+	if(  state==WAITING_FOR_CLEARANCE  &&  !(air  &&  air->is_vtol_hovering())  ) {
 		state = WAITING_FOR_CLEARANCE_ONE_MONTH;
 		// check, if now free ...
 		// might also reset the state!
@@ -2662,7 +2680,10 @@ void convoi_t::ziel_erreicht()
 	// direction. The masked ribi is then 0 and a perfectly good stop was taken for a
 	// waypoint - the schedule advanced on the spot, so e.g. a START_SHIPPED convoy never
 	// waited for its carrier.
-	if(  halt.is_bound() &&  gr->get_weg_ribi_unmasked(v->get_waytype())!=0 && !schedule->get_current_entry().is_pass_stop()  ) {
+	// a VTOL aircraft also stops on a way tile without any connection (there is no direction to check)
+	const air_vehicle_t *const air = dynamic_cast<const air_vehicle_t *>(v);
+	const bool vtol_stop = air  &&  air->is_vtol_stop(gr)  &&  gr->hat_weg(air_wt);
+	if(  halt.is_bound() &&  (gr->get_weg_ribi_unmasked(v->get_waytype())!=0  ||  vtol_stop) && !schedule->get_current_entry().is_pass_stop()  ) {
 		// seems to be a stop, so book the money for the trip
 		halt->book(1, HALT_CONVOIS_ARRIVED);
 		c = self;
@@ -3228,9 +3249,17 @@ void convoi_t::vorfahren()
 	// keep this reservation
 	clear_reserved_tile_if_not_matching_route();
 
+	// VTOL aircraft wait in the middle of the stop tile and lift off from there
+	air_vehicle_t *const air = dynamic_cast<air_vehicle_t *>(fahr[0]);
+	const bool vtol = air  &&  air->is_vtol_departure();
+	const uint32 route_count = route.get_count();
+
 	// the start position should be the last car of this convoy.
 	// add the position which vehicles on to reset the position.
-	insert_route_convoy_on();
+	// (not for VTOL: an inserted tile would shift the take off index)
+	if(  !vtol  ) {
+		insert_route_convoy_on();
+	}
 
 	// using last car's steps value? we also can use this value when coupling at this point.
 	bool using_last_car_steps = go_same_direction;
@@ -3329,7 +3358,11 @@ void convoi_t::vorfahren()
 		state = CAN_START;
 	}
 	else {
-		bool insert_diagonal_step = steps_driven!=0 && insert_route_to_draw_diagonal();
+		// an inserted tile would shift the take off index of a VTOL aircraft
+		bool insert_diagonal_step = !vtol  &&  steps_driven!=0 && insert_route_to_draw_diagonal();
+		if(  air  &&  !vtol  ) {
+			air->shift_runway_indices( route.get_count()-route_count );
+		}
 		// copy route to all coupling convoys in advance.
 		convoihandle_t inspecting = coupling_convoi;
 		while(  inspecting.is_bound()  ) {
@@ -3381,11 +3414,16 @@ void convoi_t::vorfahren()
 				train_length = max(1,train_length);
 			}
 
+			if(  vtol  ) {
+				// the last vehicle must not stay behind the start tile
+				train_length = max( (uint32)(CARUNITS_PER_TILE/2), (uint32)air->get_vtol_train_length() );
+			}
+
 			// now advance all convoi until it is completely on the track
 			fahr[0]->set_leading(false); // switches off signal checks ...
 			uint32 dist = VEHICLE_STEPS_PER_CARUNIT*train_length<<YARDS_PER_VEHICLE_STEP_SHIFT;
 			inspecting = self;
-			if(  using_last_car_steps  ) {
+			if(  using_last_car_steps  &&  !vtol  ) {
 				// we know the exact step of back vehicle.
 				dist += start_step<<YARDS_PER_VEHICLE_STEP_SHIFT;
 			}
@@ -3417,6 +3455,9 @@ void convoi_t::vorfahren()
 				}
 			}
 			fahr[0]->set_leading(true);
+			if(  vtol  ) {
+				static_cast<air_vehicle_t *>(fahr[0])->centre_on_stop_tile();
+			}
 		}
 		if (!at_dest) {
 			state = CAN_START;
@@ -4638,6 +4679,23 @@ sint32 subtract_ticks(uint32 v1, uint32 v2) {
 }
 
 
+/**
+ * weight per unit (kg) of the heaviest goods which can be loaded instead of the given goods.
+ * Used to make sure loading does not exceed max_freight_weight.
+ */
+static uint32 get_heaviest_weight_per_unit(const goods_desc_t *cargo_type)
+{
+	uint32 weight_per_unit = cargo_type->get_weight_per_unit();
+	for(  uint32 i=0;  i<goods_manager_t::get_count();  i++  ) {
+		const goods_desc_t* gd = goods_manager_t::get_info(i);
+		if(  gd->is_interchangeable(cargo_type)  &&  weight_per_unit<gd->get_weight_per_unit()  ) {
+			weight_per_unit = gd->get_weight_per_unit();
+		}
+	}
+	return weight_per_unit;
+}
+
+
 /*
  * a helper function of can_depart() and can_start_shipping()
  * Evaluates departure conditions 1), 2), 4) and 5) below for the whole coupled chain.
@@ -4672,7 +4730,9 @@ static void check_departure_conditions(convoihandle_t cnv, uint32 arrived_time, 
 	while(  c.is_bound()  ) {
 		const schedule_entry_t e = c->get_schedule()->get_current_entry();
 		// And check the loading condition: load enough? maximum waiting time? coupling done?
-		const bool loading_level_cond = (c->get_schedule()->get_current_entry().maximum_loading<c->get_schedule()->get_current_entry().minimum_loading)?(c->get_loading_level() >= e.minimum_loading):(c->get_capacity_left()<=0); // minimum loading
+		bool loading_level_cond = (c->get_schedule()->get_current_entry().maximum_loading<c->get_schedule()->get_current_entry().minimum_loading)?(c->get_loading_level() >= e.minimum_loading):(c->get_capacity_left()<=0); // minimum loading
+		// reaching the max freight weight counts as fully loaded
+		loading_level_cond |= c->is_freight_weight_full();
 		const bool waiting_time_cond = (e.waiting_time_shift > 0  &&  world()->get_ticks() - arrived_time > (world()->ticks_per_world_month / e.waiting_time_shift) ); // waiting time
 		bool c_cond = loading_level_cond; // condition of this convoy
 		c_cond |= c->get_no_load()||c->is_invalid_convoy(); // no load
@@ -5161,6 +5221,9 @@ void convoi_t::hat_gehalten(halthandle_t halt, uint32 halt_length_in_vehicle_ste
 	inthashtable_tpl<uint16, vector_tpl<halthandle_t>> destination_halts;
 	calc_loading_destination_halts(halt, destination_halts);
 
+	// max freight weight (kg) of this stop. 0 means no limit.
+	const uint32 max_freight_weight = (uint32)schedule->get_current_entry().max_freight_weight * 1000;
+
 	// fetch fresh cargos.
 	if(  loading_needed  ) {
 		FOR(vector_tpl<uint16>, category_idx, goods_catg_index) {
@@ -5194,7 +5257,17 @@ void convoi_t::hat_gehalten(halthandle_t halt, uint32 halt_length_in_vehicle_ste
 		}
 		bool allow_overload_car = (v->get_cargo_type()->get_catg_index()==0)&&(world()->get_settings().is_allow_overloading());
 		const uint16 max_load_percentage = allow_overload_car ? ( uint16)get_schedule()->get_current_entry().maximum_loading: (uint16)min(get_schedule()->get_current_entry().maximum_loading,100);
-		const uint16 capacity_left = (v->get_cargo_max()*max_load_percentage/100 > v->get_total_cargo())?v->get_cargo_max()*max_load_percentage/100 - v->get_total_cargo(): 0;
+		uint16 capacity_left = (v->get_cargo_max()*max_load_percentage/100 > v->get_total_cargo())?v->get_cargo_max()*max_load_percentage/100 - v->get_total_cargo(): 0;
+		if(  max_freight_weight>0  &&  capacity_left>0  ) {
+			// do not load beyond the max freight weight.
+			// (recalculated here because vehicles before this one may have loaded or unloaded)
+			const uint32 freight_weight = get_freight_weight();
+			const uint32 weight_per_unit = get_heaviest_weight_per_unit( v->get_cargo_type() );
+			if(  weight_per_unit>0  ) {
+				const uint32 weight_left = max_freight_weight>freight_weight ? max_freight_weight-freight_weight : 0;
+				capacity_left = (uint16)min( (uint32)capacity_left, weight_left/weight_per_unit );
+			}
+		}
 
 		if(  loading_needed  &&  capacity_left > 0  &&  halt->gibt_ab(v->get_cargo_type())  &&  vehicles_loading > i  ) {
 			// load if: unloaded something (might go back) or previous non-filled car requested different cargo type
@@ -5677,6 +5750,51 @@ void convoi_t::calc_loading()
 	// since weight has changed
 	recalc_data=true;
 }
+
+uint32 convoi_t::get_freight_weight() const
+{
+	uint32 weight = 0;
+	for(  uint8 i=0;  i<anz_vehikel;  i++  ) {
+		weight += fahr[i]->get_cargo_weight();
+	}
+	return weight;
+}
+
+
+bool convoi_t::is_freight_weight_full() const
+{
+	const schedule_entry_t &entry = schedule->get_current_entry();
+	const uint32 max_freight_weight = (uint32)entry.max_freight_weight * 1000;
+	if(  max_freight_weight==0  ) {
+		return false;
+	}
+	const uint32 freight_weight = get_freight_weight();
+	if(  freight_weight>=max_freight_weight  ) {
+		return true;
+	}
+	// The limit is not reached exactly, but if no vehicle can take one more unit
+	// without exceeding it, the convoy cannot load any more.
+	const uint32 weight_left = max_freight_weight - freight_weight;
+	for(  uint8 i=0;  i<anz_vehikel;  i++  ) {
+		const vehicle_t *v = fahr[i];
+		const goods_desc_t *g = v->get_cargo_type();
+		if(  g==goods_manager_t::none  ||  v->get_cargo_max()==0  ||  goods_manager_t::is_shipping_goods( g )  ) {
+			continue;
+		}
+		// same capacity limit as in hat_gehalten()
+		const bool allow_overload_car = (g->get_catg_index()==0)&&(welt->get_settings().is_allow_overloading());
+		const uint32 max_load_percentage = allow_overload_car ? (uint32)entry.maximum_loading : min((uint32)entry.maximum_loading, 100u);
+		if(  (uint32)v->get_total_cargo() >= (uint32)v->get_cargo_max()*max_load_percentage/100  ) {
+			continue; // this vehicle is full anyway
+		}
+		const uint32 weight_per_unit = get_heaviest_weight_per_unit( g );
+		if(  weight_per_unit<=weight_left  ) {
+			return false; // still can load
+		}
+	}
+	return true;
+}
+
 
 sint32 convoi_t::get_max_loading() const
 {
@@ -7505,7 +7623,7 @@ ribi_t::ribi convoi_t::get_reserved_tiles_travel_dir(uint32 index) const
 
 
 void convoi_t::clear_reserved_tiles(){
-	dbg->message("convoi_t::clear_reserved_tiles()","%s clear its reserved tiles",get_name());
+	// dbg->message("convoi_t::clear_reserved_tiles()","%s clear its reserved tiles",get_name());
 	if(  reserved_tiles.get_count()==0  ) {
 		// nothing to do.
 		return;
@@ -7545,15 +7663,23 @@ void convoi_t::calc_crossing_reservation() {
 			continue;
 		}
 		// calculate distance to reserve
-		const weg_t* w1 = gr->get_weg_nr(0);
-		const weg_t* w2 = gr->get_weg_nr(1);
+		// our way and the other way of the crossing (a tram track on the road of a crossing
+		// is the third way, then the other way is the one crossing the road)
+		const crossing_desc_t* cr_desc = cr->get_desc();
+		waytype_t own_wt = front()->get_waytype();
+		if(  own_wt==track_wt  &&  cr_desc->get_waytype(0)!=track_wt  &&  cr_desc->get_waytype(1)!=track_wt  ) {
+			own_wt = road_wt;
+		}
+		const waytype_t other_wt = cr_desc->get_waytype(0)==own_wt ? cr_desc->get_waytype(1) : cr_desc->get_waytype(0);
+		const weg_t* w1 = sch1;
+		const weg_t* w2 = gr->get_weg(other_wt);
 		if(  !w1  ||  !w2  ) {
 			// way does not exist?
 			continue;
 		}
-		uint16 max_speed_1 = w1->get_waytype()==front()->get_waytype() ? w1->get_max_speed() : w2->get_max_speed();
+		uint16 max_speed_1 = w1->get_max_speed();
 		max_speed_1 = min(max_speed_1, speed_to_kmh(min_top_speed));
-		const uint16 max_speed_2 = w1->get_waytype()==front()->get_waytype() ? w2->get_max_speed() : w1->get_max_speed();
+		const uint16 max_speed_2 = w2->get_max_speed();
 		// max_speed_2 can be 0. ex) crossing with a narrow river
 		const uint8 distance = max_speed_2>0 ? cr->get_length()*max_speed_1/max_speed_2 : 1;
 		const uint16 res_start_idx = max(i-distance,1);

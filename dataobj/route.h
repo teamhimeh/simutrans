@@ -43,12 +43,17 @@ private:
 
 	void postprocess_water_route(karte_t *welt);
 
+	/// true, if the last search was aborted because of too many steps
+	bool step_limit_reached = false;
+
 	static inline uint32 calc_distance( const koord3d &p1, const koord3d &target )
 	{
 		return koord_distance(p1, target);
 	}
 
 public:
+	bool is_step_limit_reached() const { return step_limit_reached; }
+
 	enum route_result_t {
 		no_route                   = 0,
 		valid_route                = 1,
