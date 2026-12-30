@@ -507,6 +507,11 @@ void schedule_gui_t::init(schedule_t* schedule_, player_t* player, convoihandle_
 		bt_single_freight_destination.pressed = schedule->is_single_freight_destination();
 		add_component(&bt_single_freight_destination,3);
 
+		bt_vertical_take_off_landing.init(button_t::square_state, "Vertical take off and landing (one tile long at most)");
+		bt_vertical_take_off_landing.set_tooltip("Aircraft land on and take off from the stops of this schedule vertically. Only for convoys whose total length is at most one tile (16).");
+		bt_vertical_take_off_landing.add_listener(this);
+		add_component(&bt_vertical_take_off_landing,3);
+
 
 		// max speed setting
 		lb_max_speed.set_tooltip(translator::translate("Limits the max speed of all convoys on this line."));
@@ -1835,6 +1840,10 @@ dbg->message("schedule_gui_t::action_triggered()","comp=%p combo=%p",comp,&line_
 		schedule->set_full_load_time(!schedule->is_full_load_time());
 		bt_full_load_time.pressed = schedule->is_full_load_time();
 	}
+	else if(comp == &bt_vertical_take_off_landing) {
+		schedule->set_vertical_take_off_landing(!schedule->is_vertical_take_off_landing());
+		bt_vertical_take_off_landing.pressed = schedule->is_vertical_take_off_landing();
+	}
 	else if(comp == &bt_single_freight_destination) {
 		schedule->set_single_freight_destination(!schedule->is_single_freight_destination());
 		bt_single_freight_destination.pressed = schedule->is_single_freight_destination();
@@ -2173,6 +2182,8 @@ void schedule_gui_t::update_route_time_label()
 
 void schedule_gui_t::draw(scr_coord pos, scr_size size)
 {
+	// the schedule may be replaced (revert, line selection)
+	bt_vertical_take_off_landing.pressed = schedule->is_vertical_take_off_landing();
 	update_line_route_overlay();
 	route_overlay.poll();
 	update_route_time_label();
@@ -2264,6 +2275,7 @@ void schedule_gui_t::extract_schedule_settings(bool yesno) {
 	bt_full_load_acceleration.set_visible(yesno);
 	bt_full_load_time.set_visible(yesno);
 	bt_single_freight_destination.set_visible(yesno);
+	bt_vertical_take_off_landing.set_visible(schedule->get_waytype()==air_wt  &&  yesno);
 	lb_max_speed.set_visible(yesno);
 	numimp_max_speed.set_visible(yesno);
 	lb_departure_slot_group.set_visible(yesno);

@@ -8,6 +8,7 @@
 // list  containing all tests
 //
 
+include("tests/test_air_vertical")
 include("tests/test_building")
 include("tests/test_city")
 include("tests/test_climate")
@@ -69,6 +70,31 @@ include("tests/test_diagonal_elevated")
 include("tests/test_pedestrian")
 
 all_tests <- [
+	test_air_vertical_take_off_back_from_dead_end,
+	test_air_vertical_land_and_taxi_back_from_dead_end,
+	test_air_vertical_convoy_of_two,
+	test_air_vertical_convoy_of_four,
+	test_air_vertical_convoy_of_mixed_lengths,
+	test_air_vertical_convoy_of_mixed_lengths_all_directions,
+	test_air_vertical_convoy_flag_changed_in_flight,
+	test_air_vertical_long_convoy_uses_runway,
+	test_air_vertical_short_convoy_without_flag_uses_runway,
+	test_air_vertical_convoys_wait_in_the_air,
+	test_air_vertical_taxi_below_waiting_convoy,
+	test_air_vertical_convoy_take_off_back_from_dead_end,
+	test_air_vertical_between_isolated_stops,
+	test_air_vertical_runway_airport_is_vertical,
+	test_air_vertical_two_aircraft_share_a_stop,
+	test_air_vertical_no_flag_uses_runway,
+	test_air_vertical_flag_removed_in_flight,
+	test_air_vertical_remove_way_and_stop_below,
+	test_air_vertical_waits_in_the_air,
+	test_air_vertical_flagged_pass_stop,
+	test_air_vertical_stop_and_pass_stop,
+	test_air_vertical_runway_take_off_over_pass_stop,
+	test_air_vertical_runway_take_off_from_bend,
+	test_air_vertical_flag_changed_on_line,
+	test_air_vertical_taxi_below_waiting_aircraft,
 	test_switch_image_override_scripted,
 	test_switch_image_auto_rail,
 	test_building_build_house_invalid_param,
