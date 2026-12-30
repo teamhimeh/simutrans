@@ -103,7 +103,8 @@ bool groundobj_t::successfully_loaded()
 
 	delete [] groundobj_list_per_climate;
 	groundobj_list_per_climate = new weighted_vector_tpl<uint32>[MAX_CLIMATES];
-	for(  uint32 typ=0;  typ<groundobj_typen.get_count()-1;  typ++  ) {
+	// desc_table, not groundobj_typen: the latter holds a NULL when there is no groundobj
+	for(  uint32 typ=0;  typ<desc_table.get_count();  typ++  ) {
 		// add this groundobj to climates
 		for(  uint8 j=0;  j<MAX_CLIMATES;  j++  ) {
 			if(  groundobj_typen[typ]->is_allowed_climate((climate)j)  ) {
@@ -128,6 +129,18 @@ bool groundobj_t::register_desc(groundobj_desc_t *desc)
 
 
 
+// true, if there is something to see on this slope in at least one season
+static bool has_image_on_slope(const groundobj_desc_t *desc, slope_t::type slope)
+{
+	for(  uint8 season=0;  season<desc->get_seasons();  season++  ) {
+		if(  desc->get_image_id(season,slope)!=IMG_EMPTY  ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
 /**
  * also checks for distribution values
  */
@@ -140,7 +153,7 @@ const groundobj_desc_t *groundobj_t::random_groundobj_for_climate(climate_bits c
 
 	int weight = 0;
 	FOR(  vector_tpl<groundobj_desc_t const*>,  const i,  groundobj_typen  ) {
-		if(  i->is_allowed_climate_bits(cl)  &&  (slope == slope_t::flat  ||  (i->get_phases() >= slope  &&  i->get_image_id(0,slope)!=IMG_EMPTY  )  )  ) {
+		if(  i->is_allowed_climate_bits(cl)  &&  has_image_on_slope(i,slope)  ) {
 			weight += i->get_distribution_weight();
 		}
 	}
@@ -150,9 +163,9 @@ const groundobj_desc_t *groundobj_t::random_groundobj_for_climate(climate_bits c
 		const int w=simrand(weight);
 		weight = 0;
 		FOR(vector_tpl<groundobj_desc_t const*>, const i, groundobj_typen) {
-			if(  i->is_allowed_climate_bits(cl)  &&  (slope == slope_t::flat  ||  (i->get_phases() >= slope  &&  i->get_image_id(0,slope)!=IMG_EMPTY  )  )  ) {
+			if(  i->is_allowed_climate_bits(cl)  &&  has_image_on_slope(i,slope)  ) {
 				weight += i->get_distribution_weight();
-				if(weight>=w) {
+				if(weight>w) {
 					return i;
 				}
 			}
@@ -168,7 +181,7 @@ uint16 groundobj_t::random_groundobj_for_climate_intern(climate cl)
 {
 	// now weight their distribution
 	weighted_vector_tpl<uint32> const& g = groundobj_list_per_climate[cl];
-	return g.empty() ? 0xFFFF : pick_any_weighted(g);
+	return g.get_sum_weight()==0 ? 0xFFFF : pick_any_weighted(g);
 }
 
 
@@ -252,12 +265,14 @@ void groundobj_t::rdwr(loadsave_t *file)
 			desc =  desc_table.get( translator::compatibility_name( bname ) );
 		}
 		if(  desc==NULL  ) {
-			groundobjtype = simrand(groundobj_typen.get_count());
+			dbg->warning( "groundobj_t::rdwr()", "groundobj %s not found, removed", bname );
+			welt->add_missing_paks( bname, karte_t::MISSING_GROUNDOBJ );
+			// out of range: get_desc() returns NULL and objlist_t removes this object
+			groundobjtype = 0xFFFF;
 		}
 		else {
 			groundobjtype = desc->get_index();
 		}
-		// if not there, desc will be zero
 	}
 }
 

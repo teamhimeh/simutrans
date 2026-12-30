@@ -8,6 +8,7 @@
 // list  containing all tests
 //
 
+include("tests/test_air_vertical")
 include("tests/test_building")
 include("tests/test_city")
 include("tests/test_climate")
@@ -49,6 +50,7 @@ include("tests/test_way_elevated")
 include("tests/test_way_road")
 include("tests/test_way_runway")
 include("tests/test_way_tram")
+include("tests/test_way_more_than_two")
 include("tests/test_way_tunnel")
 include("tests/test_wayobj")
 include("tests/test_schedule")
@@ -69,6 +71,31 @@ include("tests/test_diagonal_elevated")
 include("tests/test_pedestrian")
 
 all_tests <- [
+	test_air_vertical_take_off_back_from_dead_end,
+	test_air_vertical_land_and_taxi_back_from_dead_end,
+	test_air_vertical_convoy_of_two,
+	test_air_vertical_convoy_of_four,
+	test_air_vertical_convoy_of_mixed_lengths,
+	test_air_vertical_convoy_of_mixed_lengths_all_directions,
+	test_air_vertical_convoy_flag_changed_in_flight,
+	test_air_vertical_long_convoy_uses_runway,
+	test_air_vertical_short_convoy_without_flag_uses_runway,
+	test_air_vertical_convoys_wait_in_the_air,
+	test_air_vertical_taxi_below_waiting_convoy,
+	test_air_vertical_convoy_take_off_back_from_dead_end,
+	test_air_vertical_between_isolated_stops,
+	test_air_vertical_runway_airport_is_vertical,
+	test_air_vertical_two_aircraft_share_a_stop,
+	test_air_vertical_no_flag_uses_runway,
+	test_air_vertical_flag_removed_in_flight,
+	test_air_vertical_remove_way_and_stop_below,
+	test_air_vertical_waits_in_the_air,
+	test_air_vertical_flagged_pass_stop,
+	test_air_vertical_stop_and_pass_stop,
+	test_air_vertical_runway_take_off_over_pass_stop,
+	test_air_vertical_runway_take_off_from_bend,
+	test_air_vertical_flag_changed_on_line,
+	test_air_vertical_taxi_below_waiting_aircraft,
 	test_switch_image_override_scripted,
 	test_switch_image_auto_rail,
 	test_building_build_house_invalid_param,
@@ -97,6 +124,15 @@ all_tests <- [
 	test_city_add_near_map_border,
 	test_city_townhall_rebuild_without_road_at_map_border,
 	test_city_change_size_invalid_params,
+	test_city_move_cityhall,
+	test_city_move_cityhall_city_not_found,
+	test_city_move_cityhall_by_other_player,
+	test_city_move_cityhall_invalid_place,
+	test_city_prohibit_remove_flag,
+	test_city_prohibit_remove_remover,
+	test_city_prohibit_remove_allows_move,
+	test_city_prohibit_remove_no_renewal,
+	test_city_no_prohibit_remove_renewal,
 	test_climate_invalid,
 	test_climate_flat,
 	test_climate_cliff,
@@ -271,6 +307,8 @@ all_tests <- [
 	test_way_tram_build_flat,
 	test_way_tram_build_on_road,
 	test_way_tram_build_across_crossing,
+	test_way_more_than_two_closed_diagonal_trams_build,
+	test_way_more_than_two_closed_diagonal_trams_passing,
 	test_way_tunnel_make_public,
 	test_wayobj_build_straight,
 	test_wayobj_build_disconnected,

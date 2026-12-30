@@ -21,7 +21,7 @@
 
 class karte_ptr_t;
 
-#define MAP_MAX_BUTTONS (25)
+#define MAP_MAX_BUTTONS (26)
 
 /**
  * Minimap window
@@ -68,6 +68,7 @@ private:
 	gui_scrollpane_t* p_scrolly;
 
 	button_t filter_buttons[MAP_MAX_BUTTONS];
+	button_t b_citycar_list;
 	button_t zoom_buttons[2];
 	button_t b_rotate45;
 	button_t b_show_convoi;

@@ -98,6 +98,21 @@ See `.github/workflows/otrp-automated-tests.yml` for the workflow configuration.
 - `run-automated-tests.sh` - Test runner script
 - `simutrans-test-base.zip` - Test environment (pak files, fonts, etc.)
 
+## Aircraft convoys in the tests
+
+A saved map keeps its own `max_air_convoi_length`, and `config/simuconf.tab` of a pak set only
+applies to new maps. So the map of the tests, `automated-tests/empty-16x16.sve`, is saved with the
+value 8. To change it, either save that map again from a game with the wanted value, or patch it:
+decompress it with gzip, change the value in the settings block and compress it again (the value
+is a single byte; find it by comparing with a map which differs only in this setting).
+
+The aircraft which can be coupled are made only for the tests (sources in `test-aircraft/`).
+To rebuild their pak, run in that directory
+
+    makeobj pak64 vehicle.test_copters.pak test_copters.dat
+
+and replace `simutrans-test-base/pak/vehicle.test_copters.pak` in `simutrans-test-base.zip`.
+
 ## Unit test for script save names
 
 `world.save_game()` validates the name with `utils/save_filename.cc`. That validator has its own

@@ -57,6 +57,7 @@ function loading_slot_fixture(load, wait = 0, spacing = 4, shift = 0, tolerance 
 		depots.append(depot)
 	}
 	ASSERT_EQUAL(halt_x.get_halt(coord3d(4, 7, 0), pl).id, halt_x.get_halt(coord3d(5, 7, 0), pl).id)
+	// faster than TEST_GAME_SPEED: these tests wait for month boundaries and check ticks
 	debug.set_game_speed(100)
 	return { convoys = convoys, depots = depots }
 }

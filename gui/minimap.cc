@@ -7,6 +7,7 @@
 #include "../simcolor.h"
 #include "../simconvoi.h"
 #include "../vehicle/simvehicle.h"
+#include "../vehicle/simroadtraffic.h"
 #include "../simworld.h"
 #include "../simdepot.h"
 #include "../simhalt.h"
@@ -973,13 +974,11 @@ void minimap_t::calc_map_pixel(const koord k)
 				// now calc again ...
 				sint32 cargo=0;
 
-				// maximum two ways for one ground
+				// all ways of the ground (tram tracks as third and fourth way included)
 				const weg_t *w=gr->get_weg_nr(0);
 				if(w) {
-					cargo = w->get_statistics(WAY_STAT_GOODS);
-					const weg_t *w=gr->get_weg_nr(1);
-					if(w) {
-						cargo += w->get_statistics(WAY_STAT_GOODS);
+					for(  uint8 i=0;  i<gr->get_way_count();  i++  ) {
+						cargo += gr->get_weg_nr(i)->get_statistics(WAY_STAT_GOODS);
 					}
 					if(  cargo > max_cargo  ) {
 						max_cargo = cargo;
@@ -1000,12 +999,11 @@ void minimap_t::calc_map_pixel(const koord k)
 				// now calc again ...
 				sint32 passed=0;
 
-				// maximum two ways for one ground
+				// all ways of the ground (tram tracks as third and fourth way included)
 				const weg_t *w=gr->get_weg_nr(0);
 				if(w) {
-					passed = w->get_statistics(WAY_STAT_CONVOIS);
-					if(  weg_t *w=gr->get_weg_nr(1)  ) {
-						passed += w->get_statistics(WAY_STAT_CONVOIS);
+					for(  uint8 i=0;  i<gr->get_way_count();  i++  ) {
+						passed += gr->get_weg_nr(i)->get_statistics(WAY_STAT_CONVOIS);
 					}
 					if(  passed > max_passed  ) {
 						max_passed = passed;
@@ -1159,13 +1157,14 @@ static const struct {
 	{ "MAP_CLIMATES",     minimap_t::MAP_CLIMATES },
 	{ "MAP_CITIZENS",     minimap_t::MAP_CITIZENS },
 	{ "MAP_CITY_GROWTH",  minimap_t::MAP_CITY_GROWTH },
-	{ "MAP_LABELS",       minimap_t::MAP_LABELS }
+	{ "MAP_LABELS",       minimap_t::MAP_LABELS },
+	{ "MAP_CITYCARS",     minimap_t::MAP_CITYCARS }
 };
 
 
 bool minimap_t::parse_display_mode(const char *str, MAP_DISPLAY_MODE &mode_out)
 {
-	const uint32 all_modes = (MAP_LABELS << 1) - 1;
+	const uint32 all_modes = (MAP_CITYCARS << 1) - 1;
 	uint32 result = 0;
 	bool any = false;
 
@@ -2289,6 +2288,20 @@ void minimap_t::draw(scr_coord pos)
 			boxpos.x = clamp(boxpos.x, 0, get_size().w - name_width);
 			boxpos += pos;
 			display_ddd_proportional_clip(boxpos.x, boxpos.y, color_idx_to_rgb(COL_GREY4), color_idx_to_rgb(COL_WHITE), name, true);
+		}
+	}
+
+	// draw city cars (below the town and depot names)
+	if(  mode & MAP_CITYCARS  ) {
+		const PIXVAL car_col = color_idx_to_rgb(COL_ORANGE);
+		const scr_coord_val car_size = max( 3, zoom_in/zoom_out );
+		FOR(  vector_tpl<private_car_t*>,  const car,  private_car_t::get_all_cars()  ) {
+			const koord car_pos = car->get_pos().get_2d();
+			if(  !world->is_within_limits(car_pos)  ) {
+				continue;
+			}
+			const scr_coord p = map_to_screen_coord( car_pos ) + pos;
+			display_fillbox_wh_clip_rgb( p.x, p.y, car_size, car_size, car_col, true );
 		}
 	}
 

@@ -180,6 +180,7 @@ const char *tool_t::id_to_string(uint16 id)
 		CASE_TO_STRING(UNUSED_TOOL_ADD_MESSAGE);
 		CASE_TO_STRING(UNUSED_WKZ_PWDHASH_TOOL);
 		CASE_TO_STRING(TOOL_EXPORT_MINIMAP);
+		CASE_TO_STRING(TOOL_REMOVE_ALL_CITYCARS);
 		}
 	}
 	else if (id & DIALOGE_TOOL) {
@@ -225,6 +226,7 @@ const char *tool_t::id_to_string(uint16 id)
 		CASE_TO_STRING(DIALOG_EDIT_WAYOBJ);
 		CASE_TO_STRING(DIALOG_EDIT_HALT);
 		CASE_TO_STRING(DIALOG_EDIT_ROADSIGN);
+		CASE_TO_STRING(DIALOG_LIST_CITYCAR);
 		}
 	}
 
@@ -378,6 +380,7 @@ tool_t *create_simple_tool(int toolnr)
 		case TOOL_FOLLOW_CONVOI_UNDERGROUND:		tool = new tool_follow_convoi_underground_t(); break;
 		case TOOL_EXPORT_MINIMAP:      tool = new tool_export_minimap_t(); break;
 		case TOOL_SWITCH_PREV_PLAYER:	tool = new tool_switch_prev_player_t(); break;
+		case TOOL_REMOVE_ALL_CITYCARS: tool = new tool_remove_all_citycars_t(); break;
 		default:                    dbg->error("create_simple_tool()","cannot satisfy request for simple_tool[%i]!",toolnr);
 		                            return NULL;
 	}
@@ -432,6 +435,7 @@ tool_t *create_dialog_tool(int toolnr)
 		case DIALOG_EDIT_WAYOBJ:     tool = new dialog_edit_wayobj_t();     break;
 		case DIALOG_EDIT_HALT:       tool = new dialog_edit_halt_t();       break;
 		case DIALOG_EDIT_ROADSIGN:   tool = new dialog_edit_roadsign_t();   break;
+		case DIALOG_LIST_CITYCAR:    tool = new dialog_list_citycar_t();    break;
 		default:
 			dbg->error("create_dialog_tool()","cannot satisfy request for dialog_tool[%i]!",toolnr);
 			return NULL;

@@ -227,13 +227,11 @@ function run_transport_fifo_load_order_case(first_come_first_serve, time_based_r
 
 function test_transport_fifo_load_order()
 {
-	debug.set_game_speed(5)
 	local amount = vehicle_desc_x("Buessig").get_capacity()
 	run_transport_fifo_load_order_case(false, false, 0, amount)
 	run_transport_fifo_load_order_case(true, false, amount, 0)
 	run_transport_fifo_load_order_case(false, true, amount, 0)
 	run_transport_fifo_load_order_case(true, true, amount, 0)
-	debug.set_game_speed(1)
 }
 
 
@@ -476,9 +474,6 @@ function test_transport_pax_no_load()
 	local pl = player_x(0)
 	local NO_LOAD = 4
 
-	// Speed up simulation
-	debug.set_game_speed(5)
-
 	build_pax_abc_test_route(pl)
 
 	local depot  = depot_x(4, 13, 0)
@@ -559,7 +554,6 @@ function test_transport_pax_no_load()
 	ASSERT_EQUAL(halt_b.departed[0], 0)
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv.destroy(pl)
 	cnv_normal.destroy(pl)
 	sleep()
@@ -573,9 +567,6 @@ function test_transport_pax_no_unload()
 {
 	local pl = player_x(0)
 	local NO_UNLOAD = 8
-
-	// Speed up simulation
-	debug.set_game_speed(5)
 
 	build_pax_abc_test_route(pl)
 
@@ -655,7 +646,6 @@ function test_transport_pax_no_unload()
 	ASSERT_EQUAL(halt_c.arrived[0], 0)
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv.destroy(pl)
 	cnv_normal.destroy(pl)
 	sleep()
@@ -669,9 +659,6 @@ function test_transport_pax_unload_all()
 {
 	local pl = player_x(0)
 	local UNLOAD_ALL = 32
-
-	// Speed up simulation
-	debug.set_game_speed(5)
 
 	build_pax_abc_test_route(pl)
 
@@ -735,7 +722,6 @@ function test_transport_pax_unload_all()
 	ASSERT_EQUAL(halt_c.arrived[0], 30)
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv.destroy(pl)
 	sleep()
 	sleep()
@@ -748,9 +734,6 @@ function test_transport_pax_temp_load()
 {
 	local pl = player_x(0)
 	local TEMP_LOAD = 65536  // 1 << 16
-
-	// Speed up simulation
-	debug.set_game_speed(5)
 
 	build_pax_abc_test_route(pl)
 
@@ -812,7 +795,6 @@ function test_transport_pax_temp_load()
 	ASSERT_EQUAL(halt_b.departed[0], 20)  // proves cnv_temp loaded the passengers at B
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv_temp.destroy(pl)
 	cnv_normal.destroy(pl)
 	sleep()
@@ -826,9 +808,6 @@ function test_transport_pax_temp_unload()
 {
 	local pl = player_x(0)
 	local TEMP_UNLOAD = 131072  // 1 << 17
-
-	// Speed up simulation
-	debug.set_game_speed(5)
 
 	build_pax_abc_test_route(pl)
 
@@ -904,7 +883,6 @@ function test_transport_pax_temp_unload()
 	ASSERT_EQUAL(halt_b.arrived[0], 20)  // proves cnv_temp physically unloaded at B
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv_temp.destroy(pl)
 	cnv_normal.destroy(pl)
 	sleep()
@@ -918,9 +896,6 @@ function test_transport_pax_temp_unload_all()
 {
 	local pl = player_x(0)
 	local TEMP_UNLOAD_ALL = 262144  // 1 << 18
-
-	// Speed up simulation
-	debug.set_game_speed(5)
 
 	build_pax_abc_test_route(pl)
 
@@ -1007,7 +982,6 @@ function test_transport_pax_temp_unload_all()
 	ASSERT_EQUAL(halt_b.arrived[0], 30)
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv_temp.destroy(pl)
 	cnv_normal.destroy(pl)
 	sleep()
@@ -1021,9 +995,6 @@ function test_transport_pax_transfer_interval()
 {
 	local pl = player_x(0)
 	local TRANSFER_INTERVAL = 128
-
-	// Speed up simulation
-	debug.set_game_speed(5)
 
 	// L-shaped route: A(3,13) -- B(3,8) -- C(3,3) -- [corner(3,2)] -- D(10,3) -- E(10,8) -- depot(10,9)
 	// C is at (3,3) and D at (10,3) rather than the L-corner tiles (3,2) and (10,2),
@@ -1103,7 +1074,6 @@ function test_transport_pax_transfer_interval()
 	ASSERT_EQUAL(halt_e.arrived[0], 15)
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv.destroy(pl)
 	sleep()
 	sleep()
@@ -1134,8 +1104,6 @@ function test_transport_route_cache_invalidation()
 	// Convoy 1 caches the short route halt_a->halt_b.
 	// After convoy 1 reaches halt_b, the middle (4,4)-(4,6) is severed.
 	// Convoy 2 must detect the cached route is now impassable and find the detour.
-
-	debug.set_game_speed(5)
 
 	// Build short road and detour
 	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(4, 2, 0), coord3d(4, 9, 0), "cobblestone_road"), null)
@@ -1190,7 +1158,6 @@ function test_transport_route_cache_invalidation()
 	}
 	ASSERT_TRUE(halt_b.convoys[0] >= 2)
 
-	debug.set_game_speed(1)
 }
 
 
@@ -1210,8 +1177,6 @@ function test_transport_route_cache_need_electric()
 	// Diesel (need_electric=false) caches the short direct route.
 	// Electric (need_electric=true) must use the electrified detour.
 	// Verifies that the cache key differentiates electric vs non-electric routes.
-
-	debug.set_game_speed(5)
 
 	local rail     = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
 	local overhead = wayobj_desc_x.get_available_wayobjs(wt_rail).filter(@(idx, w) w.is_overhead_line())[0]
@@ -1277,16 +1242,12 @@ function test_transport_route_cache_need_electric()
 	}
 	ASSERT_TRUE(halt_b.convoys[0] >= 2)
 
-	debug.set_game_speed(1)
 }
 
 
 function test_transport_two_convoys_on_same_line()
 {
 	local pl = player_x(0)
-
-	// Speed up simulation
-	debug.set_game_speed(5)
 
 	// Build road, two stops and a depot
 	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(4, 2, 0), coord3d(4, 8, 0), "cobblestone_road"), null)
@@ -1330,7 +1291,6 @@ function test_transport_two_convoys_on_same_line()
 	ASSERT_TRUE(halt_a.convoys[0] >= 2)
 
 	// clean up
-	debug.set_game_speed(1)
 	cnv1.destroy(pl)
 	cnv2.destroy(pl)
 	sleep()
@@ -1360,7 +1320,6 @@ function test_transport_route_cache_convoy_length()
 	//   cnv_long (1 loco + 3 wagons, 2+ tiles): head advances to (4,2) to fit.
 	// Verifies that the route cache differentiates by convoy length.
 
-	debug.set_game_speed(5)
 	settings.set_advance_to_end(false)
 
 	local rail = way_desc_x.get_available_ways(wt_rail, st_flat)[0]
@@ -1419,7 +1378,6 @@ function test_transport_route_cache_convoy_length()
 	ASSERT_EQUAL(cnv_long.get_pos().tostring(), coord3d(4, 2, 0).tostring())
 
 	settings.set_advance_to_end(true)
-	debug.set_game_speed(1)
 }
 
 

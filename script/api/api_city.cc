@@ -58,6 +58,26 @@ call_tool_init set_citygrowth(stadt_t *city, bool allow)
 	return call_tool_init(TOOL_CHANGE_CITY | SIMPLE_TOOL, (const char*)buf, 0, welt->get_public_player());
 }
 
+call_tool_init set_prohibit_remove(stadt_t *city, bool prohibit)
+{
+	cbuffer_t buf;
+	buf.printf("p%hi,%hi,%hi", city->get_pos().x, city->get_pos().y, (short)prohibit );
+	return call_tool_init(TOOL_CHANGE_CITY | SIMPLE_TOOL, (const char*)buf, 0, welt->get_public_player());
+}
+
+call_tool_work city_move_cityhall(stadt_t *city, koord pos)
+{
+	cbuffer_t buf;
+	buf.printf("%hi,%hi", city->get_pos().x, city->get_pos().y );
+	grund_t *gr = welt->lookup_kartenboden(pos);
+	if (gr) {
+		return call_tool_work(TOOL_MOVE_CITYHALL | GENERAL_TOOL, (const char*)buf, 0, welt->get_public_player(), gr->get_pos());
+	}
+	else {
+		return "Invalid coordinate.";
+	}
+}
+
 call_tool_init city_set_name(stadt_t* city, const char* name)
 {
 	return command_rename(welt->get_public_player(), 't', welt->get_cities().index_of(city), name);
@@ -255,6 +275,29 @@ void export_city(HSQUIRRELVM vm)
 	 * @ingroup game_cmd
 	 */
 	register_method(vm, &set_citygrowth, "set_citygrowth_enabled", true);
+
+	/**
+	 * Check whether the cityhall is protected.
+	 * A protected cityhall is not removed by the remove tool and not replaced when the city grows.
+	 * It can still be moved.
+	 * @returns whether "prohibit remove" is set for this city
+	 */
+	register_method(vm, &stadt_t::get_prohibit_remove, "get_prohibit_remove");
+
+	/**
+	 * Protect the cityhall against the remove tool and against being replaced when the city grows.
+	 * @param prohibit true to protect the cityhall
+	 * @ingroup game_cmd
+	 */
+	register_method(vm, &set_prohibit_remove, "set_prohibit_remove", true);
+
+	/**
+	 * Move or rebuild the cityhall of this city. The same building is rebuilt, so its size does not change.
+	 * @param pos the top-left tile of the new cityhall; the old position rebuilds it in place
+	 * @returns null on success, otherwise the reason why the cityhall cannot be built there
+	 * @ingroup game_cmd
+	 */
+	register_method(vm, &city_move_cityhall, "move_cityhall", true);
 
 	end_class(vm);
 }
