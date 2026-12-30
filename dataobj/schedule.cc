@@ -1150,6 +1150,10 @@ void schedule_t::get_schedule_flag_text(cbuffer_t& buf, schedule_t* schedule)
 		str[cnt] = 'D';
 		cnt++;
 	}
+	if(  flag & schedule_t::VERTICAL_TAKE_OFF_LANDING  ) {
+		str[cnt] = 'H';
+		cnt++;
+	}
 	if(  cnt>1  ) {
 		str[cnt] = ']';
 		str[cnt+1] = ' ';

@@ -22,6 +22,7 @@
 #include "../../descriptor/building_desc.h"
 #include "../../descriptor/roadsign_desc.h"
 #include "../../descriptor/way_obj_desc.h"
+#include "../../dataobj/build_cost.h"
 
 #include <memory> // auto_ptr
 
@@ -301,6 +302,16 @@ struct build_way_args_t {
 		: keep_city_roads(keep_city_roads), overtaking_mode(overtaking_mode), street_flag(street_flag), height_offset(height_offset), vehicle_offset(vehicle_offset), allow_closed_diagonal(allow_closed_diagonal) {}
 };
 
+/// default street flags of a road built by scripts (unless the script gives street_flag)
+static uint8 default_street_flag(const way_desc_t* way)
+{
+	if(  way  &&  way->get_wtyp()==road_wt  &&  way->get_styp()==type_elevated  ) {
+		// citycars do not choose an elevated road as their destination
+		return strasse_t::CITYCAR_NO_TARGET;
+	}
+	return 0;
+}
+
 call_tool_work build_way(player_t* pl, koord3d start, koord3d end, const way_desc_t* way, bool straight, build_way_args_t args)
 {
 	if (way == NULL) {
@@ -326,7 +337,7 @@ SQInteger command_build_way(HSQUIRRELVM vm)
 
 	bool keep_city_roads = false;
 	sint8 overtaking_mode = 1 /*twoway_mode*/;
-	uint8 street_flag = 0;
+	uint8 street_flag = default_street_flag(way);
 	sint8 height_offset = 0;
 	sint8 vehicle_offset = 0;
 
@@ -344,7 +355,8 @@ SQInteger command_build_road(HSQUIRRELVM vm)
 
 	bool keep_city_roads = false;
 	sint8 overtaking_mode = 1 /*twoway_mode*/;
-	uint8 street_flag = 0;
+	// used unless the script gives street_flag
+	uint8 street_flag = default_street_flag(way);
 	sint8 height_offset = 0;
 	sint8 vehicle_offset = 0;
 	bool allow_closed_diagonal = true;
@@ -374,6 +386,53 @@ SQInteger command_build_road(HSQUIRRELVM vm)
 	}
 	build_way_args_t args(keep_city_roads, overtaking_mode, street_flag, height_offset, vehicle_offset, allow_closed_diagonal);
 	return param<call_tool_work>::push(vm, build_way(pl, start, end, way, straight, args));
+}
+
+
+/**
+ * The cost preview of a two-click tool (the same as shown while dragging the tool):
+ * nothing is built. Returns a table, all money values are in 1/100 credits.
+ */
+SQInteger command_estimate_costs(HSQUIRRELVM vm)
+{
+	player_t* pl = param<player_t*>::get(vm, 2);
+	koord3d start = param<koord3d>::get(vm, 3);
+	koord3d end = param<koord3d>::get(vm, 4);
+	uint16 tool_id = param<uint16>::get(vm, 5);
+	const char* default_param = param<const char*>::get(vm, 6);
+	bool ctrl = param<bool>::get(vm, 7);
+
+	if (pl == NULL) {
+		return sq_raise_error(vm, "Called with player == null");
+	}
+	plainstring dp(default_param); // must outlive the tool, so declared before it
+	std::unique_ptr<tool_t> tool( ::create_tool(tool_id) );
+	two_click_tool_t *tct = dynamic_cast<two_click_tool_t*>(tool.get());
+	if (tct == NULL) {
+		return sq_raise_error(vm, "Tool cannot estimate costs");
+	}
+	tool->set_default_param(dp);
+	const uint8 flags = (ctrl ? tool_t::WFL_CTRL : 0) | tool_t::WFL_SCRIPT;
+	tool->flags = flags;
+	if (!tool->init(pl)) {
+		return sq_raise_error(vm, "Error during initializing tool");
+	}
+	tool->flags = flags; // might be reset by init()
+
+	build_cost_t costs;
+	const bool ok = tct->estimate_drag_costs(pl, start, end, costs);
+
+	sq_newtableex(vm, 9);
+	create_slot(vm, "buildable",    ok);
+	create_slot(vm, "total",        costs.total());
+	create_slot(vm, "building",     costs.building);
+	create_slot(vm, "removing",     costs.removing);
+	create_slot(vm, "terraforming", costs.terraforming);
+	create_slot(vm, "public_fee",   costs.public_fee);
+	create_slot(vm, "refund",       costs.refund);
+	create_slot(vm, "count",        costs.count);
+	create_slot(vm, "error",        costs.error);
+	return 1;
 }
 
 
@@ -679,7 +738,7 @@ void export_commands(HSQUIRRELVM vm)
 	 * @param end   coordinate, where work ends
 	 * @param way type of way to be built
 	 * @param straight force building of straight ways, similar as building way with control key pressed
-	 * @param args table of arguments (keep_city_roads, overtaking_mode, street_flag, height_offset, vehicle_offset, allow_closed_diagonal (default true))
+	 * @param args table of arguments (keep_city_roads, overtaking_mode, street_flag (default: road_citycar_no_target for elevated roads, 0 otherwise), height_offset, vehicle_offset, allow_closed_diagonal (default true))
 	 */
 	STATIC register_function(vm, command_build_road, "build_road", 7, ".xt|x|yt|x|yt|x|yb.", true /* static */);
 	/**
@@ -856,6 +915,20 @@ void export_commands(HSQUIRRELVM vm)
 	 * @param wayobj type of wayobj to be built
 	 */
 	STATIC register_method(vm, build_wayobj, "build_wayobj", false, true);
+	/**
+	 * The cost preview of a two-click tool (as shown while dragging it): nothing is built.
+	 * The preview is made to match the costs the tool books when it is really used.
+	 * @param pl player to pay for the work
+	 * @param start coordinate, where work begins
+	 * @param end   coordinate, where work ends
+	 * @param tool_id id of the tool (e.g. tool_build_way)
+	 * @param param default parameter of the tool (as for command_x.work)
+	 * @param ctrl true, if the tool is used with ctrl pressed (e.g. straight ways)
+	 * @returns table with the entries buildable (bool), total, building, removing, terraforming,
+	 *          public_fee, refund (in 1/100 credits, positive values are expenses), count and error (string or null)
+	 * @typemask table(player_x,coord3d,coord3d,integer,string,bool)
+	 */
+	STATIC register_function(vm, command_estimate_costs, "estimate_costs", 7, ".xt|x|yt|x|yisb", true /* static */);
 	/**
 	 * Change climate of tile
 	 * @param pl player to pay for the work

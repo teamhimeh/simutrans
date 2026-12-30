@@ -400,7 +400,6 @@ function test_schedule_entry_time_statistics()
 	// This copies the line's schedule to the convoy without triggering re-routing.
 	cnv.set_line(pl, line)
 	depot.start_all_convoys(pl)
-	debug.set_game_speed(5)
 
 	// Wait until A->B routing graph is established (generate_goods returns ROUTE_OK=1).
 	while (world.generate_goods(coord(3, 2), coord(3, 5), good_desc_x.passenger, 1) == 0) {

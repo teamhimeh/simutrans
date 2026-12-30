@@ -137,7 +137,9 @@ enum magic_numbers {
 	magic_wayobj_edit   = magic_way_edit      + 256,
 	magic_halt_edit     = magic_wayobj_edit   + 256,
 	magic_roadsign_edit = magic_halt_edit     + 256,
-	magic_max           = magic_roadsign_edit + 256
+	// appended at the end: these ids are saved in savegames
+	magic_citycar_list  = magic_roadsign_edit + 256,
+	magic_max
 };
 
 // Holding time for auto-closing windows
@@ -172,6 +174,10 @@ gui_component_t *win_get_focus();
 
 // true, if the focus is currently in a text field
 bool win_is_textinput();
+
+// true, if a left click at this screen position is taken by a window, the main menu,
+// the status bar or the ticker instead of the map (see check_pos_win)
+bool win_is_screen_pos_covered(scr_coord pos);
 
 uint32 win_get_open_count();
 

@@ -5,13 +5,13 @@ set -e
 # Older MSYS2 packages used *-static.a; current packages install the static
 # archive directly as *.a alongside the DLL import archive.
 for f in libbrotlidec libbrotlienc libbrotlicommon; do
-	if [ -f "/mingw64/lib/$f.dll.a" ]; then
-		mv "/mingw64/lib/$f.dll.a" "/mingw64/lib/$f.dll._"
+	if [ -f "/ucrt64/lib/$f.dll.a" ]; then
+		mv "/ucrt64/lib/$f.dll.a" "/ucrt64/lib/$f.dll._"
 	fi
-	if [ -f "/mingw64/lib/$f-static.a" ]; then
-		cp "/mingw64/lib/$f-static.a" "/mingw64/lib/$f.a"
+	if [ -f "/ucrt64/lib/$f-static.a" ]; then
+		cp "/ucrt64/lib/$f-static.a" "/ucrt64/lib/$f.a"
 	fi
-	test -f "/mingw64/lib/$f.a"
+	test -f "/ucrt64/lib/$f.a"
 done
 
 echo "BACKEND = sdl3" >config.default

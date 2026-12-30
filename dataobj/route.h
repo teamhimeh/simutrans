@@ -43,12 +43,17 @@ private:
 
 	void postprocess_water_route(karte_t *welt);
 
+	/// true, if the last search was aborted because of too many steps
+	bool step_limit_reached = false;
+
 	static inline uint32 calc_distance( const koord3d &p1, const koord3d &target )
 	{
 		return koord_distance(p1, target);
 	}
 
 public:
+	bool is_step_limit_reached() const { return step_limit_reached; }
+
 	enum route_result_t {
 		no_route                   = 0,
 		valid_route                = 1,
@@ -169,8 +174,10 @@ public:
 	/**
 	 * Calculates the route from @p start to @p target
 	 * @param for max_len, 16 is one tile
+	 * @param min_stop_len the convoy length (16 is one tile) that the continuous stop must hold, counted as the whole run of tiles of the same stop in the travel direction, including the tiles behind the arrival tile. 0 means max_len.
+	 *        Pass it when max_len is only used to advance to the end of the stop (advance_to_end), so that valid_route_halt_too_short still tells a really short stop.
 	 */
-	route_result_t calc_route(karte_t *welt, koord3d start, koord3d target, test_driver_t *tdriver, const sint32 max_speed_kmh, sint32 max_len, const bool need_electric=false );
+	route_result_t calc_route(karte_t *welt, koord3d start, koord3d target, test_driver_t *tdriver, const sint32 max_speed_kmh, sint32 max_len, const bool need_electric=false, const sint32 min_stop_len=0 );
 
 	/**
 	 * Copy constructor.

@@ -120,6 +120,8 @@ void export_global_constants(HSQUIRRELVM vm)
 	enum_slot(vm, "tool_remove_pillar", TOOL_REMOVE_PILLAR | GENERAL_TOOL);
 	/// choose an automatic or fixed railway switch image
 	enum_slot(vm, "tool_set_switch_image", TOOL_SET_SWITCH_IMAGE | GENERAL_TOOL);
+	/// move or rebuild the townhall of a city
+	enum_slot(vm, "tool_move_cityhall", TOOL_MOVE_CITYHALL | GENERAL_TOOL);
 
 	// simple tools
 	/// increase industry density
@@ -230,6 +232,8 @@ void export_global_constants(HSQUIRRELVM vm)
 	enum_slot(vm, "road_citycar_no_entry", strasse_t::CITYCAR_NO_ENTRY);
 	/// no building can be built adjacent to this road
 	enum_slot(vm, "road_no_building", strasse_t::NO_BUILDING);
+	/// citycars are not generated on this road and do not choose it as their destination.
+	enum_slot(vm, "road_citycar_no_target", strasse_t::CITYCAR_NO_TARGET);
 	/// allow branch cityroad from avoid-cityroad
 	enum_slot(vm, "road_allow_branch_cityroad", strasse_t::ALLOW_BRANCH_CITYROAD);
 	/// pedestrian cannot enter this road.

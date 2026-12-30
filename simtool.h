@@ -19,6 +19,7 @@
 
 #include "dataobj/environment.h"
 #include "dataobj/translator.h"
+#include "dataobj/build_cost.h"
 
 #include "display/viewport.h"
 
@@ -43,6 +44,7 @@ class way_obj_desc_t;
 
 char *tooltip_with_price(const char * tip, sint64 price);
 char *tooltip_with_price_length(const char * tip, sint64 price, sint64 length);
+char *tooltip_with_cost_details(const char *tip, const build_cost_t &costs, sint64 length);
 
 void open_error_msg_win(const char* error);
 
@@ -327,10 +329,16 @@ private:
 	uint8 is_valid_pos(player_t*, koord3d const&, char const*&, koord3d const&) OVERRIDE;
 
 protected:
+	/// sets the options of do_work() on the builder (after calc_route())
+	virtual void setup_builder(way_builder_t &bauigel) const;
+	/// true: do_work() builds a single tile way (route of one tile) for this route
+	virtual bool is_single_tile_way(const way_builder_t &bauigel, const koord3d &start, const koord3d &end) const;
 	const way_desc_t *desc;
 	overtaking_mode_t overtaking_mode;
 	bool look_toolbar = false;
 	uint8 street_flag;
+	// true once the default street_flag for the way type (e.g. CITYCAR_NO_TARGET for elevated roads) is applied
+	bool street_flag_defaulted = false;
 	sint8 height_offset;
 	sint8 vehicle_offset;
 	// true: closed diagonals (two ways on disjoint diagonal bends) may be built
@@ -338,9 +346,22 @@ protected:
 	// true: a one tile way is not built even with ctrl pressed
 	// copy of env_t::prohibit_one_tile_way; transferred via default_param so that all clients build the same
 	bool prohibit_one_tile_way;
+	// elevated ways only: true: the whole way is built flat at the height defined by the start tile
+	// ("keep height" in the way configuration dialog); transferred via default_param
+	bool keep_height;
 
 	virtual way_desc_t const* get_desc(uint16 timeline_year_month) const;
 	bool calc_route( way_builder_t &bauigel, const koord3d &, const koord3d & );
+	/// height offset to use (the one of the toolbar tool when called from a shortcut key)
+	sint8 get_effective_height_offset() const;
+	/// true: elevated way built flat at a fixed height ("keep height" checked)
+	bool is_fixed_height_mode() const;
+	/// true: elevated way and shift pressed: an existing elevated way selects its layer
+	bool is_elevated_layer_select() const;
+	/// fixed height mode: height of the way when started at @p start
+	sint8 calc_fixed_height(const koord3d &start) const;
+	/// shift pressed: the existing elevated ground at @p pos (selects its layer), else NULL
+	const grund_t *get_selected_elevated_ground(const koord3d &pos) const;
 	void start_at( koord3d &new_start ) OVERRIDE;
 
 public:
@@ -351,6 +372,7 @@ public:
 		vehicle_offset = 0;
 		allow_closed_diagonal = env_t::always_allow_closed_diagonal;
 		prohibit_one_tile_way = env_t::prohibit_one_tile_way;
+		keep_height = false;
 	 }
 	image_id get_icon(player_t*) const OVERRIDE;
 	char const* get_tooltip(player_t const*) const OVERRIDE;
@@ -364,6 +386,7 @@ public:
 	waytype_t get_waytype() const OVERRIDE;
 	// remove preview necessary while building elevated ways
 	bool remove_preview_necessary() const OVERRIDE { return !is_first_click()  &&  (desc  &&  (desc->get_styp() == type_elevated  &&  desc->get_wtyp() != air_wt)); }
+	bool estimate_costs(player_t*, koord3d const&, koord3d const&, build_cost_t&) OVERRIDE;
 	void set_overtaking_mode(overtaking_mode_t ov) { overtaking_mode = ov; }
 	overtaking_mode_t get_overtaking_mode() const { return overtaking_mode; }
 	void set_street_flag (uint8 a) { street_flag = a; }
@@ -381,6 +404,8 @@ public:
 	bool get_allow_closed_diagonal() const { return allow_closed_diagonal; }
 	void set_prohibit_one_tile_way(bool yesno) { prohibit_one_tile_way = yesno; }
 	bool get_prohibit_one_tile_way() const { return prohibit_one_tile_way; }
+	void set_keep_height(bool yesno) { keep_height = yesno; }
+	bool get_keep_height() const { return keep_height; }
 	/// apply env_t::prohibit_one_tile_way to all way building tools
 	static void update_prohibit_one_tile_way();
 	/// apply env_t::always_allow_closed_diagonal as the new default to all way and tunnel building tools
@@ -393,6 +418,9 @@ public:
 class tool_build_cityroad : public tool_build_way_t {
 private:
 	char const* do_work(player_t*, koord3d const&, koord3d const&) OVERRIDE;
+protected:
+	void setup_builder(way_builder_t &bauigel) const OVERRIDE;
+	bool is_single_tile_way(const way_builder_t &, const koord3d &, const koord3d &) const OVERRIDE { return false; }
 public:
 	tool_build_cityroad() : tool_build_way_t(TOOL_BUILD_CITYROAD | GENERAL_TOOL) {}
 	way_desc_t const* get_desc(uint16) const OVERRIDE;
@@ -416,7 +444,8 @@ private:
 public:
 	tool_build_bridge_t() : two_click_tool_t(TOOL_BUILD_BRIDGE | GENERAL_TOOL) {
 		overtaking_mode = twoway_mode;
-		street_flag = 0;
+		// default: citycars do not choose a bridge as their destination (can be changed by the player)
+		street_flag = strasse_t::CITYCAR_NO_TARGET;
 		vehicle_offset = 0;
 	}
 	image_id get_icon(player_t*) const OVERRIDE { return grund_t::underground_mode==grund_t::ugm_all ? IMG_EMPTY : icon; }
@@ -455,7 +484,8 @@ private:
 public:
 	tool_build_tunnel_t() : two_click_tool_t(TOOL_BUILD_TUNNEL | GENERAL_TOOL) {
 		overtaking_mode = twoway_mode;
-		street_flag = 0;
+		// default: citycars do not choose a tunnel as their destination (can be changed by the player)
+		street_flag = strasse_t::CITYCAR_NO_TARGET;
 		vehicle_offset = 0;
 		allow_closed_diagonal = env_t::always_allow_closed_diagonal;
 	}
@@ -509,12 +539,15 @@ private:
 	bool look_toolbar = false;
 
 	bool calc_route( route_t &, player_t *, const koord3d& start, const koord3d &to );
+	/// spacing used by do_work() (the one of the toolbar tool when called from a shortcut key)
+	uint8 get_effective_spacing() const;
 
 	char const* do_work(player_t*, koord3d const&, koord3d const&) OVERRIDE;
 	void mark_tiles(player_t*, koord3d const&, koord3d const&) OVERRIDE;
 	uint8 is_valid_pos(player_t*, koord3d const&, char const*&, koord3d const&) OVERRIDE;
 
 public:
+	bool estimate_costs(player_t*, koord3d const&, koord3d const&, build_cost_t&) OVERRIDE;
 	tool_build_wayobj_t(uint16 const id = TOOL_BUILD_WAYOBJ | GENERAL_TOOL, bool b = true) : two_click_tool_t(id), build(b) {}
 	char const* get_tooltip(player_t const*) const OVERRIDE;
 	bool is_selected() const OVERRIDE;
@@ -539,11 +572,28 @@ public:
 
 class tool_build_station_t : public two_click_tool_t {
   private:
-	const char *tool_station_building_aux(player_t *, bool, koord3d, const building_desc_t *, sint8 rotation );
-	const char *tool_station_dock_aux(player_t *, koord3d, const building_desc_t * );
-	const char *tool_station_flat_dock_aux(player_t *, koord3d, const building_desc_t *, sint8 );
-	const char *tool_station_aux(player_t *, koord3d, const building_desc_t *, waytype_t, const char *halt_suffix, halthandle_t master_halt = halthandle_t());
+	// estimate != NULL: nothing is built, the costs are added to *estimate instead
+	const char *tool_station_building_aux(player_t *, bool, koord3d, const building_desc_t *, sint8 rotation, build_cost_t *estimate = NULL );
+	const char *tool_station_dock_aux(player_t *, koord3d, const building_desc_t *, build_cost_t *estimate = NULL );
+	const char *tool_station_flat_dock_aux(player_t *, koord3d, const building_desc_t *, sint8, build_cost_t *estimate = NULL );
+	const char *tool_station_aux(player_t *, koord3d, const building_desc_t *, waytype_t, const char *halt_suffix, halthandle_t master_halt = halthandle_t(), build_cost_t *estimate = NULL);
 	const building_desc_t *get_desc( sint8 &rotation ) const;
+	/// estimates only: the halt the last successfully estimated tile would join (unbound: a new one)
+	halthandle_t estimate_joined_halt;
+	/// estimates only: tiles a building was planned on (nothing is built while estimating)
+	struct estimate_tile_t {
+		koord pos;
+		player_t *halt_owner; ///< owner of the halt of an extension building planned there, else NULL
+	};
+	vector_tpl<estimate_tile_t> estimate_reserved;
+	/// true if one of the tiles of the area is in estimate_reserved
+	bool estimate_is_reserved(koord pos, koord size) const;
+	/// true if an extension building joining a halt of @p owner is planned at @p pos
+	bool estimate_has_planned_halt(koord pos, const player_t *owner) const;
+	/// true if one of the tiles of the area is in estimate_reserved, else reserves them
+	bool estimate_reserve(koord pos, koord size, player_t *halt_owner);
+	/// do_work() for two clicks, or the estimate of it
+	const char *build_area( player_t *, const koord3d &start, const koord3d &end, build_cost_t *estimate );
 
   public:
 	tool_build_station_t() : two_click_tool_t(TOOL_BUILD_STATION | GENERAL_TOOL) {one_click = true;}
@@ -557,7 +607,8 @@ class tool_build_station_t : public two_click_tool_t {
 	bool is_init_network_safe() const OVERRIDE { return true; }
 	waytype_t get_waytype() const OVERRIDE;
 
-	char const* process(player_t*, koord3d, halthandle_t master_halt = halthandle_t());
+	char const* process(player_t*, koord3d, halthandle_t master_halt = halthandle_t(), build_cost_t *estimate = NULL);
+	bool estimate_costs(player_t*, koord3d const&, koord3d const&, build_cost_t&) OVERRIDE;
 	char const* do_work(player_t*, koord3d const&, koord3d const&) OVERRIDE;
 	void mark_tiles(player_t*, koord3d const&, koord3d const&) OVERRIDE;
 	uint8 is_valid_pos(player_t*, koord3d const&, char const*&, koord3d const&) OVERRIDE {return 2;};
@@ -597,6 +648,17 @@ private:
 
 	const char* check_pos_intern(player_t *, koord3d);
 	bool calc_route( route_t &, player_t *, const koord3d& start, const koord3d &to );
+	/// a planned sign: where and in which direction (ribi_t::none: remove the sign there)
+	struct sign_plan_t {
+		grund_t *gr;
+		ribi_t::ribi dir;
+	};
+	/// positions of signs do_work() places/removes along the route from start to ziel (calculated into @p route); false: no route
+	bool plan_signs( player_t *, const koord3d &start, const koord3d &ziel, route_t &route, vector_tpl<sign_plan_t> &plan );
+	/// costs of place_sign_intern() on @p gr, ignoring the sign @p ignore (already removed); returns the error
+	const char *estimate_place_sign( player_t *, const grund_t *gr, const roadsign_t *ignore, build_cost_t &costs ) const;
+	/// costs of do_work() for planned signs
+	void estimate_planned_signs( player_t *, const vector_tpl<sign_plan_t> &plan, build_cost_t &costs ) const;
 
 	char const* do_work(player_t*, koord3d const&, koord3d const&) OVERRIDE;
 	void mark_tiles(player_t*, koord3d const&, koord3d const&) OVERRIDE;
@@ -607,6 +669,7 @@ private:
 
 public:
 	tool_build_roadsign_t() : two_click_tool_t(TOOL_BUILD_ROADSIGN | GENERAL_TOOL), desc() {}
+	bool estimate_costs(player_t*, koord3d const&, koord3d const&, build_cost_t&) OVERRIDE;
 
 	char const* get_tooltip(player_t const*) const OVERRIDE;
 	bool init(player_t*) OVERRIDE;
@@ -987,6 +1050,14 @@ class tool_increase_industry_t : public tool_t {
 public:
 	tool_increase_industry_t() : tool_t(TOOL_INCREASE_INDUSTRY | SIMPLE_TOOL) {}
 	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("Increase Industry density"); }
+	bool init( player_t * ) OVERRIDE;
+};
+
+/* removes all city cars from the map */
+class tool_remove_all_citycars_t : public tool_t {
+public:
+	tool_remove_all_citycars_t() : tool_t(TOOL_REMOVE_ALL_CITYCARS | SIMPLE_TOOL) {}
+	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("remove all citycar"); }
 	bool init( player_t * ) OVERRIDE;
 };
 
@@ -1688,6 +1759,19 @@ public:
 	bool is_init_network_safe() const OVERRIDE { return true; }
 	bool is_work_network_safe() const OVERRIDE { return false; }
 	char const* work(player_t*, koord3d) OVERRIDE;
+};
+
+/* move or rebuild the townhall of a city; default_param is "<city x>,<city y>" (position of the city label)
+ * the clicked tile becomes the top-left tile of the new townhall; public player only */
+class tool_move_cityhall_t : public tool_t {
+	cbuffer_t param_buf; ///< keeps default_param up to date with the city position after moving
+	stadt_t *find_city() const; ///< city of default_param ("<x>,<y>") or NULL
+public:
+	tool_move_cityhall_t() : tool_t(TOOL_MOVE_CITYHALL | GENERAL_TOOL) {}
+	char const* get_tooltip(player_t const*) const OVERRIDE { return translator::translate("move cityhall"); }
+	bool init(player_t*) OVERRIDE;
+	char const* work(player_t*, koord3d) OVERRIDE;
+	bool is_init_network_safe() const OVERRIDE { return true; }
 };
 
 #endif

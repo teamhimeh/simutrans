@@ -150,7 +150,7 @@ class route_closed_list_t
 
 	// the leg entered via from, or NULL when the tile is an ordinary one
 	const weg_t *get_leg(const grund_t *gr, ribi_t::ribi from) const {
-		if(  from==ribi_t::none  ||  !ribi_t::is_single(from)  ||  !gr->has_two_same_waytype_ways()  ) {
+		if(  from==ribi_t::none  ||  !ribi_t::is_single(from)  ||  !gr->has_two_same_waytype_ways(wt)  ) {
 			return NULL;
 		}
 		return gr->get_weg(wt, ribi_t::backward(from));
@@ -158,7 +158,7 @@ class route_closed_list_t
 
 	// a start node on a two-leg tile has no leg yet: it is never closed
 	bool is_open_start(const grund_t *gr, ribi_t::ribi from) const {
-		return from==ribi_t::none  &&  gr->has_two_same_waytype_ways();
+		return from==ribi_t::none  &&  gr->has_two_same_waytype_ways(wt);
 	}
 
 public:
@@ -429,6 +429,7 @@ ribi_t::ribi *get_next_dirs(const koord3d& gr_pos, const koord3d& ziel)
 bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_speed, const uint32 max_cost, const bool need_electric)
 {
 	bool ok = false;
+	step_limit_reached = false;
 
 	// check for existing koordinates
 	const grund_t *gr=welt->lookup(start);
@@ -534,7 +535,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 		uint32 topnode_f = !queue.empty() ? queue.front()->f : max_cost;
 
 		ribi_t::ribi way_ribi;
-		if(  tmp->parent==NULL  &&  gr->has_two_same_waytype_ways()  ) {
+		if(  tmp->parent==NULL  &&  gr->has_two_same_waytype_ways(wegtyp)  ) {
 			// start tile with two same-waytype disjoint diagonal legs: start on the leg we are on
 			// (known from the heading with which it was entered), or on either one if unknown
 			if(  start_heading!=ribi_t::none  ) {
@@ -543,7 +544,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 			else {
 				way_ribi = ribi_t::none;
 				for(  uint8 i=0;  i<2;  i++  ) {
-					const ribi_t::ribi leg_ribi = gr->get_weg_nr(i)->get_ribi_unmasked();
+					const ribi_t::ribi leg_ribi = gr->get_weg_leg(wegtyp, i)->get_ribi_unmasked();
 					// any single bit of the leg selects it; get_ribi() expects the entry heading
 					const ribi_t::ribi leg_bit = leg_ribi & (ribi_t::ribi)(~leg_ribi+1u);
 					if(  leg_bit!=ribi_t::none  ) {
@@ -707,6 +708,7 @@ bool route_t::intern_calc_route(karte_t *welt, const koord3d ziel, const koord3d
 	// target reached?
 	if(!ziel_erreicht  || step >= MAX_STEP  ||  tmp->g >= max_cost  ||  tmp->parent==NULL) {
 		if(  step >= MAX_STEP  ) {
+			step_limit_reached = true;
 			dbg->warning("route_t::intern_calc_route()","Too many steps (%i>=max %i) in route (too long/complex)",step,MAX_STEP);
 		}
 	}
@@ -856,7 +858,7 @@ bool is_way_bend(koord3d pos, waytype_t waytype) {
  * searches route, uses intern_calc_route() for distance between stations
  * handles only driving in stations by itself
  */
-route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 max_len, const bool need_electric )
+route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, const koord3d start, test_driver_t *tdriver, const sint32 max_khm, sint32 max_len, const bool need_electric, const sint32 min_stop_len )
 {
 	route.clear();
 	// the start heading only applies to this search (see set_start_heading())
@@ -939,7 +941,9 @@ route_t::route_result_t route_t::calc_route(karte_t *welt, const koord3d ziel, c
 			is_front_diagonal = is_diagonal;
 		}
 		
-		if(  steps_covered_by_station < max_length_in_steps  ) {
+		// With advance_to_end, max_len is huge and only makes us advance to the end of the stop. The stop (its continuous run of tiles in the travel direction) is too short only if the convoy does not fit.
+		const uint32 required_length_in_steps = (min_stop_len > 0 ? min_stop_len : max_len) << 5;
+		if(  steps_covered_by_station < required_length_in_steps  ) {
 			// station too short => warning!
 			return valid_route_halt_too_short;
 		}

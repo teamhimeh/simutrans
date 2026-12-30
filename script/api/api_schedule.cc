@@ -303,7 +303,7 @@ void export_schedule(HSQUIRRELVM vm)
 	integer current;
 
 	/**
-	 * Schedule-level flags bitmask (TEMPORARY=1, SAME_DEP_TIME=2, FULL_LOAD_ACCELERATION=4, FULL_LOAD_TIME=8, REVERSE_DEFAULT=16).
+	 * Schedule-level flags bitmask (TEMPORARY=1, SAME_DEP_TIME=2, FULL_LOAD_ACCELERATION=4, FULL_LOAD_TIME=8, REVERSE_DEFAULT=16, VERTICAL_TAKE_OFF_LANDING=128).
 	 */
 	integer flags;
 

@@ -44,6 +44,8 @@ public:
 	// needs to check for hiding asymmetric pillars
 	void calc_image() OVERRIDE;
 
+	bool check_season(const bool calc_only_season_change) OVERRIDE { if(  !calc_only_season_change  ) { calc_image(); set_flag( obj_t::dirty ); } return true; }  // depends on snowline only
+
 	/**
 	 * Einen Beschreibungsstring fuer das Objekt, der z.B. in einem
 	 * Beobachtungsfenster angezeigt wird.

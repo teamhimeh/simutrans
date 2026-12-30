@@ -52,6 +52,7 @@
 #include "gui/scenario_frame.h"
 #include "gui/scenario_info.h"
 #include "gui/depotlist_frame.h"
+#include "gui/citycar_list_frame.h"
 #include "gui/vehiclelist_frame.h"
 #include "gui/script_tool_frame.h"
 #include "gui/route_search_frame.h"
@@ -613,6 +614,21 @@ public:
 		return false;
 	}
 	bool exit(player_t*) OVERRIDE{ destroy_win(magic_bigger_map); return false; }
+};
+
+/* open the list of city cars */
+class dialog_list_citycar_t : public tool_t {
+public:
+	dialog_list_citycar_t() : tool_t(DIALOG_LIST_CITYCAR | DIALOGE_TOOL) {}
+	char const* get_tooltip(player_t const*) const OVERRIDE{ return translator::translate("city car list"); }
+	bool is_selected() const OVERRIDE{ return win_get_magic(magic_citycar_list); }
+	bool init(player_t*) OVERRIDE{
+		create_win(new citycar_list_frame_t(), w_info, magic_citycar_list);
+		return false;
+	}
+	bool exit(player_t*) OVERRIDE{ destroy_win(magic_citycar_list); return false; }
+	bool is_init_network_safe() const OVERRIDE{ return true; }
+	bool is_work_network_safe() const OVERRIDE{ return true; }
 };
 
 /* open the list of label */

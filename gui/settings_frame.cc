@@ -77,6 +77,9 @@ bool settings_frame_t::action_triggered( gui_action_creator_t *comp, value_t )
 	if(  comp==&revert_to_default  ) {
 		// reread from simucon.tab(s) the settings and apply them
 		tabfile_t simuconf;
+		// for the running game, the settings defining the existing world must survive
+		const bool current_world = (sets == &world()->get_settings());
+		const settings_t old_sets = *sets;
 		env_t::init();
 		*sets = settings_t();
 		dr_chdir( env_t::data_dir );
@@ -98,6 +101,10 @@ bool settings_frame_t::action_triggered( gui_action_creator_t *comp, value_t )
 		}
 		simuconf.close();
 
+		if(  current_world  ) {
+			sets->copy_world_settings( old_sets );
+		}
+
 		// and update ...
 		general.init( sets );
 		display.init( sets );
@@ -113,8 +120,14 @@ bool settings_frame_t::action_triggered( gui_action_creator_t *comp, value_t )
 
 		loadsave_t file;
 		if(  file.rd_open("default.sve") == loadsave_t::FILE_STATUS_OK  ) {
+			// for the running game, the settings defining the existing world must survive
+			const bool current_world = (sets == &world()->get_settings());
+			const settings_t old_sets = *sets;
 			sets->rdwr(&file);
 			file.close();
+			if(  current_world  ) {
+				sets->copy_world_settings( old_sets );
+			}
 		}
 
 		// and update ...

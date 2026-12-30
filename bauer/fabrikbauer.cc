@@ -114,7 +114,7 @@ class factory_site_searcher_t: public building_placefinder_t  {
 
 	factory_desc_t::site_t site;
 public:
-	factory_site_searcher_t(karte_t* welt, factory_desc_t::site_t site_) : building_placefinder_t(welt), site(site_) {}
+	factory_site_searcher_t(karte_t* welt, factory_desc_t::site_t site_, const building_desc_t *desc_ = NULL, bool ignore_clearance_ = false) : building_placefinder_t(welt, -1, desc_, ignore_clearance_), site(site_) {}
 
 	bool is_area_ok(koord pos, sint16 w, sint16 h, climate_bits cl) const OVERRIDE
 	{
@@ -340,7 +340,7 @@ void factory_builder_t::find_producer(weighted_vector_tpl<const factory_desc_t *
 }
 
 
-bool factory_builder_t::check_construction_site(koord pos, koord size, factory_desc_t::site_t site, bool is_factory, climate_bits cl)
+bool factory_builder_t::check_construction_site(koord pos, koord size, factory_desc_t::site_t site, bool is_factory, climate_bits cl, const building_desc_t *desc, bool ignore_clearance)
 {
 	// check for water (no shore in sight!)
 	if(site==factory_desc_t::Water) {
@@ -355,7 +355,7 @@ bool factory_builder_t::check_construction_site(koord pos, koord size, factory_d
 	}
 	else {
 		if (is_factory  &&  site!=factory_desc_t::Land) {
-			return factory_site_searcher_t(welt, site).is_area_ok(pos, size.x, size.y, cl);
+			return factory_site_searcher_t(welt, site, desc, ignore_clearance).is_area_ok(pos, size.x, size.y, cl);
 		}
 		else {
 			// check on land
@@ -363,7 +363,7 @@ bool factory_builder_t::check_construction_site(koord pos, koord size, factory_d
 			if( !welt->is_within_limits(pos)  || is_factory_at(pos.x, pos.y)  ) {
 				return false;
 			}
-			return welt->square_is_free(pos, size.x, size.y, NULL, cl);
+			return welt->square_is_free(pos, size.x, size.y, NULL, cl, desc, ignore_clearance);
 		}
 	}
 	return true;
@@ -401,7 +401,7 @@ koord3d factory_builder_t::find_random_construction_site(koord pos, int radius, 
 		k = koord( pos.x - radius + (index % diam), pos.y - radius + (index / diam) );
 
 		// check place (it will actually check an grosse.x/y size rectangle, so we can iterate over less tiles)
-		if(  factory_builder_t::check_construction_site(k, size, site, is_factory, climates)  ) {
+		if(  factory_builder_t::check_construction_site(k, size, site, is_factory, climates, desc, ignore_climates)  ) {
 			// then accept first hit
 			if (site != factory_desc_t::Water && site != factory_desc_t::Land) {
 				DBG_MESSAGE("factory_builder_t::find_random_construction_site","Found spot for %d at %s / %d\n", site, k.get_str(), max_iterations);
@@ -691,12 +691,12 @@ int factory_builder_t::build_link(koord3d* parent, const factory_desc_t* info, s
 		 */
 		bool is_rotate=info->get_building()->get_all_layouts()>1  &&  size.x!=size.y  &&  info->get_building()->can_rotate();
 		// first try with standard orientation
-		koord k = factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), size.x, size.y, cl );
+		koord k = factory_site_searcher_t(welt, factory_desc_t::City, info->get_building(), ignore_climates).find_place(city->get_pos(), size.x, size.y, cl );
 
 		// second try: rotated
 		koord k1 = koord::invalid;
 		if (is_rotate  &&  (k == koord::invalid  ||  simrand(256)<128)) {
-			k1 = factory_site_searcher_t(welt, factory_desc_t::City).find_place(city->get_pos(), size.y, size.x, cl );
+			k1 = factory_site_searcher_t(welt, factory_desc_t::City, info->get_building(), ignore_climates).find_place(city->get_pos(), size.y, size.x, cl );
 		}
 
 		rotate = simrand( info->get_building()->get_all_layouts() );

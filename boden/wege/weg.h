@@ -206,6 +206,12 @@ public:
 	// returns a way with the matching type
 	static weg_t *alloc(waytype_t wt);
 
+	/**
+	 * directions which rdwr() leaves out when saving (only set by grund_t::rdwr() while saving
+	 * in a format before OTRP v65: they lead to tram tracks as third/fourth way, which are not saved)
+	 */
+	static ribi_t::ribi save_ribi_remove;
+
 	// returns a string with the "official name of the waytype"
 	static const char *waytype_to_string(waytype_t wt);
 
@@ -311,6 +317,12 @@ public:
 	 * (only if the way has close diagonal images; otherwise two ways on one tile are used)
 	 */
 	void check_close_diagonal();
+
+	/**
+	 * the value check_close_diagonal() would set, by the shape and the neighbours alone
+	 * (0, if this way is not two close diagonals). Does not change any flag.
+	 */
+	uint8 calc_close_diagonal_state() const;
 
 	void count_sign();
 

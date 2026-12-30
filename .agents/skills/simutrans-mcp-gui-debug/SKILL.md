@@ -92,5 +92,5 @@ Do not hardcode local absolute paths, personal config paths, or machine-specific
 - `connect EPERM`: local TCP is sandbox-blocked; rerun the MCP client with escalation.
 - `Connection refused`: Simutrans is not running, the port is wrong, or the listener bound only to another loopback address. Check the running process and try `::1` / `127.0.0.1`.
 - `the index '...' does not exist`: the Squirrel API is not exported to the VM used by MCP. Check whether it is scenario-only.
-- `Call function failed`: inspect `script-mcp.log` under the active Simutrans workdir for the Squirrel error.
+- `{"error": ...}` from `run_squirrel`: the text contains the Squirrel exception message and the line number of the script (compile errors: `line = (N)`). If it is not enough, inspect `script-mcp.log` under the active Simutrans workdir.
 - Blank or stale screenshot: wait briefly after the GUI action, then call `capture_screen` again.

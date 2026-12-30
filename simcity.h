@@ -11,6 +11,7 @@
 #include "obj/gebaeude.h"
 
 #include "tpl/vector_tpl.h"
+#include "halthandle_t.h"
 #include "tpl/weighted_vector_tpl.h"
 #include "tpl/sparse_tpl.h"
 #include "utils/plainstring.h"
@@ -146,6 +147,7 @@ private:
 	bool  has_low_density; // in this case extend borders by two
 
 	bool allow_citygrowth; // town can be static and will grow (true by default)
+	bool prohibit_remove;  // the cityhall is not removed by the remove tool nor replaced by city growth (moving by hand is allowed); saved since OTRP 65
 
 	bool has_townhall;
 	// this counter indicate which building will be processed next
@@ -366,10 +368,15 @@ private:
 
 	void renovate_city_building(gebaeude_t *gb);
 
-#ifdef DESTINATION_CITYCARS
-	sint16 number_of_cars; // allowed number of cars to spawn per month
-	void generate_private_cars(koord pos, koord target);
-#endif
+	// allowed number of cars to spawn per month (only used with settings_t::use_route_for_citycars)
+	sint16 number_of_cars;
+	/**
+	 * may spawn a citycar for passengers which travel from @p pos to @p target by private car
+	 * (used with settings_t::use_route_for_citycars). Uses up number_of_cars only if a route is found.
+	 * The chance depends on the traffic level, and at most one car per step is spawned
+	 * for passengers of the same @p start_halt (unbound: no stop near the origin).
+	 */
+	void generate_private_cars(koord pos, koord target, halthandle_t start_halt);
 
 protected:
 	/**
@@ -443,6 +450,17 @@ public:
 	/// @return true, if a townhall tile can be built on this ground (replacing a 1x1 city building is ok)
 	static bool is_tile_ok_for_townhall(const grund_t *gr);
 
+	/**
+	 * Moves (or rebuilds in place, if @p target is the current position) the townhall of this city.
+	 * The new townhall is chosen for the current inhabitants and keeps the layout of the old one;
+	 * @p target is the top-left tile of the building.
+	 * @return NULL on success, otherwise an error message (nothing is changed then)
+	 */
+	const char *move_townhall(koord target);
+
+	/// size of the townhall that move_townhall builds (koord(0,0) if the city has no townhall)
+	koord get_new_townhall_size() const;
+
 	// removes only this single house tile from the city house list (e.g. an invalid duplicate tile)
 	void remove_gebaeude_tile_from_stadt(gebaeude_t *gb);
 
@@ -485,6 +503,9 @@ public:
 
 	/// @returns a random point within city borders.
 	koord get_zufallspunkt() const;
+
+	/// a random destination for a citycar starting a new trip from this city
+	koord get_citycar_destination() const;
 
 	/// @returns passenger destination statistics for the last month
 	const sparse_tpl<PIXVAL>* get_pax_destinations_old() const { return &pax_destinations_old; }
@@ -539,6 +560,8 @@ public:
 	// when ng is false, no town growth any more
 	void set_citygrowth_yesno( bool ng ) { allow_citygrowth = ng; }
 	bool get_citygrowth() const { return allow_citygrowth; }
+	void set_prohibit_remove( bool b ) { prohibit_remove = b; }
+	bool get_prohibit_remove() const { return prohibit_remove; }
 
 	void step(uint32 delta_t);
 

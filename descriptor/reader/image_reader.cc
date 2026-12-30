@@ -119,6 +119,10 @@ obj_desc_t *image_reader_t::read_node(FILE *fp, obj_node_info_t &node)
 
 #if COLOUR_DEPTH == 0
 adjust_image:
+	// remember the real geometry: building height clearance is derived from it
+	// and must be identical to the graphical version
+	desc->orig_y = desc->y;
+	desc->orig_w = desc->w;
 	// reset image parameters, but only for non-empty images
 	if(  desc->h > 0  ) {
 		desc->h = 1;
@@ -133,6 +137,8 @@ adjust_image:
 	desc->x = 0;
 	desc->y = 0;
 #else
+	desc->orig_y = desc->y;
+	desc->orig_w = desc->w;
 	if (!image_has_valid_data(desc)) {
 		delete desc;
 		return NULL;
@@ -213,6 +219,8 @@ adjust_image:
 			do_register_image =
 				a.x        != b.x        ||
 				a.y        != b.y        ||
+				a.orig_y   != b.orig_y   ||
+				a.orig_w   != b.orig_w   ||
 				a.w        != b.w        ||
 				a.h        != b.h        ||
 				a.zoomable != b.zoomable ||

@@ -99,6 +99,11 @@ private:
 	uint8 current_sort_mode;
 	void build_line_list(int filter);
 
+	bool dragging_scl_splitter;
+	sint16 scl_drag_start_y;
+	sint16 scl_drag_start_height;
+	void update_left_column_layout();
+
 	// copy data as csv format	
 	void copy_csv_format();
 

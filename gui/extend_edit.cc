@@ -70,7 +70,7 @@ void image_thumbnail_t::draw(scr_coord offset)
 			const int numerator = min(denominator, min(bounds.w*denominator/w, bounds.h*denominator/h));
 			const scr_size scaled(max(1, w*numerator/denominator), max(1, h*numerator/denominator));
 			display_base_img_scaled(image, scr_rect(p + scr_coord(2 + (bounds.w-scaled.w)/2,
-				2 + (bounds.h-scaled.h)/2), scaled));
+				2 + (bounds.h-scaled.h)/2), scaled), world()->get_active_player_nr());
 		}
 	}
 	if (get_mouse_x() >= p.x && get_mouse_x() < p.x+get_size().w &&

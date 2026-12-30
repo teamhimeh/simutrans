@@ -26,6 +26,7 @@ void swap(planquadrat_t& a, planquadrat_t& b);
 class planquadrat_t
 {
 	static karte_ptr_t welt;
+	static uint32 haltlist_revision;
 private:
 	/* list of stations that are reaching to this tile (saves lots of time for lookup) */
 	halthandle_t *halt_list;
@@ -211,6 +212,11 @@ public:
 	/**
 	* returns the internal array of halts
 	*/
+	/// incremented whenever any haltlist changes; lets GUIs refresh cached coverage info cheaply
+	/// (also bumped when a station gains or loses a tile, as the distances to it change then)
+	static uint32 get_haltlist_revision() { return haltlist_revision; }
+	static void bump_haltlist_revision() { haltlist_revision++; }
+
 	const halthandle_t *get_haltlist() const { return halt_list; }
 	uint8 get_haltlist_count() const { return halt_list_count; }
 

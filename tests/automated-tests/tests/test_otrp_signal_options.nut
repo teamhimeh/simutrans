@@ -162,8 +162,6 @@ function test_choose_signal_false_behavior()
 	// Turn OFF the choose signal functionality
 	command_x.set_choose_signal(pl, coord3d(6, 7, 0), 0)
 
-	debug.set_game_speed(5)
-	
 	local cnv = _start_test_convoy(pl)
 	sleep() // let test convoy generate its route to x=6
 	
@@ -231,8 +229,6 @@ function test_skip_default_route_false_behavior()
 	// it MUST pick the default route even if there's a shorter alternate route!
 	command_x.set_skip_default_route(pl, coord3d(2, 3, 0), 0)
 
-	debug.set_game_speed(5)
-
 	// No blocker! Both routes are open.
 	local depot = depot_x(2, 0, 0)
 	local veh_desc = get_veh_by_wt(wt_rail)
@@ -284,8 +280,6 @@ function test_margin_length_behavior()
 	// Set margin length = 1
 	command_x.set_margin_length(pl, coord3d(6, 7, 0), 1)
 
-	debug.set_game_speed(5)
-	
 	local cnv = _start_test_convoy(pl)
 	sleep()
 	
@@ -358,8 +352,6 @@ function test_length_based_behavior()
 	command_x.set_skip_default_route(pl, sig_pos, 1) // Force find_route
 	command_x.set_length_based(pl, sig_pos, 1)
 
-	debug.set_game_speed(5)
-	
 	// Build 4-tile long convoy using known vehicle combination.
 	// Each car is length 8 (0.5 tiles), so 8 cars = 4 tiles.
 	local depot = depot_x(6, 0, 0)

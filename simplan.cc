@@ -222,8 +222,11 @@ void planquadrat_t::boden_ersetzen(grund_t *alt, grund_t *neu)
 	// transfer text and delete
 	if(alt) {
 		if(alt->get_flag(grund_t::has_text)) {
-			neu->set_flag(grund_t::has_text);
-			alt->clear_flag(grund_t::has_text);
+			// texts are stored by position, which may differ (height): copy to the new key
+			char *txt = strdup( alt->get_text() );
+			alt->set_text(NULL);
+			neu->set_text(txt);
+			free(txt);
 		}
 		// transfer all objects
 		while(  alt->get_top()>0  ) {
@@ -280,8 +283,10 @@ void planquadrat_t::rdwr(loadsave_t *file, koord pos )
 				// show normal ground here
 				grund_t *neu = new boden_t(pos, 0);
 				if(gr->get_flag(grund_t::has_text)) {
-					neu->set_flag(grund_t::has_text);
-					gr->clear_flag(grund_t::has_text);
+					char *txt = strdup( gr->get_text() );
+					gr->set_text(NULL);
+					neu->set_text(txt);
+					free(txt);
 				}
 				// transfer all objects
 				while(  gr->get_top()>0  ) {
@@ -707,8 +712,11 @@ void planquadrat_t::halt_list_insert_at( halthandle_t halt, uint8 pos )
 /**
  * The following functions takes at least 8 bytes of memory per tile but speed up passenger generation *
  */
+uint32 planquadrat_t::haltlist_revision = 0;
+
 void planquadrat_t::add_to_haltlist(halthandle_t halt, bool unsorted)
 {
+	haltlist_revision++;
 	if(halt.is_bound()) {
 		if (!unsorted) {
 			// quick and dirty way to our 2d koodinates ...
@@ -764,6 +772,7 @@ struct halt_dist_node {
 
 void planquadrat_t::clear_haltlist()
 {
+	haltlist_revision++;
 	delete [] halt_list;
 	halt_list = NULL;
 	halt_list_count = 0;
@@ -793,6 +802,7 @@ void planquadrat_t::sort_haltlist()
  */
 void planquadrat_t::remove_from_haltlist(halthandle_t halt)
 {
+	haltlist_revision++;
 	halt_list_remove(halt);
 
 	// We might still be connected (to a different tile on the halt, in which case reconnect.

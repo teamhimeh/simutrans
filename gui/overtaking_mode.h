@@ -39,6 +39,7 @@ private:
 	gui_divider_t divider[2];
 	button_t avoid_cityroad_button;
 	button_t citycar_no_entry_button;
+	button_t citycar_no_target_button;
 	button_t no_building_button;
 	button_t pedestrian_no_entry_button;
 	gui_numberinput_t height_offset;
@@ -49,6 +50,7 @@ private:
 	button_t allow_branching_cityroad_button;
 	button_t allow_closed_diagonal_button;
 	button_t prohibit_one_tile_way_button;
+	button_t keep_height_button;
 	void init(player_t *player, overtaking_mode_t overtaking_mode, uint8 street_flag, bool show_avoid_cityroad);
 
 public:

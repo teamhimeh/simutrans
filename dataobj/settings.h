@@ -409,6 +409,9 @@ private:
 	uint16 citycar_route_weight_crowded;
 	uint16 citycar_route_weight_vacant;
 	sint16 citycar_route_weight_speed;
+	// true: citycars are generated for passengers without (or with crowded) public route
+	// and drive along a calculated route to their destination
+	bool use_route_for_citycars;
 	
 	// only for trains. If true, trains advance to the end of the platform.
 	bool advance_to_end;
@@ -540,6 +543,14 @@ public:
 	void rdwr(loadsave_t *file);
 
 	void copy_city_road(settings_t const& other);
+
+	/**
+	 * Copy the settings that describe an already existing world (map size, seed,
+	 * rotation, sea level, start date, generation parameters, player slots,
+	 * network sync values ...) from other. Used to keep them when reloading
+	 * the settings of a running game from simuconf.tab.
+	 */
+	void copy_world_settings(settings_t const& other);
 
 	// init from this file ...
 	void parse_simuconf(tabfile_t& simuconf, sint16& disp_width, sint16& disp_height, sint16& fullscreen, std::string& objfilename);
@@ -877,6 +888,8 @@ public:
 	
 	uint16 get_citycar_max_look_forward() const { return citycar_max_look_forward; }
 	citycar_routing_param_t get_citycar_routing_param() const;
+	bool get_use_route_for_citycars() const { return use_route_for_citycars; }
+	void set_use_route_for_citycars(bool b) { use_route_for_citycars = b; }
 	
 	bool get_advance_to_end() const { return advance_to_end; }
 	void set_advance_to_end(bool b) { advance_to_end = b; }

@@ -110,6 +110,11 @@ void overtaking_mode_frame_t::init( player_t* player_, overtaking_mode_t overtak
 		citycar_no_entry_button.add_listener(this);
 		citycar_no_entry_button.pressed = street_flag_&strasse_t::CITYCAR_NO_ENTRY;
 		add_component(&citycar_no_entry_button);
+
+		citycar_no_target_button.init( button_t::square_state, "citycars do not target");
+		citycar_no_target_button.add_listener(this);
+		citycar_no_target_button.pressed = street_flag_&strasse_t::CITYCAR_NO_TARGET;
+		add_component(&citycar_no_target_button);
 		
 		no_building_button.init( button_t::square_state, "no building adjacent");
 		no_building_button.add_listener(this);
@@ -145,6 +150,13 @@ void overtaking_mode_frame_t::init( player_t* player_, overtaking_mode_t overtak
 			add_component( &height_offset );
 		}
 		end_table();
+
+		// elevated way: build the whole way flat at the height of the start tile
+		keep_height_button.init( button_t::square_state, "keep height");
+		keep_height_button.set_tooltip( translator::translate("Build the whole elevated way at the same height (start tile height + usual height + height offset), regardless of the ground below.") );
+		keep_height_button.add_listener(this);
+		keep_height_button.pressed = tool_w->get_keep_height();
+		add_component(&keep_height_button);
 	}
 	if(  tool_class==0  ||  tool_class==2  ) {
 		// two ways on disjoint diagonal bends of a tile are only built when this is pressed
@@ -230,6 +242,9 @@ bool overtaking_mode_frame_t::action_triggered( gui_action_creator_t *komp, valu
 	else if(  komp==&citycar_no_entry_button  ) {
 		citycar_no_entry_button.pressed = !(citycar_no_entry_button.pressed);
 	}
+	else if(  komp==&citycar_no_target_button  ) {
+		citycar_no_target_button.pressed = !(citycar_no_target_button.pressed);
+	}
 	else if(  komp==&allow_branching_cityroad_button  ) {
 		allow_branching_cityroad_button.pressed = !(allow_branching_cityroad_button.pressed);
 	}
@@ -247,6 +262,12 @@ bool overtaking_mode_frame_t::action_triggered( gui_action_creator_t *komp, valu
 		else if(  tool_class==2  ) {
 			tool_tu->set_allow_closed_diagonal(allow_closed_diagonal_button.pressed);
 		}
+		// not a road flag
+		return true;
+	}
+	else if(  komp==&keep_height_button  ) {
+		keep_height_button.pressed = !(keep_height_button.pressed);
+		tool_w->set_keep_height(keep_height_button.pressed);
 		// not a road flag
 		return true;
 	}
@@ -321,6 +342,7 @@ bool overtaking_mode_frame_t::action_triggered( gui_action_creator_t *komp, valu
 	if(  allow_branching_cityroad_button.pressed ) { flag |= strasse_t::ALLOW_BRANCH_CITYROAD; }
 	if(  no_building_button.pressed  ) { flag |= strasse_t::NO_BUILDING; }
 	if(  pedestrian_no_entry_button.pressed  ) { flag |= strasse_t::PEDESTRIAN_NO_ENTRY; }
+	if(  citycar_no_target_button.pressed  ) { flag |= strasse_t::CITYCAR_NO_TARGET; }
 	switch(  tool_class  ) {
 		case 0:
 		tool_w->set_overtaking_mode(overtaking_mode);

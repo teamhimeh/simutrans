@@ -656,7 +656,7 @@ static uint32 disconnect_ways_into_building_tile(grund_t *gr)
 		for(  uint8 i = 0;  i < plan->get_boden_count();  i++  ) {
 			grund_t *nb = plan->get_boden_bei(i);
 			bool changed = false;
-			for(  uint8 w = 0;  w < 2;  w++  ) {
+			for(  uint8 w = 0;  w < grund_t::MAX_WAYS_PER_TILE;  w++  ) {
 				weg_t *weg = nb->get_weg_nr(w);
 				if(  weg == NULL  ||  (weg->get_ribi_unmasked() & back) == 0  ) {
 					continue;
@@ -764,6 +764,11 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 				}
 			}
 		}
+		// never build through grounds of bridges or elevated ways (the clearance above is checked by the callers)
+		if (!welt->is_building_clearance_ok(pos, dim.x, dim.y, desc, true)) {
+			dbg->error("hausbauer_t::build", "ground in the way at (%s)", pos.get_str());
+			return NULL;
+		}
 		// now build it
 		vector_tpl<const building_desc_t*>ex;
 		return city->build_city_house(koord3d(pos, base_height), desc, layout, 0, &ex);
@@ -792,6 +797,13 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 		base_h = gr->get_hoehe() + +slope_t::max_diff( gr->get_grund_hang() );
 
 	}
+	// never build through grounds of bridges or elevated ways; the clearance above the floor is checked by the callers
+	// (factories cannot fail here, their place is checked before)
+	if(  !desc->is_factory()  &&  desc->get_type() != building_desc_t::dock  &&  desc->get_type() != building_desc_t::flat_dock  &&  !welt->is_building_clearance_ok( pos, dim.x, dim.y, desc, true )  ) {
+		dbg->error( "hausbauer_t::build()", "%s: ground in the way at (%s)", desc->get_name(), pos.get_str() );
+		return NULL;
+	}
+
 	// Final check of all tiles before anything is changed: a building must never be built on ways or stops.
 	// (The ways would be kept below the foundation, i.e. the building would stand on a road.)
 	if(  desc->get_type() != building_desc_t::dock  &&  desc->get_type() != building_desc_t::flat_dock  ) {
@@ -922,6 +934,50 @@ gebaeude_t* hausbauer_t::build(player_t* player, koord pos, int org_layout, cons
 }
 
 
+// Clears the platform end of a neighbouring stop on the side where another stop joins it.
+// Which bit of the layout (2 or 4) belongs to which side depends on the type of that stop.
+// @p dir : direction from that stop towards the joining one
+static uint8 clear_joined_end( uint8 layout, ribi_t::ribi dir )
+{
+	ribi_t::ribi side_of_bit_2 = ribi_t::southeast; // straight and slope stops
+	if(  gebaeude_t::get_diagonal_layout_ribi(layout) != ribi_t::none  ) {
+		// vertical (0x10) or horizontal (0x20) diagonal
+		side_of_bit_2 = (layout & 0x30) == 0x10 ? ribi_t::northwest : ribi_t::southwest;
+	}
+	return layout & ~((dir & side_of_bit_2) ? 2 : 4);
+}
+
+
+// Which side of the track the platform face bit (8) means depends on the shape of the stop:
+// it is mirrored east-west on vertical diagonals (north-east or south-west bends) compared to all other shapes.
+uint8 hausbauer_t::get_neighbour_platform_face( uint8 nb_layout, ribi_t::ribi dir, ribi_t::ribi own_leg )
+{
+	const ribi_t::ribi nb_leg = gebaeude_t::get_diagonal_layout_ribi(nb_layout);
+	const bool nb_vertical = nb_leg == ribi_t::northeast  ||  nb_leg == ribi_t::southwest;
+	const bool own_vertical = own_leg == ribi_t::northeast  ||  own_leg == ribi_t::southwest;
+	const bool mirrored = (dir & ribi_t::northsouth)  &&  nb_vertical != own_vertical;
+	return (nb_layout ^ (mirrored ? 8 : 0)) & 8;
+}
+
+
+// A stop, slope stop or depot with the axis @p axis (0 = north-south, 1 = east-west) has been built next to @p gb:
+// updates the platform end of @p gb. @p dir : direction from @p gb towards the new building
+static void join_neighbour_platform( gebaeude_t *gb, ribi_t::ribi dir, int axis )
+{
+	// on a closed diagonal neighbour: the platform on the leg facing us
+	const building_tile_desc_t *nb_tile = gb->get_tile_toward( dir );
+	const koord xy = nb_tile->get_offset();
+	uint8 layout = nb_tile->get_layout();
+	// diagonal neighbours are joined only if their leg leads here,
+	// straight and slope neighbours only if they are on the same axis
+	const ribi_t::ribi leg = gebaeude_t::get_diagonal_layout_ribi(layout);
+	if(  leg != ribi_t::none ? (leg & dir) != 0 : ((layout & 1) == axis  &&  nb_tile->get_desc()->get_all_layouts() > 4)  ) {
+		layout = clear_joined_end( layout, dir );
+	}
+	gb->set_tile_toward( dir, nb_tile->get_desc()->get_tile(layout, xy.x, xy.y) );
+}
+
+
 gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d pos, int built_layout, const building_desc_t *desc, void *param)
 {
 	uint8 corner_layout = 6; // assume single building (for more than 4 layouts)
@@ -946,7 +1002,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 		// that are not directly way-connected).
 		auto find_nb = [&]( ribi_t::ribi dir ) -> grund_t* {
 			grund_t* nb = nullptr;
-			for(  int w = 0;  w < 2  &&  !nb;  w++  ) {
+			for(  int w = 0;  w < grund_t::MAX_WAYS_PER_TILE  &&  !nb;  w++  ) {
 				const weg_t* weg = this_gr->get_weg_nr( w );
 				if(  weg  ) {
 					this_gr->get_neighbour( nb, weg->get_waytype(), dir );
@@ -970,33 +1026,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 			gebaeude_t* gb = gr->find<gebaeude_t>();
 			if(  gb  &&  gb->get_tile()->get_desc()->is_transport_building()  ) {
 				corner_layout &= ~2; // clear near bit
-				// on a closed diagonal neighbour: the platform on the leg facing us
-				const building_tile_desc_t *nb_tile = gb->get_tile_toward( dir_near );
-				const koord xy = nb_tile->get_offset();
-				uint8 layoutbase = nb_tile->get_layout();
-				if(  layoutbase>=48  &&  nb_tile->get_desc()->get_all_layouts()>48  ) {
-					// slope stop neighbour - preserve slope offset bits
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						const uint8 slope_p = layoutbase & 0xF0;
-						layoutbase = slope_p | ((layoutbase & 0x0F) & 0x0b);
-					}
-				}
-				else if(  layoutbase>=16  ) {
-					if(  (layoutbase & 0x30) == 0x10  ) {
-						// vertical diagonal. 010->000, 011->001
-						layoutbase &= ~2;
-					}
-					else if(  (layoutbase & 6) != 6  ) {
-						// horizontal diagonal. 011->001, 101->001
-						layoutbase &= ~6;
-					}
-				}
-				else if(  nb_tile->get_desc()->get_all_layouts()>4  ) {
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						layoutbase &= 0xb; // clear near bit on neighbour
-					}
-				}
-				gb->set_tile_toward( dir_near, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
+				join_neighbour_platform( gb, dir_near, layout & 1 );
 			}
 		}
 
@@ -1005,33 +1035,7 @@ gebaeude_t *hausbauer_t::build_station_extension_depot(player_t *player, koord3d
 			gebaeude_t* gb = gr->find<gebaeude_t>();
 			if(  gb  &&  gb->get_tile()->get_desc()->is_transport_building()  ) {
 				corner_layout &= ~4; // clear far bit
-				// on a closed diagonal neighbour: the platform on the leg facing us
-				const building_tile_desc_t *nb_tile = gb->get_tile_toward( dir_far );
-				const koord xy = nb_tile->get_offset();
-				uint8 layoutbase = nb_tile->get_layout();
-				if(  layoutbase>=48  &&  nb_tile->get_desc()->get_all_layouts()>48  ) {
-					// slope stop neighbour - preserve slope offset bits
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						const uint8 slope_p = layoutbase & 0xF0;
-						layoutbase = slope_p | ((layoutbase & 0x0F) & 0x0d);
-					}
-				}
-				else if(  layoutbase>=16  ) {
-					if(  (layoutbase & 0x30) == 0x10  ) {
-						// vertical diagonal. 100->000, 101->001
-						layoutbase &= ~4;
-					}
-					else if(  (layoutbase & 6) != 6  ) {
-						// horizontal diagonal. 010->000, 100->100
-						layoutbase &= ~6;
-					}
-				}
-				else if(  nb_tile->get_desc()->get_all_layouts()>4  ) {
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						layoutbase &= 0xd; // clear far bit on neighbour
-					}
-				}
-				gb->set_tile_toward( dir_far, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
+				join_neighbour_platform( gb, dir_far, layout & 1 );
 			}
 		}
 	}
@@ -1070,7 +1074,7 @@ uint8 hausbauer_t::calc_diagonal_station_layout(koord3d pos, const ribi_t::ribi 
 		// Find connected neighbour via each way on this tile.
 		const ribi_t::ribi dir = ribi_t::nesw[i];
 		gr = nullptr;
-		for(  int w = 0;  w < 2  &&  !gr;  w++  ) {
+		for(  int w = 0;  w < grund_t::MAX_WAYS_PER_TILE  &&  !gr;  w++  ) {
 			const weg_t* weg = bd->get_weg_nr( w );
 			if(  weg  ) {
 				bd->get_neighbour( gr, weg->get_waytype(), dir );
@@ -1105,6 +1109,7 @@ uint8 hausbauer_t::calc_diagonal_station_layout(koord3d pos, const ribi_t::ribi 
 	const uint8 up_left_directions = (diagonal_direction_bits == 0x10) ? ribi_t::northwest: ribi_t::southwest;
 	uint8 corner_bits = 3; // (1<<1), (1<<2), will be left shifted. Use the isolated image by default.
 	uint8 front_back_bit = 0; // (1<<3)
+	bool face_from_oriented_stop = false; // diagonal and slope neighbours take precedence over straight ones
 	for(  unsigned i=0;  i<4;  i++  ) {
 		if(  (ribi_t::nesw[i] & way_connection) == 0  ) { continue; }
 		gebaeude_t* gb = neighbour_diagonal_stops[i];
@@ -1120,14 +1125,20 @@ uint8 hausbauer_t::calc_diagonal_station_layout(koord3d pos, const ribi_t::ribi 
 		koord xy = nb_tile->get_offset();
 		uint8 layoutbase = nb_tile->get_layout();
 		if(  layoutbase >= 16  ) {
-			// gb is a stop on a diagonal way.
-			layoutbase &= ~(is_up_left_dir ? 4 : 2);
+			// gb is a stop on a diagonal way or on a slope.
+			layoutbase = clear_joined_end( layoutbase, back );
 			gb->set_tile_toward( back, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
-			front_back_bit = layoutbase & (1<<3);
+			front_back_bit = get_neighbour_platform_face( layoutbase, back, way_connection );
+			face_from_oriented_stop = true;
 		} else if(  gb_desc_all_layouts >= 8  ) {
-			// for a stop on a straight way, just change adjoining stop connection bits.
-			layoutbase &= ~((ribi_t::nesw[i] & ribi_t::southeast) ? 4 : 2);
+			// for a stop on a straight way, change adjoining stop connection bits.
+			layoutbase = clear_joined_end( layoutbase, back );
 			gb->set_tile_toward( back, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
+			// take over the platform side of a straight stop which continues our track
+			// (stops with 8 layouts have no platform side)
+			if(  !face_from_oriented_stop  &&  gb_desc_all_layouts >= 16  &&  (layoutbase & 1) == ((ribi_t::nesw[i] & ribi_t::eastwest) ? 1 : 0)  ) {
+				front_back_bit = get_neighbour_platform_face( layoutbase, back, way_connection );
+			}
 		}
 	}
 	
@@ -1202,7 +1213,7 @@ gebaeude_t* hausbauer_t::build_station_on_slope_way(player_t* player, koord3d po
 		// get_neighbour() resolves the correct height via get_vmove() for slopes and bridges.
 		auto find_nb = [&]( ribi_t::ribi dir ) -> grund_t* {
 			grund_t* nb = nullptr;
-			for(  int w = 0;  w < 2  &&  !nb;  w++  ) {
+			for(  int w = 0;  w < grund_t::MAX_WAYS_PER_TILE  &&  !nb;  w++  ) {
 				const weg_t* weg = this_gr->get_weg_nr( w );
 				if(  weg  ) {
 					this_gr->get_neighbour( nb, weg->get_waytype(), dir );
@@ -1225,31 +1236,7 @@ gebaeude_t* hausbauer_t::build_station_on_slope_way(player_t* player, koord3d po
 			gebaeude_t *gb = gr->find<gebaeude_t>();
 			if(  gb  &&  gb->get_tile()->get_desc()->is_transport_building()  ) {
 				corner_layout &= ~2; // clear near bit
-				// on a closed diagonal neighbour: the platform on the leg facing us
-				const building_tile_desc_t *nb_tile = gb->get_tile_toward( dir_near );
-				const koord xy = nb_tile->get_offset();
-				uint8 layoutbase = nb_tile->get_layout();
-				if(  layoutbase>=48  &&  nb_tile->get_desc()->get_all_layouts()>48  ) {
-					// slope stop neighbour - preserve slope offset bits
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						const uint8 slope_p = layoutbase & 0xF0;
-						layoutbase = slope_p | ((layoutbase & 0x0F) & 0x0b);
-					}
-				}
-				else if(  layoutbase>=16  ) {
-					if(  (layoutbase & 0x30) == 0x10  ) {
-						layoutbase &= ~2;
-					}
-					else if(  (layoutbase & 6) != 6  ) {
-						layoutbase &= ~6;
-					}
-				}
-				else if(  nb_tile->get_desc()->get_all_layouts()>4  ) {
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						layoutbase &= 0x0b;
-					}
-				}
-				gb->set_tile_toward( dir_near, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
+				join_neighbour_platform( gb, dir_near, layout & 1 );
 			}
 		}
 
@@ -1258,31 +1245,7 @@ gebaeude_t* hausbauer_t::build_station_on_slope_way(player_t* player, koord3d po
 			gebaeude_t *gb = gr->find<gebaeude_t>();
 			if(  gb  &&  gb->get_tile()->get_desc()->is_transport_building()  ) {
 				corner_layout &= ~4; // clear far bit
-				// on a closed diagonal neighbour: the platform on the leg facing us
-				const building_tile_desc_t *nb_tile = gb->get_tile_toward( dir_far );
-				const koord xy = nb_tile->get_offset();
-				uint8 layoutbase = nb_tile->get_layout();
-				if(  layoutbase>=48  &&  nb_tile->get_desc()->get_all_layouts()>48  ) {
-					// slope stop neighbour - preserve slope offset bits
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						const uint8 slope_p = layoutbase & 0xF0;
-						layoutbase = slope_p | ((layoutbase & 0x0F) & 0x0d);
-					}
-				}
-				else if(  layoutbase>=16  ) {
-					if(  (layoutbase & 0x30) == 0x10  ) {
-						layoutbase &= ~4;
-					}
-					else if(  (layoutbase & 6) != 6  ) {
-						layoutbase &= ~6;
-					}
-				}
-				else if(  nb_tile->get_desc()->get_all_layouts()>4  ) {
-					if(  (layoutbase & 1) == (layout & 1)  ) {
-						layoutbase &= 0x0d;
-					}
-				}
-				gb->set_tile_toward( dir_far, nb_tile->get_desc()->get_tile(layoutbase, xy.x, xy.y) );
+				join_neighbour_platform( gb, dir_far, layout & 1 );
 			}
 		}
 	}
