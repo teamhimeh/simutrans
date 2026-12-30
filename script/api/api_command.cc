@@ -394,12 +394,12 @@ SQInteger command_estimate_costs(HSQUIRRELVM vm)
 	if (pl == NULL) {
 		return sq_raise_error(vm, "Called with player == null");
 	}
+	plainstring dp(default_param); // must outlive the tool, so declared before it
 	std::unique_ptr<tool_t> tool( ::create_tool(tool_id) );
 	two_click_tool_t *tct = dynamic_cast<two_click_tool_t*>(tool.get());
 	if (tct == NULL) {
 		return sq_raise_error(vm, "Tool cannot estimate costs");
 	}
-	plainstring dp(default_param); // must outlive the tool
 	tool->set_default_param(dp);
 	const uint8 flags = (ctrl ? tool_t::WFL_CTRL : 0) | tool_t::WFL_SCRIPT;
 	tool->flags = flags;

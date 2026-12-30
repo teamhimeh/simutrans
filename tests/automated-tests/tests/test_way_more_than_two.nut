@@ -204,13 +204,20 @@ function test_way_more_than_two_closed_diagonal_trams_passing()
 	depot_a.start_all_convoys(pl)
 	depot_b.start_all_convoys(pl)
 
-	local at_center_a = -1, at_center_b = -1, arrived_a = -1, arrived_b = -1, both_at_center = false
+	// A convoy can move more than one tile in one step, so the two trams are not
+	// always seen on the center tile in the same step. Instead check that while one
+	// of them is on the center tile, the other one is still moving.
+	local at_center_a = -1, at_center_b = -1, arrived_a = -1, arrived_b = -1
+	local stopped_while_a_at_center = false, stopped_while_b_at_center = false
 	for (local i = 0; i < 4000  &&  (arrived_a < 0  ||  arrived_b < 0); i++) {
 		sleep()
 		local pa = cnv_a.get_pos(), pb = cnv_b.get_pos()
-		if (pa.x == c.x  &&  pa.y == c.y  &&  at_center_a < 0) at_center_a = i
-		if (pb.x == c.x  &&  pb.y == c.y  &&  at_center_b < 0) at_center_b = i
-		if (pa.x == c.x  &&  pa.y == c.y  &&  pb.x == c.x  &&  pb.y == c.y) both_at_center = true
+		local a_at_center = pa.x == c.x  &&  pa.y == c.y
+		local b_at_center = pb.x == c.x  &&  pb.y == c.y
+		if (a_at_center  &&  at_center_a < 0) at_center_a = i
+		if (b_at_center  &&  at_center_b < 0) at_center_b = i
+		if (a_at_center  &&  arrived_b < 0  &&  cnv_b.get_speed() == 0) stopped_while_a_at_center = true
+		if (b_at_center  &&  arrived_a < 0  &&  cnv_a.get_speed() == 0) stopped_while_b_at_center = true
 		if (pa.x == 12  &&  pa.y == 7  &&  arrived_a < 0) arrived_a = i
 		if (pb.x == 7  &&  pb.y == 2  &&  arrived_b < 0) arrived_b = i
 	}
@@ -219,8 +226,14 @@ function test_way_more_than_two_closed_diagonal_trams_passing()
 	ASSERT_TRUE(at_center_b >= 0)
 	ASSERT_TRUE(arrived_a >= 0)
 	ASSERT_TRUE(arrived_b >= 0)
-	// ... at the same time: none of them waited for the other one
-	ASSERT_TRUE(both_at_center)
+	// ... without waiting for each other: neither stopped while the other one was on
+	// the center tile
+	ASSERT_FALSE(stopped_while_a_at_center)
+	ASSERT_FALSE(stopped_while_b_at_center)
+	// both lines are equally long, so both trams arrive at nearly the same time
+	// (waiting for the other tram to leave the center tile would take longer)
+	local diff = arrived_a - arrived_b
+	ASSERT_TRUE(diff >= -10  &&  diff <= 10)
 
 	_mw_destroy(pl, cnv_a)
 	_mw_destroy(pl, cnv_b)
