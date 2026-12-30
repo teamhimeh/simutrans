@@ -391,7 +391,10 @@ private:
 	/**
 	 * versucht die ware mit beriets wartender ware zusammenzufassen
 	 */
-	bool vereinige_waren(const ware_t &ware);
+	/// @param arrived_by_foot  true if the ware has just walked here (transit by foot).
+	///        It is only joined with waiting packets that also walked here, so the
+	///        "no consecutive walking legs" state of both packets is preserved.
+	bool vereinige_waren(const ware_t &ware, bool arrived_by_foot = false);
 
 	// add the goods to the internal storage, called only internally
 	// Returns the shared_ptr reference of the added goods.
@@ -591,10 +594,20 @@ private:
 	 */
 	static halthandle_t last_search_origin;
 	static uint16       last_search_ware_catg_idx;
+	static bool         last_search_origin_by_foot;
 
 	static void build_transit_halts_from_halt_data(vector_tpl<halthandle_t> &transit_halts, const halthandle_t destination);
 
 	bool is_route_search_needed(const ware_t &ware) const;
+
+	// Returns true if every planned transfer step of the ware (from this halt to its
+	// destination halt) is still backed by an existing connection.
+	bool is_planned_route_valid(const ware_t &ware) const;
+
+	// Same as is_route_search_needed(), but for a ware that walked to this halt:
+	// its planned route is kept as long as it is valid (regardless of TBGR), and
+	// a route that starts with another walking leg must be searched again.
+	bool is_route_search_needed_after_walk(const ware_t &ware) const;
 	
 	// data structure of departure_slot_table below.
 	struct departure_t{
@@ -658,8 +671,11 @@ public:
 	 * Search is resumable, that is if called for the same halt and same goods category
 	 * it reuses search history from last search
 	 * It is faster than calling the above version on each packet, and is used for re-routing packets from the same halt.
+	 *
+	 * @param origin_arrived_by_foot  true if the ware has walked to this halt. Then the
+	 *        new route must not start with another walking leg (no consecutive foot transits).
 	 */
-	void search_route_resumable( ware_t &ware );
+	void search_route_resumable( ware_t &ware, bool origin_arrived_by_foot = false );
 
 	// get and set treatable goods type
 	void set_no_handle_pax( bool n ) {
