@@ -968,3 +968,32 @@ function test_air_vertical_land_and_taxi_back_from_dead_end()
 	ASSERT_TRUE(samples[0] > 3)
 	ASSERT_TRUE(samples[1] > 3)
 }
+
+
+// the same with several aircraft: while the first one stands on A, all of them get there
+function test_air_vertical_convoy_take_off_back_from_dead_end()
+{
+	local pl = player_x(0)
+	local a = _av_stop_pos("a")
+	local b = coord3d(1, 7, 0)
+	local arrived = []
+	foreach (names in [[AV_HALF, AV_HALF], [AV_QUARTER, AV_QUARTER, AV_QUARTER, AV_QUARTER]]) {
+		_av_build_base(pl)
+		_av_build_isolated_stop(pl, b)
+		debug.set_game_speed(20)
+		local cnv = _av_start_convoy(pl, names, [b, a])
+		cnv.change_schedule(pl, _av_flagged([schedule_entry_x(b, 100, 0), schedule_entry_x(a, 0, 0)], true))
+		local on_a = 0
+		local ok = _av_wait(function() {
+			local p = cnv.get_pos()
+			if (p.x == a.x && p.y == a.y) on_a = max(on_a, _av_aircraft_on(a))
+			return cnv.is_loading() && p.x == b.x && p.y == b.y
+		})
+		arrived.append([ok, on_a == names.len()])
+		_av_cleanup(pl)
+	}
+	foreach (r in arrived) {
+		ASSERT_TRUE(r[0])
+		ASSERT_TRUE(r[1])
+	}
+}
