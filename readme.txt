@@ -13,6 +13,7 @@ libbz2.lib (compile from source from https://sourceware.org/bzip2/downloads.html
 The following are also recommendend, but optional
 libfreetype (https://www.freetype.org/)
 libminiupnpc (http://miniupnp.free.fr/ or https://miniupnp.tuxfamily.org/)
+libzstd (https://github.com/facebook/zstd)
 
 For the recommended SDL2-support you need
 libSDL2 [better than libSDL] (https://libsdl.org/)
@@ -31,15 +32,21 @@ If you are on a MS Windows machine, download either MS VC Express or
 MSYS2. MSVC is easy for debugging, MSYS2 is easy to set up (but it has to
 be done on the command line).
 
-The packages needed for MSYS2 are
+The packages needed for MSYS2 are (install and build in the "MSYS2 UCRT64"
+shell)
 make
-mingw-w64-i686-gcc
-mingw-w64-i686-SDL (Only if you want an SDL build OR for sound on SDL2)
-mingw-w64-i686-SDL2 (Only if you want an SDL2 build)
-mingw-w64-i686-freetype (for scaleable font support)
-mingw-w64-i686-miniupnpc (for easy server option)
-mingw-w64-i686-libpng (for makeobj)
-mingw-w64-i686-pkg-config (for makeobj)
+autoconf (only to run configure)
+mingw-w64-ucrt-x86_64-gcc
+mingw-w64-ucrt-x86_64-pkgconf
+mingw-w64-ucrt-x86_64-zlib (required)
+mingw-w64-ucrt-x86_64-bzip2 (required)
+mingw-w64-ucrt-x86_64-libpng (required)
+mingw-w64-ucrt-x86_64-freetype (optional, for scalable font support)
+mingw-w64-ucrt-x86_64-brotli (only to link freetype statically)
+mingw-w64-ucrt-x86_64-zstd (optional, for zstd compressed savegames)
+mingw-w64-ucrt-x86_64-miniupnpc (optional, for easy server option)
+mingw-w64-ucrt-x86_64-SDL2 (only if you want an SDL2 build)
+mingw-w64-ucrt-x86_64-sdl3 (only if you want an SDL3 build)
 
 For all other systems, it is recommended you get latest GCC 3.46 or higher
 and matching zlib, libbzip2, and libpng and SDL or SDL2 library. For linux
