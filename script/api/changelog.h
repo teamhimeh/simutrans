@@ -9,6 +9,7 @@
  *
  * @section api-trunk Current trunk
  *
+ * - Added @ref city_x::get_prohibit_remove, @ref city_x::set_prohibit_remove, @ref city_x::move_cityhall
  * - Added @ref gui::open_dialog_tool to open dialog tools
  * - Added @ref gui::get_screen_coord to get the screen position of a map tile for gui::click
  * - Added @ref world::create_player to create player companies (scenario only)
