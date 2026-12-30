@@ -965,8 +965,9 @@ public:
 
 	/**
 	 * vorfahren() has put @p n tiles in front of the route: move the runway positions along.
-	 * Only for several aircraft which could take off vertically: with a shifted take off index
-	 * they would lift off from a taxiway although the schedule does not ask for it.
+	 * Only for several aircraft which could take off vertically (with an outdated take off index
+	 * they would lift off from a taxiway although the schedule does not ask for it), and for a
+	 * single one which will land vertically (it would look for its pad one tile too early).
 	 */
 	void shift_runway_indices(uint32 n);
 	bool is_vtol_landing() const;

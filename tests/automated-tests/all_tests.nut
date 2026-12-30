@@ -91,6 +91,7 @@ all_tests <- [
 	test_air_vertical_flagged_pass_stop,
 	test_air_vertical_stop_and_pass_stop,
 	test_air_vertical_runway_take_off_over_pass_stop,
+	test_air_vertical_runway_take_off_from_bend,
 	test_air_vertical_flag_changed_on_line,
 	test_air_vertical_taxi_below_waiting_aircraft,
 	test_switch_image_override_scripted,

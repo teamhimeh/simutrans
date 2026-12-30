@@ -7742,7 +7742,13 @@ bool air_vehicle_t::is_vtol_arrival() const
 
 void air_vehicle_t::shift_runway_indices(uint32 n)
 {
-	if(  n==0  ||  !is_vtol_able()  ||  cnv->get_vehicle_count()<2  ) {
+	if(  n==0  ||  !is_vtol_able()  ) {
+		return;
+	}
+	// a single aircraft keeps its indices, unless it will land vertically
+	const bool vtol_landing = has_vtol_stop(halthandle_t())  &&  touchdown<0x7ffffffful
+		&&  search_for_stop+1==touchdown  &&  is_vtol_tile(touchdown+n);
+	if(  cnv->get_vehicle_count()<2  &&  !vtol_landing  ) {
 		return;
 	}
 	if(  takeoff>0  &&  takeoff<0x7ffffffful  ) {

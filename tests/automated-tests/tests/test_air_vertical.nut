@@ -490,6 +490,46 @@ function test_air_vertical_runway_take_off_over_pass_stop()
 }
 
 
+// Taking off from a runway on a bend, vorfahren() puts a tile in front of the route. The position
+// of the vertical landing has to move with it: otherwise it is not recognised as vertical any more
+// and the aircraft cannot finish the leg, when the flag is removed in flight.
+function test_air_vertical_runway_take_off_from_bend()
+{
+	local pl = player_x(0)
+	local taxiway = way_desc_x.get_available_ways(wt_air, st_flat)[0]
+	// stops fit only on dead ends: the bend at (9,7) is passed on the way from the stop c
+	local bend = coord3d(9, 7, 0)
+	local c = coord3d(9, 9, 0)
+	local b = coord3d(11, 11, 0)
+	local d = coord3d(11, 3, 0)
+	ASSERT_EQUAL(command_x.build_way(player_x(1), coord3d(4, 7, 0), bend, taxiway, true), null)
+	ASSERT_EQUAL(command_x.build_way(player_x(1), bend, c, taxiway, true), null)
+	ASSERT_EQUAL(command_x.build_station(pl, c, building_desc_x("AirStop")), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(4, 7, 0), get_depot_by_wt(wt_air)), null)
+	_av_build_runway(6)
+	_av_build_isolated_stop(pl, b)
+	_av_build_isolated_stop(pl, d)
+	debug.set_game_speed(2)
+
+	// (5,7) is only a waypoint
+	local cnv = _av_start(pl, [c, coord3d(5, 7, 0)], false)
+	local at_bend = _av_wait(@() cnv.get_pos().x == bend.x && cnv.get_pos().y == bend.y)
+	// the route is calculated anew here
+	cnv.change_schedule(pl, _av_schedule([b, d], true))
+	debug.set_game_speed(4)
+	// in the air, far before the stop
+	local in_the_air = _av_wait(@() cnv.get_pos().x == 9 && cnv.get_pos().y == 5)
+	cnv.change_schedule(pl, _av_schedule([b, d], false))
+	debug.set_game_speed(20)
+	local landed = _av_wait(@() _av_arrivals(b) >= 1)
+
+	_av_cleanup(pl)
+	ASSERT_TRUE(at_bend)
+	ASSERT_TRUE(in_the_air)
+	ASSERT_TRUE(landed)
+}
+
+
 // only the flag of the line schedule changes: its convoys take it over
 function test_air_vertical_flag_changed_on_line()
 {
