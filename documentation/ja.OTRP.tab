@@ -1327,6 +1327,8 @@ keep height
 高さを維持
 Build the whole elevated way at the same height (start tile height + usual height + height offset), regardless of the ground below.
 地面の高さに関係なく, 高架全体を同じ高さ(始点の高さ + 通常の高架の高さ + 高度のオフセット)で建設します.
+This building cannot be built with this tool!
+この建物は、この道具では建てられません.
 Vertical take off and landing (one tile long at most)
 垂直に離着陸する（全長1タイルまで）
 Aircraft land on and take off from the stops of this schedule vertically. Only for convoys whose total length is at most one tile (16).
