@@ -10,36 +10,56 @@ permissions:
   contents: read
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      eligible: ${{ steps.tag.outputs.eligible }}
+      suffix: ${{ steps.naming.outputs.suffix }}
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      if: github.event_name == 'push'
+      with:
+        persist-credentials: false
+        # Tag ancestry must be checked against the complete branch history.
+        fetch-depth: 0
+        sparse-checkout: .github/macos
+        sparse-checkout-cone-mode: false
+
+    - name: Check whether this tag will be notarized
+      id: tag
+      if: github.event_name == 'push'
+      run: |
+        set -euo pipefail
+        .github/macos/check-tag.sh "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+    - name: Set suffix for file naming
+      id: naming
+      run: |
+        if [[ $GITHUB_REF == refs/tags/* ]]; then
+          echo "suffix=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+        else
+          REF_NAME="${GITHUB_REF#refs/heads/}"
+          echo "suffix=_${REF_NAME//\//_}" >> "$GITHUB_OUTPUT"
+        fi
+
+  # For eligible tags, the trusted workflow_run checks the tag again and
+  # performs the only macOS build before signing.
   build:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' || needs.prepare.outputs.eligible == 'false'
     runs-on: macos-15
+    env:
+      SUFFIX: ${{ needs.prepare.outputs.suffix }}
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         persist-credentials: false
-        # Tag ancestry must be checked against the complete branch history.
-        fetch-depth: ${{ startsWith(github.ref, 'refs/tags/v') && '0' || '1' }}
-
-    - name: Check whether this tag will be notarized
-      id: tag
-      if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-      run: |
-        set -euo pipefail
-        .github/macos/check-tag.sh "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
     - name: Install dependencies
       run: brew install sdl3 freetype brotli libpng zstd miniupnpc pkg-config
 
     - name: CI-Build
       run: sh ./.github/build-mac.sh
-
-    - name: Set suffix for file naming
-      run: |
-        if [[ $GITHUB_REF == refs/tags/* ]]; then
-          echo "SUFFIX=${GITHUB_REF#refs/tags/}" >> "$GITHUB_ENV"
-        else
-          REF_NAME="${GITHUB_REF#refs/heads/}"
-          echo "SUFFIX=_${REF_NAME//\//_}" >> "$GITHUB_ENV"
-        fi
 
     - name: Package app
       run: |
@@ -48,10 +68,8 @@ jobs:
         mkdir -p macos-artifact
         mv "$APP_NAME" macos-artifact/
 
-    # Eligible tags get their artifact from the trusted notarization workflow.
-    # Other tags, PRs and other manual runs keep the existing ad-hoc artifact.
     - name: Upload the app package
-      if: steps.tag.outputs.eligible != 'true' && (github.ref != 'refs/heads/OTRP-KUTAv6' || github.event_name == 'pull_request')
+      if: github.ref != 'refs/heads/OTRP-KUTAv6'
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: sim-mac-OTRP${{ env.SUFFIX }}.app
