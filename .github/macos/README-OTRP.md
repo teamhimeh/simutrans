@@ -7,30 +7,27 @@ unprivileged runner, then checks the payload and signs and notarizes it on a
 separate runner. The Developer ID is loaded only in the latter job.
 
 A manual run on `OTRP-KUTAv6` produces a signed, notarized ARM64 ZIP as an
-Actions artifact. In addition, a `v*` tag pointing
-to a commit on `OTRP-KUTAv6` triggers a separate trusted workflow after the
-tag's ordinary macOS build succeeds. That workflow checks that the tag still
-points to the triggering commit and that the commit is in the branch's
-history, builds that commit without credentials, and signs it in a separate
-job. For eligible tags, the ordinary build does not upload an ad-hoc artifact;
-the original artifact name is used by the notarization workflow instead.
-PR builds, other tags and manual runs on other branches keep the existing
-ad-hoc-signed app artifact. PR code is never executed in a signing job. This
-does not publish a GitHub release.
-GitHub offers manual dispatch only when the workflow also exists on the
+Actions artifact. Manual runs on other branches or tags produce an ad-hoc-signed
+app. GitHub offers manual dispatch only when the workflow also exists on the
 repository's default branch. An ordinary push to `OTRP-KUTAv6` does not start
-this macOS workflow.
+this macOS workflow. Neither workflow publishes a GitHub release.
+
+On a `v*` tag push, `OTRP build MacOS` checks the tag on Ubuntu. If the commit
+is outside the history of `OTRP-KUTAv6`, this workflow builds and uploads the
+ad-hoc-signed app. For a commit in that history, it skips the macOS jobs.
+The separate `OTRP notarize macOS tag` workflow independently verifies that the
+tag still points to the triggering commit and that the commit is in the branch's
+history. It then builds the app once and signs it in a separate job. Download
+the notarized artifact from this second run.
 
 The tag-signing workflow uses `workflow_run`, so it must exist on the default
 branch, and the default branch must be `OTRP-KUTAv6` for the Environment
 branch rule below to allow it to sign. The tagged commit must have a macOS
 workflow named `OTRP build MacOS` at `.github/workflows/otrp-macos.yml` and
-that workflow must complete successfully. The ordinary tag build and the
-signed build appear as separate Actions runs; download the artifact from
-`OTRP notarize macOS tag`. The tagged source is rebuilt in that workflow so
-even a historical tag whose macOS workflow predates notarization can be
-processed under these conditions. Such an older workflow may also upload an
-ad-hoc artifact with the same name in its own run; that artifact is not notarized.
+that workflow must complete successfully. Historical tags still use the
+workflow from their tagged commit, which may run an extra build and upload an
+ad-hoc artifact with the same name. The trusted workflow builds from source
+even for tags whose workflow predates notarization.
 
 ## GitHub setup
 
