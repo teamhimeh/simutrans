@@ -72,6 +72,8 @@ If the PR states it is a port from the standard Simutrans (`aburch/simutrans`), 
 
 ## Step 4: Analyze and list ALL potential issues
 
+Use the table 「よくある見落とし」 in `.github/CONTRIBUTING.md` as a checklist for what to look at.
+
 Produce a detailed list of potential issues. For each issue, record:
 - **File**: exact file path (relative to repo root, e.g. `simconvoi.cc`)
 - **Line**: the NEW file line number where the issue appears

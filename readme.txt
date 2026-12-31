@@ -35,6 +35,7 @@ be done on the command line).
 The packages needed for MSYS2 are (install and build in the "MSYS2 UCRT64"
 shell)
 make
+git
 autoconf (only to run configure)
 mingw-w64-ucrt-x86_64-gcc
 mingw-w64-ucrt-x86_64-pkgconf
@@ -67,36 +68,38 @@ nightlies). To incorporate bz2lib, download make bz2lib and add them
 manually (via FLAGS = -I/dwonloadeddir -L/downloadeddir). However, simutrans
 has a Haikuporter package, which may build the lastest version.
 
-A subversion will be also a good idea. You can find some of them on:
-https://subversion.apache.org/
-or you some other client.
+You will also need git to get the source and autoconf to create configure.
 
-Check out the latest source from the SVN or check out a certain revision.
+Clone the latest source or check out a certain revision.
 I recommend always to use the latest source, since it does not make any
 sense to work with buggy code.
 
 The address is:
-svn://servers.simutrans.org/simutrans
+https://github.com/teamhimeh/simutrans
+The development branch is OTRP-KUTAv6.
 
 A commandline would look like this:
-svn checkout svn://servers.simutrans.org/simutrans
+git clone https://github.com/teamhimeh/simutrans.git
 
-If everything is set up, you can run configure inside trunk. This should
+If everything is set up, you can run autoconf and then configure inside the
+source directory. This should
 create a config.default file with all the needed settings. Try to compile
 using make. You can manually fine edit config.default to enable other
 settings.
 
 Typically you type into a command window:
+autoconf
 ./configure
 make
 
-The executable compiled by this is located in the directory "build/default",
-i.e. "./build/default/sim" You can start it by this
+The executable compiled by this is located in the source directory,
+i.e. "./sim" (if you write config.default by hand as described below, it is
+in "build/default" unless you set PROGDIR). You can start it by this
 cd simutrans
-../build/default/sim -use_workdir
+../sim -use_workdir
 but you will need to add at least one pak to the simutrans directory.
 
-You can run ./distribute which will give you a zip file that contains
+You can run ./distribute.sh which will give you a zip file that contains
 everything (minus a pak) needed to run simutrans.
 
 
@@ -104,19 +107,19 @@ IMPORTANT:
 ----------
 
 If you want to contribute, read the coding guidelines in
-trunk/coding_styles.txt
+documentation/coding_styles.txt
 
 
 The following instructions are manual setup for GCC/Clang systems:
 ------------------------------------------------------------------
 
-Go to simutrans/trunk.
+Go to the source directory.
 
-Then copy the file trunk/config.template to trunk/config.default and edit
+Then copy the file config.template to config.default and edit
 the file. You must define (i.e. uncomment by removing the leading # character)
 at least the following variables:
 
-- BACKEND (gdi, allegro, SDL, SDL2, posix)
+- BACKEND (gdi, sdl, sdl2, sdl3, posix)
 - OSTYPE (you should know it)
 
 I recommend to uncomment #DEBUG=1 and #OPTIMISE = 1 (i.e. removing the #),
