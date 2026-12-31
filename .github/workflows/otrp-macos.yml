@@ -58,15 +58,18 @@ jobs:
         path: ./macos-artifact
 
     # The signing job receives only an archive, not the build environment.
+    # Eligible tags hand the same payload to the trusted notarization workflow,
+    # so the tagged source is built only once.
     - name: Prepare signing payload
-      if: github.ref == 'refs/heads/OTRP-KUTAv6' && github.event_name == 'workflow_dispatch'
+      if: (github.ref == 'refs/heads/OTRP-KUTAv6' && github.event_name == 'workflow_dispatch') || steps.tag.outputs.eligible == 'true'
       run: |
         set -euo pipefail
-        .github/macos/inspect-bundle.sh macos-artifact/sim-mac-OTRP_OTRP-KUTAv6.app arm64
-        ditto -c -k --keepParent macos-artifact/sim-mac-OTRP_OTRP-KUTAv6.app "$RUNNER_TEMP/unsigned.zip"
+        app="macos-artifact/sim-mac-OTRP${SUFFIX}.app"
+        .github/macos/inspect-bundle.sh "$app" arm64
+        ditto -c -k --keepParent "$app" "$RUNNER_TEMP/unsigned.zip"
 
     - name: Upload signing payload
-      if: github.ref == 'refs/heads/OTRP-KUTAv6' && github.event_name == 'workflow_dispatch'
+      if: (github.ref == 'refs/heads/OTRP-KUTAv6' && github.event_name == 'workflow_dispatch') || steps.tag.outputs.eligible == 'true'
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: macos-unsigned-payload

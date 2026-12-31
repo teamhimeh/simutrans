@@ -11,8 +11,9 @@ Actions artifact. In addition, a `v*` tag pointing
 to a commit on `OTRP-KUTAv6` triggers a separate trusted workflow after the
 tag's ordinary macOS build succeeds. That workflow checks that the tag still
 points to the triggering commit and that the commit is in the branch's
-history, builds that commit without credentials, and signs it in a separate
-job. For eligible tags, the ordinary build does not upload an ad-hoc artifact;
+history, downloads the unsigned app that the tag's build already produced,
+checks it with trusted scripts, and signs it. The tagged source is built only
+once. For eligible tags, the ordinary build does not upload an ad-hoc artifact;
 the original artifact name is used by the notarization workflow instead.
 PR builds, other tags and manual runs on other branches keep the existing
 ad-hoc-signed app artifact. PR code is never executed in a signing job. This
@@ -27,10 +28,11 @@ branch rule below to allow it to sign. The tagged commit must have a macOS
 workflow named `OTRP build MacOS` at `.github/workflows/otrp-macos.yml` and
 that workflow must complete successfully. The ordinary tag build and the
 signed build appear as separate Actions runs; download the artifact from
-`OTRP notarize macOS tag`. The tagged source is rebuilt in that workflow so
-even a historical tag whose macOS workflow predates notarization can be
-processed under these conditions. Such an older workflow may also upload an
-ad-hoc artifact with the same name in its own run; that artifact is not notarized.
+`OTRP notarize macOS tag`. The tag's build uploads the unsigned payload as
+`macos-unsigned-payload`, and the notarization workflow downloads it from that
+run. A historical tag whose macOS workflow predates this payload upload cannot
+be notarized by this workflow, because there is nothing to download; its own
+ad-hoc artifact is not notarized.
 
 ## GitHub setup
 

@@ -43,56 +43,16 @@ jobs:
         echo "sha=$SHA" >> "$GITHUB_OUTPUT"
         echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-  build:
+  # The unsigned payload comes from the triggering tag build, so the tagged
+  # source is not built a second time. Nothing from that run is executed here:
+  # the archive is checked with trusted scripts before the identity is loaded.
+  sign:
     needs: authorize
     if: needs.authorize.outputs.eligible == 'true'
     runs-on: macos-15
-    steps:
-    - name: Checkout tagged source
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      with:
-        ref: ${{ needs.authorize.outputs.sha }}
-        path: source
-        persist-credentials: false
-
-    - name: Checkout trusted packaging scripts
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      with:
-        ref: ${{ github.sha }}
-        path: ci
-        sparse-checkout: .github
-        sparse-checkout-cone-mode: false
-        persist-credentials: false
-
-    - name: Install dependencies
-      run: brew install sdl3 freetype brotli libpng zstd miniupnpc pkg-config
-
-    - name: Build tagged source without signing credentials
-      working-directory: source
-      run: sh ./.github/build-mac.sh
-
-    - name: Package and inspect app
-      working-directory: source
-      env:
-        TAG: ${{ needs.authorize.outputs.tag }}
-      run: |
-        set -euo pipefail
-        app="sim-mac-OTRP${TAG}.app"
-        bash ../ci/.github/package-mac-app.sh --binary build/default/sim --app "$app"
-        ../ci/.github/macos/inspect-bundle.sh "$app" arm64
-        ditto -c -k --keepParent "$app" "$RUNNER_TEMP/unsigned.zip"
-
-    - name: Upload signing payload
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-      with:
-        name: macos-tag-unsigned-payload
-        path: ${{ runner.temp }}/unsigned.zip
-        if-no-files-found: error
-        retention-days: 7
-
-  sign:
-    needs: [authorize, build]
-    runs-on: macos-15
+    permissions:
+      contents: read
+      actions: read
     environment: macos-signing
     timeout-minutes: 60
     concurrency:
@@ -109,11 +69,13 @@ jobs:
         sparse-checkout-cone-mode: false
         persist-credentials: false
 
-    - name: Download build payload
+    - name: Download build payload from the tag build
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
-        name: macos-tag-unsigned-payload
+        name: macos-unsigned-payload
         path: incoming
+        run-id: ${{ github.event.workflow_run.id }}
+        github-token: ${{ github.token }}
 
     - name: Check payload before loading the identity
       run: |
@@ -121,6 +83,7 @@ jobs:
         mkdir work
         ditto -x -k incoming/unsigned.zip work
         .github/macos/check-payload.sh work "sim-mac-OTRP${TAG}.app"
+        .github/macos/inspect-bundle.sh "work/sim-mac-OTRP${TAG}.app" arm64
 
     - name: Check signing configuration
       env:
