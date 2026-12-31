@@ -28,7 +28,7 @@ function _build_advance_test_infra(pl, rail, ch_desc, station_desc)
 	return tile_x(6, 7, 0).find_object(mo_signal)
 }
 
-function _start_blocker_convoy(pl)
+function _start_advance_blocker_convoy(pl)
 {
 	local depot = depot_x(6, 0, 0)
 	depot.append_vehicle(pl, convoy_x(0), vehicle_desc_x("H-Trans-Pantheress"))
@@ -74,7 +74,7 @@ function test_advance_to_end_true_behavior()
 	// Override global setting by setting signal flag
 	command_x.set_advance_to_end(pl, coord3d(6, 7, 0), 1)
 
-	local blocker = _start_blocker_convoy(pl)
+	local blocker = _start_advance_blocker_convoy(pl)
 	// Wait for blocker to arrive
 	for (local i = 0; i < 4000; i++) {
 		sleep()
@@ -114,7 +114,7 @@ function test_advance_to_end_false_behavior()
 	// Override global setting by setting signal flag
 	command_x.set_advance_to_end(pl, coord3d(6, 7, 0), 0)
 
-	local blocker = _start_blocker_convoy(pl)
+	local blocker = _start_advance_blocker_convoy(pl)
 	// Wait for blocker to arrive
 	for (local i = 0; i < 4000; i++) {
 		sleep()
