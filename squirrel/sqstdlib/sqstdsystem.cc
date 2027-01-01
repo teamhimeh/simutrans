@@ -16,8 +16,32 @@
 #define scgetenv getenv
 #define scsystem system
 #define scasctime asctime
+#ifdef _WIN32
+#include <windows.h>
+#include <io.h> // _wrename
+// UTF-8 file names as in sqstd_fopen(), with the same fallback to the ANSI code page
+static int scremove(const char *name)
+{
+	WCHAR wname[MAX_PATH];
+	if(  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, wname, MAX_PATH)  ) {
+		return _wremove(wname);
+	}
+	return remove(name);
+}
+
+static int screname(const char *oldname, const char *newname)
+{
+	WCHAR woldname[MAX_PATH], wnewname[MAX_PATH];
+	if(  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, oldname, -1, woldname, MAX_PATH)  &&
+	     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, newname, -1, wnewname, MAX_PATH)  ) {
+		return _wrename(woldname, wnewname);
+	}
+	return rename(oldname, newname);
+}
+#else
 #define scremove remove
 #define screname rename
+#endif
 #endif
 #ifdef IOS
 	#include <spawn.h>

@@ -311,3 +311,11 @@ function test_scenario_rules_allow_forbid_tool_stacked_cube()
 	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(5, 0, 0), coord3d(0, 5, 0), "" + wt_road), null)
 	RESET_ALL_PLAYER_FUNDS()
 }
+
+
+// On Windows the file name must be read as UTF-8, not in the ANSI code page
+function test_scenario_include_non_ascii_file_name()
+{
+	include("tests/include_target_ß")
+	ASSERT_EQUAL(include_target_non_ascii, 1)
+}
