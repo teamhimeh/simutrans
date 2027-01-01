@@ -1,6 +1,9 @@
 /* see copyright notice in squirrel.h */
 #include <new>
 #include <stdio.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "../squirrel.h"
 #include "../sqstdio.h"
 #include "sqstdstream.h"
@@ -10,6 +13,15 @@
 SQFILE sqstd_fopen(const SQChar *filename ,const SQChar *mode)
 {
 #ifndef SQUNICODE
+#ifdef _WIN32
+	// Simutrans passes UTF-8 file names, but fopen() reads them in the ANSI code page.
+	// A name which is not valid UTF-8 (e.g. from the command line) is still opened by fopen().
+	WCHAR wfilename[MAX_PATH], wmode[8];
+	if(  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, filename, -1, wfilename, MAX_PATH)  &&
+	     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, mode, -1, wmode, 8)  ) {
+		return (SQFILE)_wfopen(wfilename,wmode);
+	}
+#endif
 	return (SQFILE)fopen(filename,mode);
 #else
 	return (SQFILE)_wfopen(filename,mode);
