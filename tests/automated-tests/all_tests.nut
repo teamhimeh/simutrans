@@ -232,6 +232,7 @@ all_tests <- [
 	test_scenario_rules_allow_forbid_way_tool_cube,
 	test_scenario_rules_allow_forbid_tool_stacked_rect,
 	test_scenario_rules_allow_forbid_tool_stacked_cube,
+	test_scenario_include_non_ascii_file_name,
 	test_save_game_valid_name,
 	test_save_game_multibyte_name,
 	test_save_game_rejects_directory_traversal,

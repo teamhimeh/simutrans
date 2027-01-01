@@ -16,9 +16,9 @@ SQFILE sqstd_fopen(const SQChar *filename ,const SQChar *mode)
 #ifdef _WIN32
 	// Simutrans passes UTF-8 file names, but fopen() reads them in the ANSI code page.
 	// A name which is not valid UTF-8 (e.g. from the command line) is still opened by fopen().
-	WCHAR wfilename[MAX_PATH], wmode[8];
+	WCHAR wfilename[MAX_PATH], wmode[32];
 	if(  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, filename, -1, wfilename, MAX_PATH)  &&
-	     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, mode, -1, wmode, 8)  ) {
+	     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, mode, -1, wmode, 32)  ) {
 		return (SQFILE)_wfopen(wfilename,wmode);
 	}
 #endif
