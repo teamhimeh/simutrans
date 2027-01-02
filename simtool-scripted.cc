@@ -136,6 +136,7 @@ void exec_script_base_t::load_script(const char* path, player_t* player)
 			dbg->error("tool_exec_script_t::load_script", "error [%s] calling %s", err, (const char*)buf);
 			delete script;
 			script = NULL;
+			return;
 		}
 	}
 	// older versions did not support the flags parameter - correct with helper function
@@ -265,6 +266,10 @@ bool tool_exec_script_t::exit(player_t* player)
 
 const char* tool_exec_script_t::work(player_t* player, koord3d pos)
 {
+	// the vm may be gone (failed init() or exit()) while the tool is still selected
+	if (script == NULL) {
+		return "";
+	}
 	static plainstring res;
 	res = NULL;
 	// callback
@@ -341,6 +346,10 @@ bool tool_exec_two_click_script_t::exit(player_t* player)
 const char* tool_exec_two_click_script_t::do_work(player_t* player, const koord3d &start, const koord3d &end)
 {
 	if (waiting_for_do_work) {
+		return "";
+	}
+	// the vm may be gone (failed init() or exit()) while the tool is still selected
+	if (script == NULL) {
 		return "";
 	}
 	static plainstring res;
