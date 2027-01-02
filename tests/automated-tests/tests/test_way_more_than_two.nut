@@ -8,6 +8,7 @@
 // Tiles with more than two ways: tram tracks as third and fourth way.
 //
 // - two road legs of a closed diagonal, each with a tram track on it (four ways)
+// - a one-tile build on a bend replaces the way (no additional way)
 //
 // Every construction step also checks that the cost preview (the estimate shown
 // while dragging the tool) matches the costs really booked by the construction.
@@ -248,3 +249,53 @@ function test_way_more_than_two_closed_diagonal_trams_passing()
 	RESET_ALL_PLAYER_FUNDS()
 }
 
+// ---------------------------------------------------------------------------
+// a one-tile build on a bend replaces the way, it does not add a second leg
+// (a one-tile build has no direction, so it must not count as a disjoint leg)
+// ---------------------------------------------------------------------------
+
+function test_way_more_than_two_one_tile_rebuild_on_bend()
+{
+	local pl = player_x(0)
+	local road = way_desc_x("asphalt_road")
+	local road_new = way_desc_x("gavel_road")
+	local tram = way_desc_x("Rillenschienen")
+	local rail = way_desc_x("sand_track")
+	local rail_new = way_desc_x("concrete_sleeper_track")
+	ASSERT_TRUE(road != null  &&  road_new != null  &&  tram != null  &&  rail != null  &&  rail_new != null)
+	local c = coord3d(7, 7, 0)
+	local south = coord3d(7, 10, 0)
+	local east = coord3d(10, 7, 0)
+
+	// road bend: a tram track on it and the road itself
+	_mw_build_way(pl, south, c, road, true)
+	_mw_build_way(pl, c, east, road, true)
+	_mw_build_way(pl, south, c, tram, true)
+	_mw_build_way(pl, c, east, tram, true)
+	ASSERT_EQUAL(_mw_ways(c).len(), 2)
+	// same tram track again: nothing changes, nothing to pay
+	local before = _mw_cash(pl)
+	ASSERT_EQUAL(command_x.build_way(pl, c, c, tram, true), null)
+	ASSERT_EQUAL(_mw_cash(pl), before)
+	ASSERT_EQUAL(_mw_ways(c).len(), 2)
+	ASSERT_TRUE(_mw_find_way(c, wt_rail, true, dir.south | dir.east) != null)
+	_mw_build_way(pl, c, c, road_new, true)
+	ASSERT_EQUAL(_mw_ways(c).len(), 2)
+	ASSERT_EQUAL(_mw_find_way(c, wt_road, false, dir.south | dir.east).get_desc().get_name(), road_new.get_name())
+
+	local remover = command_x(tool_remove_way)
+	ASSERT_EQUAL(remover.work(pl, south, east, "" + wt_rail), null)
+	ASSERT_EQUAL(remover.work(pl, south, east, "" + wt_road), null)
+	ASSERT_EQUAL(_mw_ways(c).len(), 0)
+
+	// track bend without a road
+	_mw_build_way(pl, south, c, rail, true)
+	_mw_build_way(pl, c, east, rail, true)
+	_mw_build_way(pl, c, c, rail_new, true)
+	ASSERT_EQUAL(_mw_ways(c).len(), 1)
+	ASSERT_EQUAL(_mw_find_way(c, wt_rail, false, dir.south | dir.east).get_desc().get_name(), rail_new.get_name())
+
+	ASSERT_EQUAL(remover.work(pl, south, east, "" + wt_rail), null)
+	ASSERT_EQUAL(_mw_ways(c).len(), 0)
+	RESET_ALL_PLAYER_FUNDS()
+}
