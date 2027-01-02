@@ -2189,7 +2189,8 @@ weg_t *grund_t::get_weg_to_extend(waytype_t wegtyp, ribi_t::ribi ribi, const way
 	// be just a single bit, same as the per-edge check in check_crossing()): this is a second,
 	// independent leg sharing the tile, not an extension of the first -- decline so the caller
 	// (build_track()/build_road()) falls through to neuen_weg_bauen() and adds it as weg_nr(1).
-	if(  allow_same_waytype_dual_leg  &&  get_weg_count(wegtyp)<2  ) {
+	// A one-tile build has no direction (ribi_t::none): it replaces the way and is not a second leg.
+	if(  allow_same_waytype_dual_leg  &&  ribi!=ribi_t::none  &&  get_weg_count(wegtyp)<2  ) {
 		if(  weg  &&  new_desc  &&  can_add_way_count(new_desc)
 		  &&  ribi_t::is_bend(weg->get_ribi_unmasked())  &&  (ribi & weg->get_ribi_unmasked())==0  ) {
 			return NULL;
@@ -2308,7 +2309,7 @@ sint64 grund_t::neuen_weg_bauen(weg_t *weg, ribi_t::ribi ribi, player_t *player,
 	// rather than a merged junction), so here we add the new way as an independent second leg
 	// instead of refusing outright.
 	const bool single_of_waytype = alter_weg!=NULL  &&  get_weg_count(weg->get_waytype())==1  &&  can_add_way_count(weg->get_desc());
-	const bool same_waytype_dual_leg = allow_same_waytype_dual_leg && single_of_waytype
+	const bool same_waytype_dual_leg = allow_same_waytype_dual_leg && single_of_waytype && ribi!=ribi_t::none
 		&& ribi_t::is_bend(alter_weg->get_ribi_unmasked()) && (ribi & alter_weg->get_ribi_unmasked())==0;
 	// tram track on the other road leg of a closed diagonal (see weg_erweitern())
 	const bool separate_tram_leg = single_of_waytype  &&  is_separate_tram_leg( alter_weg, ribi, weg->get_desc() );

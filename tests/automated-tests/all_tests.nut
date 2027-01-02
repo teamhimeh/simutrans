@@ -307,6 +307,7 @@ all_tests <- [
 	test_way_tram_build_across_crossing,
 	test_way_more_than_two_closed_diagonal_trams_build,
 	test_way_more_than_two_closed_diagonal_trams_passing,
+	test_way_more_than_two_one_tile_rebuild_on_bend,
 	test_way_tunnel_make_public,
 	test_wayobj_build_straight,
 	test_wayobj_build_disconnected,
